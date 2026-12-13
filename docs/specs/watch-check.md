@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: MVP
 packages: [worker, db]
 ---
@@ -107,6 +107,7 @@ Test file: `apps/worker/src/jobs/watch-check.test.ts`. Fetch, clock and email ar
 - **AC-24:** Given new matching postings, when storing the alert rows fails, then none of that check's new posting rows are stored either, so the next check treats them as new again. (Decision 8; integration test `apps/worker/src/store/watch-check-store.int.test.ts`.)
 - **AC-25:** Given a successful check that leaves the watch with unsent alerts (new ones, or older ones whose send failed), when the check finishes, then exactly one `send-alerts` job is queued for that watch, even if the check runs twice. (Decision 8.)
 - **AC-26:** Given unsent alerts and a temporary email failure, when `send-alerts` runs, then it throws so BullMQ retries it, and `sentAt` stays null. (Decision 8; test file `apps/worker/src/jobs/send-alerts.test.ts`.)
+- **AC-28:** Given `send-alerts` is running for a watch, when a check adds new unsent alerts for that watch before the job marks its own alerts sent, then the same job sends the new alerts in a second email and sets their `sentAt`, without waiting for the next successful check. One job sends at most 3 emails; alerts added after that wait for the next job. (Decision 8; test file `apps/worker/src/jobs/send-alerts.test.ts`.)
 
 ### Paused
 
@@ -126,7 +127,7 @@ Resolved with the product owner on 2026-12-06, after planning surfaced them:
 5. **Done with injected dependencies.** This spec is `implemented` when every criterion passes with fakes for fetch, extract, match and email, **and** the real database store passes its integration tests. The worker registers `watch-check` only when real fetch, extract and email implementations exist. A dependency spec that changes one of these interfaces updates this spec's tests in the same PR.
 6. **Attempts and successes are tracked separately.** `lastCheckedAt` is every attempt, `lastSucceededAt` every successful fetch (including _not modified_), `lastChangedAt` when new postings were found. _Not modified_ is a success: it resets failures and clears `failing` (AC-20, AC-22).
 7. **`lastPostingCount` detects a suspect empty page.** It updates only on successful, non-suspect extractions, so a run of empty checks keeps `status` `empty` until postings return. An empty result is not a fetch failure (AC-16, AC-21, AC-23).
-8. **Alerts use an outbox and a separate `send-alerts` job.** New postings and unsent alert rows are written in one transaction. `watch-check` enqueues `send-alerts` (one per watch) whenever unsent alerts exist. `send-alerts` throws on temporary failures so BullMQ retries it, without refetching the career page. Permanent failures and the idempotency key that closes the "crash after Resend accepted it" gap belong to `alert-email` (AC-11, AC-12, AC-24 to AC-26).
+8. **Alerts use an outbox and a separate `send-alerts` job.** New postings and unsent alert rows are written in one transaction. `watch-check` enqueues `send-alerts` (one per watch) whenever unsent alerts exist. `send-alerts` throws on temporary failures so BullMQ retries it, without refetching the career page. BullMQ deduplication by watch id also drops the enqueue a check makes while `send-alerts` is active, so before it finishes the job reloads the outbox and sends anything a check added meanwhile (AC-28). Permanent failures and the idempotency key that closes the "crash after Resend accepted it" gap belong to `alert-email` (AC-11, AC-12, AC-24 to AC-26).
 
 Resolved with the product owner on 2026-12-09, from `posting-extraction`:
 
