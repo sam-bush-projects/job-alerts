@@ -1,6 +1,6 @@
 // The keyword match the watch-check job needs (docs/specs/watch-check.md). It has the same shape as
-// `matchPosting` in `@job-alerts/shared` (docs/specs/keyword-matching.md), which the worker passes
-// in once that package exports it.
+// `matchPosting` in `@job-alerts/shared` (docs/specs/keyword-matching.md), which `processors.ts`
+// passes in.
 
 export interface Keywords {
   include: string[];
