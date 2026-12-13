@@ -13,6 +13,7 @@ pnpm --filter @job-alerts/shared typecheck
 
 ## Map
 
+- `src/keywords.ts`: `keywordListSchema` / `watchKeywordsSchema` (trimmed, deduplicated keyword lists) and `matchPosting(posting, keywords)`, the include/exclude title matching rules.
 - `src/queue.ts`: queue names and job payload schemas (`WATCH_CHECK_QUEUE`, `watchCheckPayloadSchema`).
 - `src/posting.ts`: `postingSchema` / `Posting` (key, title, absolute http(s) URL) and `postingKey(url)`, the stable key from the normalised URL.
 - `src/unsubscribe-token.ts`: `createUnsubscribeToken(watchId, secret)` and `verifyUnsubscribeToken(token, secret)` (async, Web Crypto HMAC-SHA256, `<watchId>.<base64url signature>`, `null` when invalid; spec: `docs/specs/alert-email.md`).

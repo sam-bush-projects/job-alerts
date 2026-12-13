@@ -8,6 +8,7 @@ const VALID = {
   ALERT_FROM_EMAIL: 'Job Alerts <alerts@example.com>',
   APP_URL: 'http://localhost:3000',
   UNSUBSCRIBE_SECRET: 'test-unsubscribe-secret-0123456789abcdef',
+  BOT_INFO_URL: 'https://github.com/example/job-alerts#readme',
 };
 
 function errorMessage(source: Record<string, string | undefined>): string {
@@ -130,5 +131,16 @@ describe('alert-email', () => {
     const message = errorMessage({ ...VALID, RESEND_API_KEY: '', ALERT_FROM_EMAIL: '' });
     expect(message).toContain('RESEND_API_KEY');
     expect(message).toContain('ALERT_FROM_EMAIL');
+  });
+});
+
+describe('page-fetching', () => {
+  it('AC-24: throws naming BOT_INFO_URL when it is missing', () => {
+    const { BOT_INFO_URL: _omitted, ...withoutBotInfoUrl } = VALID;
+    expect(errorMessage(withoutBotInfoUrl)).toContain('BOT_INFO_URL');
+  });
+
+  it('AC-24: returns BOT_INFO_URL when it is set', () => {
+    expect(parseEnv(VALID).BOT_INFO_URL).toBe(VALID.BOT_INFO_URL);
   });
 });
