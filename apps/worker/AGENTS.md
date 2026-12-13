@@ -16,6 +16,8 @@ pnpm exec vitest run --project worker extract      # extractor fixture tests onl
 
 - `main.ts`: reads env, wires logger, DB and Redis, starts the workers, logs `worker ready`. `env.ts`: `parseEnv` (errors name variables, never print values). `runtime.ts`: `startWorkers` and `registerShutdown`. `registry.ts` and `processors.ts`: queue name to `{ schema, process(payload, deps) }`, still empty (see below).
 - `extract/`: `extract({ body, url, contentType })` in `index.ts`, pure and synchronous (spec: `docs/specs/posting-extraction.md`). Tries `schema-org.ts` (JSON-LD `JobPosting`), then `css-selectors.ts` with the host's rule from `rules.ts`; `normalise.ts` cleans titles, resolves URLs and keys postings. Returns `ok: false` (`unsupported-page`, `layout-changed`) instead of throwing. Add a site rule with the `add-extractor` skill.
+- `fetch/`: `createPageFetcher({ botInfoUrl, now?, sleep?, lookup?, allowLocal? })` returns `fetchPage({ url, validators })` (spec `page-fetching`): plain HTTP with Node's `fetch`; URL guard (`url-guard.ts`: http(s) only, and before every request, robots.txt and redirect hops included, the host is resolved through DNS and refused if any address is loopback, private, link-local, IPv4-mapped or NAT64; the connection isn't pinned, so DNS rebinding remains a v1 gap); robots.txt (cached 24 h per origin), `JobAlertsBot` User-Agent with `BOT_INFO_URL`, a 10 s per-host gap, ETag/Last-Modified plus a body hash, one 20 s budget per `fetchPage` call (robots.txt, hops and body; gap waits don't count), 5 redirects, 5 MB, HTML only. Never throws; failures are `kind: 'failed'`. Share one fetcher per process: the robots cache and rate limit live in it. Every outbound page request goes through it. `capture-fixture.ts`: `captureFixture`, the logic of `pnpm fixture:capture`.
+- `bin/capture-fixture.ts`: the `pnpm fixture:capture <url> <name> <strategy>` CLI (reads `BOT_INFO_URL` only). Only `src/bin/` and `main.ts` read `process.env`.
 - `jobs/` (spec: `docs/specs/watch-check.md`): BullMQ processors, kept thin, with every dependency injected. `watch-check.ts`: `processWatchCheck` fetches, extracts, baselines or diffs against stored keys, matches new postings and saves postings and unsent alerts in one `saveCheck`, then queues `send-alerts` after a successful check that leaves unsent alerts. `watch-health.ts`: pure `nextHealth` and `isSuspectEmpty`. `send-alerts.ts`: `processSendAlerts` emails a watch's unsent alerts in one message and sets `sentAt`. `enqueue-send-alerts.ts`: `createEnqueueSendAlerts(queue)`, one job per watch (BullMQ deduplication by watch id) with retries.
 - `store/`: `types.ts` (`WatchCheckStore`, `AlertOutbox`), the Postgres implementations `watch-check-store.ts` and `alert-outbox.ts`, and `memory-store.ts`, an in-memory store with the same contract for job tests.
 - `match/types.ts`: `MatchPosting`, the shape of `matchPosting` from `keyword-matching`. `notify/types.ts`: `DeliverAlerts`, the email sender `alert-email` implements.
@@ -24,7 +26,7 @@ pnpm exec vitest run --project worker extract      # extractor fixture tests onl
 
 Planned layout for the watch loop:
 
-- `fetch/`: HTTP client (robots.txt, User-Agent, per-domain rate limit, ETag/Last-Modified), with Playwright fallback.
+- Playwright fallback for JavaScript-rendered pages: v1, not MVP.
 - `match/`: applies include/exclude keywords using the rules in `packages/shared`.
 - `notify/`: Resend email rendering and sending.
 
