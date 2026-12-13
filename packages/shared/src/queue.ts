@@ -13,3 +13,10 @@ export const SEND_ALERTS_QUEUE = 'send-alerts';
 export const sendAlertsPayloadSchema = z.strictObject({ watchId: z.uuid() });
 
 export type SendAlertsPayload = z.infer<typeof sendAlertsPayloadSchema>;
+
+/** Queue whose one repeating job queues a check for every watch that is due. */
+export const SCHEDULE_CHECKS_QUEUE = 'schedule-checks';
+
+export const scheduleChecksPayloadSchema = z.strictObject({});
+
+export type ScheduleChecksPayload = z.infer<typeof scheduleChecksPayloadSchema>;

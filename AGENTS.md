@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, but nothing schedules checks yet: that is `watch-management`. `apps/api` and `apps/web` don't exist yet. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` and `apps/web` don't exist yet. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -29,6 +29,7 @@ pnpm db:generate                      # create a migration from schema changes (
 pnpm db:migrate                       # apply migrations to DATABASE_URL (local only)
 pnpm db:readonly-role                 # create/update the SELECT-only Postgres role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
+pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm dev                              # worker in watch mode (web and api: planned)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)

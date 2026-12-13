@@ -21,6 +21,7 @@
     "db:readonly-role": "pnpm --filter @job-alerts/db readonly-role",
     "fixture:capture": "pnpm --filter @job-alerts/worker capture-fixture",
     "retro:collect": "node packages/retro/src/bin/collect.ts",
+    "watch:add": "pnpm --filter @job-alerts/worker add-watch",
     "dev": "pnpm --filter @job-alerts/worker dev"
   },
   "devDependencies": {

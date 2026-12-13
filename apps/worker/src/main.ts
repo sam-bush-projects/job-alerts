@@ -1,10 +1,19 @@
 import { createDb } from '@job-alerts/db';
-import { SEND_ALERTS_QUEUE, type SendAlertsPayload } from '@job-alerts/shared';
+import {
+  SCHEDULE_CHECKS_QUEUE,
+  SEND_ALERTS_QUEUE,
+  WATCH_CHECK_QUEUE,
+  type ScheduleChecksPayload,
+  type SendAlertsPayload,
+  type WatchCheckPayload,
+} from '@job-alerts/shared';
 import { Queue } from 'bullmq';
 import { pino } from 'pino';
 import { parseEnv } from './env.ts';
 import { createPageFetcher } from './fetch/fetch-page.ts';
 import { createEnqueueSendAlerts } from './jobs/enqueue-send-alerts.ts';
+import { createEnqueueWatchCheck } from './jobs/enqueue-watch-check.ts';
+import { registerScheduleChecks } from './jobs/schedule-checks.ts';
 import { createDeliverAlerts } from './notify/deliver-alerts.ts';
 import { createAlertEmailSender } from './notify/send-alert-email.ts';
 import { createRegistry } from './processors.ts';
@@ -23,14 +32,18 @@ const logger = pino({ level: env.LOG_LEVEL });
 const { db, close: closeDb } = createDb(env.DATABASE_URL);
 const connection = redisConnectionOptions(env.REDIS_URL);
 
+const scheduleChecksQueue = new Queue<ScheduleChecksPayload>(SCHEDULE_CHECKS_QUEUE, { connection });
+const watchCheckQueue = new Queue<WatchCheckPayload>(WATCH_CHECK_QUEUE, { connection });
 const sendAlertsQueue = new Queue<SendAlertsPayload>(SEND_ALERTS_QUEUE, { connection });
-sendAlertsQueue.on('error', (error) =>
-  logger.error({ err: error, queue: SEND_ALERTS_QUEUE }, 'queue error'),
-);
+const queues = [scheduleChecksQueue, watchCheckQueue, sendAlertsQueue];
+for (const queue of queues) {
+  queue.on('error', (error) => logger.error({ err: error, queue: queue.name }, 'queue error'));
+}
 
 const registry = createRegistry({
   fetchPage: createPageFetcher({ botInfoUrl: env.BOT_INFO_URL }).fetchPage,
   enqueueSendAlerts: createEnqueueSendAlerts(sendAlertsQueue),
+  enqueueWatchCheck: createEnqueueWatchCheck(watchCheckQueue),
   deliverAlerts: createDeliverAlerts({
     sendAlertEmail: createAlertEmailSender({
       apiKey: env.RESEND_API_KEY,
@@ -47,6 +60,8 @@ const runtime = await startWorkers({
   deps: { db, logger, clock: () => new Date() },
 });
 
+await registerScheduleChecks(scheduleChecksQueue);
+
 logger.info({ queues: runtime.queues }, 'worker ready');
 
 registerShutdown(
@@ -54,7 +69,7 @@ registerShutdown(
   async () => {
     logger.info('shutting down');
     await runtime.close();
-    await sendAlertsQueue.close();
+    await Promise.all(queues.map((queue) => queue.close()));
     await closeDb();
   },
   (code) => process.exit(code),
