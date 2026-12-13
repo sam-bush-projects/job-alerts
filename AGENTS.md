@@ -28,6 +28,7 @@ docker compose up -d --wait           # local Postgres (host port 5433) + Redis 
 pnpm db:generate                      # create a migration from schema changes (no database needed)
 pnpm db:migrate                       # apply migrations to DATABASE_URL (local only)
 pnpm db:readonly-role                 # create/update the SELECT-only Postgres role for the postgres MCP server (local only)
+pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm dev                              # worker in watch mode (web and api: planned)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)
@@ -186,6 +187,7 @@ Explain what behaviour changed and why. Include test evidence and any migration 
 The loop: when asked, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges. Agents never merge, enable auto-merge or approve; the `guard-merge` hook blocks it. See `docs/specs/pr-loop.md`.
 
 - `.github/CODEOWNERS` requests review from the maintainers (sbush92, hutchibw, waifupillowz) on every PR. Reviews are requested, not required. GitHub skips the author, so agent PRs go to the other two (spec: `docs/specs/review-assignment.md`).
+- `main` uses a GitHub merge queue: a human adds an approved PR to the queue, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
 - Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
 - When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
 - This repository uses SHA-256 object IDs: `actions/checkout` must be v7 or later.
