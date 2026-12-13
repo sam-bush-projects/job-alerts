@@ -25,7 +25,8 @@ function subjectFor(watchUrl: string, postings: AlertEmailInput['postings']): st
     postings.length === 1 && only
       ? `1 new job: ${only.title}`
       : `${postings.length} new jobs at ${hostOf(watchUrl)}`;
-  return truncate(subject, MAX_SUBJECT_LENGTH);
+  // Collapse line breaks and other whitespace runs, so a title can't add a line to the header.
+  return truncate(subject.replace(/\s+/g, ' ').trim(), MAX_SUBJECT_LENGTH);
 }
 
 function hostOf(url: string): string {

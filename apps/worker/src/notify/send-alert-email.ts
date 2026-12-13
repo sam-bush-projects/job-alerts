@@ -28,7 +28,8 @@ export type SendAlertEmail = (input: SendAlertEmailInput) => Promise<SendAlertEm
 
 /**
  * Returns `sendAlertEmail`, bound to one API key and sender. It never throws: a network error,
- * a timeout, HTTP 429 or 5xx is temporary (`permanent: false`); any other 4xx is permanent.
+ * a timeout, HTTP 408, 429, 5xx or an in-progress 409 is temporary (`permanent: false`); any
+ * other 4xx is permanent.
  */
 export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAlertEmail {
   const { apiKey, from, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
@@ -64,13 +65,13 @@ export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAl
       });
 
       if (!response.ok) {
-        const detail = await readErrorDetail(response);
-        const permanent =
-          response.status >= 400 && response.status < 500 && response.status !== 429;
+        const error = await readError(response);
         return {
           ok: false,
-          permanent,
-          message: redact(`Resend answered HTTP ${response.status}${detail ? `: ${detail}` : ''}`),
+          permanent: isPermanentFailure(response.status, error.name),
+          message: redact(
+            `Resend answered HTTP ${response.status}${error.detail ? `: ${error.detail}` : ''}`,
+          ),
         };
       }
 
@@ -92,18 +93,32 @@ export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAl
   };
 }
 
-/** Resend's error `message`, or a short slice of the body. Never throws. */
-async function readErrorDetail(response: Response): Promise<string> {
+/**
+ * Temporary: 408, 429, 5xx, and the 409 Resend sends while another request with the same
+ * idempotency key is still in progress. Any other 4xx is permanent: retrying can't help.
+ */
+function isPermanentFailure(status: number, errorName: string | undefined): boolean {
+  if (status === 408 || status === 429 || status >= 500) return false;
+  if (status === 409) return errorName !== 'concurrent_idempotent_requests';
+  return status >= 400;
+}
+
+/** Resend's error `name` and `message`, or a short slice of the body. Never throws. */
+async function readError(
+  response: Response,
+): Promise<{ name?: string | undefined; detail: string }> {
   try {
     const text = await response.text();
     try {
-      const parsed = JSON.parse(text) as { message?: unknown };
-      if (typeof parsed.message === 'string') return parsed.message.slice(0, 200);
+      const parsed = JSON.parse(text) as { name?: unknown; message?: unknown };
+      const name = typeof parsed.name === 'string' ? parsed.name : undefined;
+      if (typeof parsed.message === 'string') return { name, detail: parsed.message.slice(0, 200) };
+      return { name, detail: text.slice(0, 200) };
     } catch {
       // Not JSON: fall through to the raw text.
     }
-    return text.slice(0, 200);
+    return { detail: text.slice(0, 200) };
   } catch {
-    return '';
+    return { detail: '' };
   }
 }

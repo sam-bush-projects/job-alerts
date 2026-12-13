@@ -15,9 +15,9 @@ The product's output is an email that lists the new jobs matching a watch, each 
 **In:**
 
 - `renderAlertEmail(input)` in `apps/worker/src/notify/`: builds the subject, plain-text body and HTML body for one watch's unsent alerts.
-- `sendAlertEmail(input)`: sends one rendered email through Resend's HTTP API with an idempotency key, and says whether a failure is temporary or permanent.
+- `createAlertEmailSender({ apiKey, from, fetch?, timeoutMs? })`: returns `sendAlertEmail(input)`, bound to one API key and sender, which sends one rendered email through Resend's HTTP API with an idempotency key and says whether a failure is temporary or permanent.
 - Unsubscribe links: a signed, per-watch token in the email body and in the `List-Unsubscribe` and `List-Unsubscribe-Post` headers (RFC 8058).
-- `verifyUnsubscribeToken(token)` in `packages/shared`, so the API can check a token later without the worker.
+- `createUnsubscribeToken(watchId, secret)` and `verifyUnsubscribeToken(token, secret)` in `packages/shared`, so the API can check a token later without the worker. The caller passes the secret (`UNSUBSCRIBE_SECRET`): code in `packages/shared` never reads `process.env`. Verification compares signatures in constant time (`crypto.subtle.verify`).
 - New worker env variables for Resend, the sender address, the app URL and the token secret.
 
 **Out (and where it goes instead):**
@@ -39,22 +39,33 @@ renderAlertEmail(input: {
   unsubscribeUrl: string;
 }): { subject: string; text: string; html: string };
 
+createAlertEmailSender(options: {
+  apiKey: string; // RESEND_API_KEY
+  from: string; // ALERT_FROM_EMAIL
+  fetch?: typeof fetch; // defaults to the global fetch
+  timeoutMs?: number; // defaults to 10 000
+}): SendAlertEmail;
+
+// The function createAlertEmailSender returns:
 sendAlertEmail(input: {
   to: string;
   email: { subject: string; text: string; html: string };
   unsubscribeUrl: string;
   idempotencyKey: string;
 }): Promise<{ ok: true; id: string } | { ok: false; permanent: boolean; message: string }>;
+
+createUnsubscribeToken(watchId: string, secret: string): Promise<string>;
+verifyUnsubscribeToken(token: string, secret: string): Promise<string | null>; // the watch id, or null
 ```
 
-- **Subject:** `1 new job: <title>` for one posting, `<n> new jobs at <host>` for more, where `<host>` is the watch URL's host without `www.`. At most 120 characters, cut with `…`.
-- **Body:** one entry per posting, in the order given, with its title, its URL as a link, and `Matched: <keywords>` (left out when the list is empty, which happens for a watch with no include keywords). Then a line naming the watched page, and an unsubscribe link. Titles, URLs and keywords are HTML-escaped in the HTML body. Only `http:` and `https:` posting URLs become links.
+- **Subject:** `1 new job: <title>` for one posting, `<n> new jobs at <host>` for more, where `<host>` is the watch URL's host without `www.`. Line breaks and other whitespace runs in the subject become one space, so a title can't add a header line. At most 120 characters, cut with `…`.
+- **Body:** one entry per posting, in the order given, with its title, its URL as a link, and `Matched: <keywords>` (left out when the list is empty, which happens for a watch with no include keywords). Then a line naming the watched page, and an unsubscribe link. Titles, URLs and keywords are HTML-escaped in the HTML body. Only `http:` and `https:` posting URLs become links; any other URL is shown as HTML-escaped text.
 - **Sending:** `POST https://api.resend.com/emails` with Node's built-in `fetch` (no SDK, Decision 1), `from` set to `ALERT_FROM_EMAIL`, the `Idempotency-Key` header, and the `List-Unsubscribe: <url>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. Requests time out after 10 seconds.
-- **Idempotency key:** `alert/<watchId>/<sha256 of the sorted posting keys>`, built by the caller with `alertIdempotencyKey(watchId, postingKeys)`. Resend keeps a key for 24 hours, so a retry after "Resend accepted it, then the worker crashed" doesn't send a second email (closes the gap in `watch-check` Decision 8).
-- **Failures:** a network error, a timeout, HTTP 429 or any 5xx is temporary (`permanent: false`), so `send-alerts` throws and BullMQ retries. Any other 4xx (such as 422 for an invalid address) is permanent: retrying can't help. `sendAlertEmail` never throws, and its `message` never contains the API key.
+- **Idempotency key:** `alert/<watchId>/<sha256 of the sorted posting keys>`, built by the caller with `alertIdempotencyKey(watchId, postingKeys)`. Resend keeps a key for 24 hours, so a retry after "Resend accepted it, then the worker crashed" doesn't send a second email (closes the gap in `watch-check` Decision 8), as long as the unsent set is unchanged when the job retries. See Decision 4 for the window that remains.
+- **Failures:** a network error, a timeout, HTTP 408, 429, any 5xx, or a 409 `concurrent_idempotent_requests` (another request with the same key is still in progress) is temporary (`permanent: false`), so `send-alerts` throws and BullMQ retries. A 2xx without an email id is also temporary: a retry with the same key can't send twice. Any other 4xx (such as 422 for an invalid address, or a 409 `invalid_idempotent_request` for a key reused with a different body) is permanent: retrying can't help. `sendAlertEmail` never throws, and its `message` never contains the API key.
 - **Unsubscribe token:** `<watchId>.<base64url HMAC-SHA256(watchId, UNSUBSCRIBE_SECRET)>`. The URL is `<APP_URL>/unsubscribe/<token>`. The token doesn't expire (Decision 3).
 
-**Env (worker):** `RESEND_API_KEY` (secret, never logged), `ALERT_FROM_EMAIL` (e.g. `Job Alerts <alerts@example.com>`), `APP_URL` (http/https), `UNSUBSCRIBE_SECRET` (at least 32 characters). `.env.example` gets placeholders only.
+**Env (worker):** `RESEND_API_KEY` (secret, never logged), `ALERT_FROM_EMAIL` (e.g. `Job Alerts <alerts@example.com>`), `APP_URL` (http/https), `UNSUBSCRIBE_SECRET` (at least 32 characters). All four are required: `parseEnv` refuses to start the worker without them, so `main.ts`, the existing `env.test.ts` cases and any CI job that boots the worker need them set. `.env.example` gets placeholders only.
 
 ## Acceptance criteria
 
@@ -69,19 +80,20 @@ Test files: `apps/worker/src/notify/render-alert-email.test.ts` and `apps/worker
 - **AC-5:** Given a posting URL `javascript:alert(1)`, when rendered, then the HTML body has no `href` with that URL.
 - **AC-6:** Given a title of 200 characters and one posting, when rendered, then the subject is at most 120 characters and ends with `…`.
 - **AC-7:** Given any input, when rendered, then both bodies contain the unsubscribe URL and the watched page's URL.
+- **AC-17:** Given a title containing a line break, a tab or a run of spaces, when rendered, then the subject has a single space in each place.
 
 ### Sending
 
 - **AC-8:** Given a rendered email, when sent, then exactly 1 request goes to `https://api.resend.com/emails` with `Authorization: Bearer <key>`, the `Idempotency-Key` header, `from` = `ALERT_FROM_EMAIL`, `to`, subject, text and HTML, and the headers `List-Unsubscribe: <unsubscribeUrl>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
 - **AC-9:** Given Resend answers 200 with `{ "id": "abc" }`, when sent, then the result is `{ ok: true, id: "abc" }`.
-- **AC-10:** Given Resend answers 429, 500 or 503, or the request fails with a network error or runs past 10 seconds, when sent, then the result is `ok: false` with `permanent: false`.
-- **AC-11:** Given Resend answers 400, 401, 403 or 422, when sent, then the result is `ok: false` with `permanent: true`.
+- **AC-10:** Given Resend answers 408, 429, 500 or 503, or 409 with `concurrent_idempotent_requests`, or the request fails with a network error or runs past 10 seconds, when sent, then the result is `ok: false` with `permanent: false`.
+- **AC-11:** Given Resend answers 400, 401, 403 or 422, or 409 with `invalid_idempotent_request`, when sent, then the result is `ok: false` with `permanent: true`.
 - **AC-12:** Given any failure, then `sendAlertEmail` resolves without throwing and `message` doesn't contain the API key.
 - **AC-13:** Given the same watch id and the same posting keys in a different order, when `alertIdempotencyKey` is built twice, then both keys are equal. Given one more posting key, then the key differs.
 
 ### Unsubscribe token
 
-- **AC-14:** Given a token made for watch W with secret S, when verified with S, then the result is W.
+- **AC-14:** Given a token made with `createUnsubscribeToken(W, S)`, when verified with `verifyUnsubscribeToken(token, S)`, then the result is W.
 - **AC-15:** Given a token whose watch id or signature was changed by one character, or one made with another secret, when verified, then the result is `null`.
 
 ### Environment
@@ -95,6 +107,10 @@ Resolved with the product owner on 2026-12-11 (the drafted defaults were accepte
 1. **No Resend SDK.** One `fetch` call covers the API, keeps the dependency list short (`AGENTS.md`: prefer existing tooling), and lets the existing network-guard tests mock it.
 2. **One email per check, listing every new match** (already `watch-check` Decision 1). This spec only renders and sends it.
 3. **Unsubscribe is per watch and doesn't expire.** The link pauses that one watch, which fits "Pause, delete and one-click unsubscribe". A link in an old email still works, as inbox providers expect.
+
+Added on 2026-12-13 from the reviewer's notes on the alert-email PRs:
+
+4. **A small duplicate window remains, and is accepted for MVP.** The idempotency key covers the alerts the job loaded. If Resend accepts an email, the worker crashes before `sentAt` is set, and a check adds a new alert before the retry, the retry sends the old postings again with the new one under a different key. Closing it means storing the attempted set before sending (a schema change), which isn't worth it for a crash in a seconds-wide window.
 
 ## Open questions
 

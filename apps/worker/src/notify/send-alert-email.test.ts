@@ -89,12 +89,31 @@ describe('alert-email', () => {
     await expect(sendAlertEmail(input)).resolves.toEqual({ ok: true, id: 'abc' });
   });
 
-  it.each([429, 500, 503])('AC-10: HTTP %i is a temporary failure', async (status) => {
+  it.each([408, 429, 500, 503])('AC-10: HTTP %i is a temporary failure', async (status) => {
     const sendAlertEmail = createAlertEmailSender({
       apiKey: API_KEY,
       from: FROM,
       fetch: fakeFetch(() =>
         Promise.resolve(jsonResponse(status, { name: 'error', message: 'try later' })),
+      ),
+    });
+
+    const result = await sendAlertEmail(input);
+
+    expect(result).toMatchObject({ ok: false, permanent: false });
+  });
+
+  it('AC-10: a 409 for a request still in progress with the same idempotency key is a temporary failure', async () => {
+    const sendAlertEmail = createAlertEmailSender({
+      apiKey: API_KEY,
+      from: FROM,
+      fetch: fakeFetch(() =>
+        Promise.resolve(
+          jsonResponse(409, {
+            name: 'concurrent_idempotent_requests',
+            message: 'There is another request in progress with the same idempotency key.',
+          }),
+        ),
       ),
     });
 
@@ -147,6 +166,22 @@ describe('alert-email', () => {
       from: FROM,
       fetch: fakeFetch(() =>
         Promise.resolve(jsonResponse(status, { name: 'validation_error', message: 'bad' })),
+      ),
+    });
+
+    const result = await sendAlertEmail(input);
+
+    expect(result).toMatchObject({ ok: false, permanent: true });
+  });
+
+  it('AC-11: a 409 for an idempotency key reused with a different body is a permanent failure', async () => {
+    const sendAlertEmail = createAlertEmailSender({
+      apiKey: API_KEY,
+      from: FROM,
+      fetch: fakeFetch(() =>
+        Promise.resolve(
+          jsonResponse(409, { name: 'invalid_idempotent_request', message: 'body changed' }),
+        ),
       ),
     });
 
