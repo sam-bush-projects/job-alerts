@@ -143,6 +143,22 @@ describe('alert-email', () => {
     expect(email.subject.startsWith('1 new job: AAAA')).toBe(true);
   });
 
+  it('AC-17: line breaks and whitespace runs in a title become single spaces in the subject', () => {
+    const email = renderAlertEmail({
+      watch,
+      postings: [
+        {
+          title: 'Eng\r\nBcc: x@example.com\t  Lead',
+          url: 'https://www.acme.com/jobs/1',
+          matchedKeywords: [],
+        },
+      ],
+      unsubscribeUrl,
+    });
+
+    expect(email.subject).toBe('1 new job: Eng Bcc: x@example.com Lead');
+  });
+
   it.each([
     ['one posting', [posting(1)]],
     ['several postings', [posting(1), posting(2, [])]],
