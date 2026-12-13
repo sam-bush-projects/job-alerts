@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeliverAlerts, DeliverAlertsInput, DeliverAlertsResult } from '../notify/types.ts';
 import type { Logger } from '../registry.ts';
 import type { AlertOutbox, UnsentAlerts } from '../store/types.ts';
-import { processSendAlerts } from './send-alerts.ts';
+import { MAX_SEND_ROUNDS, processSendAlerts } from './send-alerts.ts';
 
 // The send-alerts job (docs/specs/watch-check.md, Decision 8): one email listing a watch's unsent
 // alerts, then `sentAt`. The outbox and the email sender are fakes; the Postgres outbox has its
@@ -238,5 +238,48 @@ describe('watch-check', () => {
     await expect(run()).resolves.toBeUndefined();
     expect(deliver.attempts).toHaveLength(0);
     expect(alerts[0]!.sentAt).toBeNull();
+  });
+
+  it('AC-28: alerts a check adds while send-alerts runs go out in a second email from the same job', async () => {
+    const alerts = [alert(1)];
+    const sent: DeliverAlertsInput[] = [];
+    const deps = {
+      outbox: fakeOutbox([watch()], alerts),
+      deliverAlerts: async (input: DeliverAlertsInput): Promise<DeliverAlertsResult> => {
+        sent.push(input);
+        // A concurrent check commits a new alert before this job sets sentAt.
+        if (sent.length === 1) alerts.push(alert(2));
+        return { ok: true };
+      },
+      clock: () => T1,
+      logger: silentLogger(),
+    };
+
+    await processSendAlerts({ watchId: WATCH_ID }, deps);
+
+    expect(sent.map((email) => email.postings.map((p) => p.key))).toEqual([
+      ['https://example.com/jobs/1'],
+      ['https://example.com/jobs/2'],
+    ]);
+    expect(alerts.map((a) => a.sentAt)).toEqual([T1, T1]);
+  });
+
+  it(`AC-28: sends at most ${MAX_SEND_ROUNDS} emails in one job, leaving later alerts for the next job`, async () => {
+    const alerts = [alert(1)];
+    let next = 2;
+    const deps = {
+      outbox: fakeOutbox([watch()], alerts),
+      deliverAlerts: async (): Promise<DeliverAlertsResult> => {
+        alerts.push(alert(next++));
+        return { ok: true };
+      },
+      clock: () => T1,
+      logger: silentLogger(),
+    };
+
+    await processSendAlerts({ watchId: WATCH_ID }, deps);
+
+    expect(next - 2).toBe(MAX_SEND_ROUNDS);
+    expect(alerts.at(-1)!.sentAt).toBeNull();
   });
 });
