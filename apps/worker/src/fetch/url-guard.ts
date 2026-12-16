@@ -1,22 +1,25 @@
 import { BlockList, isIP } from 'node:net';
 
-const blocked = new BlockList();
+// One list per IP version. BlockList also checks an IPv4 address against IPv6 rules in its
+// IPv4-mapped form, so in a shared list the ::ffff:0:0/96 rule below would refuse every IPv4 address.
+const blockedIPv4 = new BlockList();
+const blockedIPv6 = new BlockList();
 // Unspecified, private (RFC 1918 and carrier-grade NAT), loopback and link-local.
-blocked.addSubnet('0.0.0.0', 8, 'ipv4');
-blocked.addSubnet('10.0.0.0', 8, 'ipv4');
-blocked.addSubnet('100.64.0.0', 10, 'ipv4');
-blocked.addSubnet('127.0.0.0', 8, 'ipv4');
-blocked.addSubnet('169.254.0.0', 16, 'ipv4');
-blocked.addSubnet('172.16.0.0', 12, 'ipv4');
-blocked.addSubnet('192.168.0.0', 16, 'ipv4');
-blocked.addAddress('::', 'ipv6');
-blocked.addAddress('::1', 'ipv6');
-blocked.addSubnet('fc00::', 7, 'ipv6');
-blocked.addSubnet('fe80::', 10, 'ipv6');
+blockedIPv4.addSubnet('0.0.0.0', 8, 'ipv4');
+blockedIPv4.addSubnet('10.0.0.0', 8, 'ipv4');
+blockedIPv4.addSubnet('100.64.0.0', 10, 'ipv4');
+blockedIPv4.addSubnet('127.0.0.0', 8, 'ipv4');
+blockedIPv4.addSubnet('169.254.0.0', 16, 'ipv4');
+blockedIPv4.addSubnet('172.16.0.0', 12, 'ipv4');
+blockedIPv4.addSubnet('192.168.0.0', 16, 'ipv4');
+blockedIPv6.addAddress('::', 'ipv6');
+blockedIPv6.addAddress('::1', 'ipv6');
+blockedIPv6.addSubnet('fc00::', 7, 'ipv6');
+blockedIPv6.addSubnet('fe80::', 10, 'ipv6');
 // IPv4-mapped IPv6 (::ffff:a.b.c.d) and NAT64 (64:ff9b::a.b.c.d): no career page needs them, and
 // they can hide a private IPv4 address such as 169.254.169.254.
-blocked.addSubnet('::ffff:0:0', 96, 'ipv6');
-blocked.addSubnet('64:ff9b::', 96, 'ipv6');
+blockedIPv6.addSubnet('::ffff:0:0', 96, 'ipv6');
+blockedIPv6.addSubnet('64:ff9b::', 96, 'ipv6');
 
 /**
  * Tests only. `true` skips every local and private address check; a list allows just those
@@ -41,8 +44,8 @@ export function bareHost(hostname: string): string {
 /** True for a loopback, private, link-local or otherwise non-public IP address. */
 export function isPrivateAddress(address: string): boolean {
   const version = isIP(address);
-  if (version === 4) return blocked.check(address, 'ipv4');
-  if (version === 6) return blocked.check(address, 'ipv6');
+  if (version === 4) return blockedIPv4.check(address, 'ipv4');
+  if (version === 6) return blockedIPv6.check(address, 'ipv6');
   return true;
 }
 

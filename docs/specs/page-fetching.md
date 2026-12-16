@@ -133,6 +133,7 @@ Test file: `apps/worker/src/fetch/fetch-page.test.ts`. Tests use a local `node:h
 - **AC-29:** Given a host name whose DNS lookup fails, when fetched, then the result is `failed` with `network`.
 - **AC-30:** Given robots.txt that answers after 12 seconds and a page that answers 12 seconds after that, when fetched, then the result is `timeout`, even though each request alone is under 20 seconds.
 - **AC-31:** Given two fetches to one host started together, where each one's requests take 5 seconds, then the second fetch succeeds: its wait for the per-host gap doesn't count toward its 20 seconds.
+- **AC-32:** Given a host name that resolves only to public addresses, such as `104.20.23.154` and `2606:4700:10::6814:179a`, when its addresses are checked, then it is allowed. (Added 2026-12-13 after every public IPv4 address was refused. Test file `apps/worker/src/fetch/url-guard.test.ts`.)
 
 ### Fixture capture
 
