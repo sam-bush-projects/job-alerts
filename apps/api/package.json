@@ -12,7 +12,7 @@
   "dependencies": {
     "@job-alerts/db": "workspace:*",
     "@job-alerts/shared": "workspace:*",
-    "fastify": "^5.12.10",
+    "fastify": "^5.12.9",
     "zod": "^4.6.7"
   }
 }

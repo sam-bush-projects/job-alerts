@@ -4,5 +4,3 @@ packages:
 allowBuilds:
   esbuild: false
   msgpackr-extract: false
-minimumReleaseAgeExclude:
-  - fastify@5.12.10

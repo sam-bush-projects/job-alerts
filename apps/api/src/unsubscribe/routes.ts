@@ -22,6 +22,14 @@ const page = (title: string, body: string) =>
     '</body></html>',
   ].join('\n');
 
+/** TOKEN_SHAPE already rules out these characters; escaping keeps the page safe if it changes. */
+const escapeAttribute = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
 // Tokens are `<uuid>.<base64url>`, so a valid one needs no escaping; anything else is a 404.
 const TOKEN_SHAPE = /^[0-9a-f-]{36}\.[A-Za-z0-9_-]+$/;
 
@@ -50,7 +58,7 @@ export async function unsubscribeRoutes(
       'Stop these job alerts?',
       [
         '<p>You will get no more emails for this watched page.</p>',
-        `<form method="post" action="/unsubscribe/${token}">`,
+        `<form method="post" action="/unsubscribe/${escapeAttribute(token)}">`,
         '<button type="submit">Unsubscribe</button>',
         '</form>',
       ].join('\n'),
