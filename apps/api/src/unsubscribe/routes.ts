@@ -30,6 +30,7 @@ export async function unsubscribeRoutes(app: FastifyInstance, options: Unsubscri
     return reply
       .code(200)
       .type('text/html; charset=utf-8')
+      .header('cache-control', 'no-store')
       .send(renderConfirmPage(`/unsubscribe/${found.token}`));
   });
 
@@ -37,6 +38,10 @@ export async function unsubscribeRoutes(app: FastifyInstance, options: Unsubscri
     const found = await resolve(request.params);
     if (!found) return notFound(reply);
     await pauseWatch(found.watchId, clock());
-    return reply.code(200).type('text/html; charset=utf-8').send(renderDonePage());
+    return reply
+      .code(200)
+      .type('text/html; charset=utf-8')
+      .header('cache-control', 'no-store')
+      .send(renderDonePage());
   });
 }

@@ -32,7 +32,7 @@ pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fix
 pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm dev                              # worker in watch mode (web: planned)
-pnpm --filter @job-alerts/api dev     # the API in watch mode (unsubscribe routes only)
+pnpm dev:api                          # the API in watch mode on port 3001 (unsubscribe routes only)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
 

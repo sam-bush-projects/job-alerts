@@ -17,7 +17,7 @@ function errorMessage(source: Record<string, string | undefined>): string {
 
 describe('api env', () => {
   it('returns typed env with defaults for LOG_LEVEL, PORT and HOST', () => {
-    expect(parseEnv(VALID)).toEqual({ ...VALID, LOG_LEVEL: 'info', PORT: 3000, HOST: '127.0.0.1' });
+    expect(parseEnv(VALID)).toEqual({ ...VALID, LOG_LEVEL: 'info', PORT: 3001, HOST: '127.0.0.1' });
   });
 
   it('coerces PORT', () => {

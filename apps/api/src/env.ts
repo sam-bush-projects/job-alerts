@@ -7,7 +7,7 @@ const envSchema = z.object({
   UNSUBSCRIBE_SECRET: z.string().min(32),
   // The API reads no APP_URL. Until apps/web exists, the worker's APP_URL must reach this
   // HOST/PORT, because unsubscribe links point here (watch-management Decision 7).
-  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HOST: z.string().min(1).default('127.0.0.1'),
 });
 
