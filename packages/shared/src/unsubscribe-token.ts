@@ -2,7 +2,16 @@
 // Format: `<watchId>.<base64url HMAC-SHA256(watchId, secret)>`. Tokens don't expire
 // (spec Decision 3). Web Crypto only, so this runs in Node and the browser.
 
+import { z } from 'zod';
+
 const encoder = new TextEncoder();
+
+/**
+ * Route params for `/unsubscribe/:token` (docs/specs/watch-management.md). A token is a
+ * uuid, a dot and a 43-character signature (80 characters); the bounds only reject
+ * input that can't be a token before any crypto runs.
+ */
+export const unsubscribeTokenParamsSchema = z.object({ token: z.string().min(3).max(128) });
 
 export async function createUnsubscribeToken(watchId: string, secret: string): Promise<string> {
   const key = await hmacKey(secret);
