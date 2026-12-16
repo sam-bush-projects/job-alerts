@@ -1,4 +1,4 @@
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { LogController, type FastifyError } from 'fastify';
 import type { Logger } from 'pino';
 import { errorBody } from './errors.ts';
 import { unsubscribeRoutes } from './unsubscribe/routes.ts';
@@ -14,7 +14,8 @@ export function buildApp({ logger, clock, unsubscribe }: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
-    disableRequestLogging: true,
+    // Default request logs include req.url, which carries the unsubscribe token.
+    logController: new LogController({ disableRequestLogging: true }),
     routerOptions: { maxParamLength: 512 },
   });
 
@@ -38,22 +39,34 @@ export function buildApp({ logger, clock, unsubscribe }: AppDeps) {
     (_request, body, done) => done(null, body),
   );
 
+  // RFC 8058 one-click POSTs may arrive as multipart/form-data; the body is ignored too.
+  app.addContentTypeParser(
+    'multipart/form-data',
+    { parseAs: 'string', bodyLimit: 1024 },
+    (_request, body, done) => done(null, body),
+  );
+
   app.setErrorHandler((err: FastifyError, request, reply) => {
     const statusCode =
       typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500
         ? err.statusCode
         : 500;
-    request.log.error(
-      { code: err.code, message: err.message, route: request.routeOptions.url ?? 'unmatched' },
-      'request failed',
-    );
-    return reply
-      .code(statusCode)
-      .send(
-        statusCode === 500
-          ? errorBody('internal_error', 'Something went wrong.')
-          : errorBody('bad_request', 'The request could not be processed.'),
-      );
+    const fields = {
+      code: err.code,
+      message: err.message,
+      route: request.routeOptions.url ?? 'unmatched',
+    };
+    if (statusCode < 500) request.log.warn(fields, 'request failed');
+    else request.log.error(fields, 'request failed');
+    if (statusCode === 500)
+      return reply.code(500).send(errorBody('internal_error', 'Something went wrong.'));
+    const code =
+      statusCode === 413
+        ? 'payload_too_large'
+        : statusCode === 415
+          ? 'unsupported_media_type'
+          : 'bad_request';
+    return reply.code(statusCode).send(errorBody(code, 'The request could not be processed.'));
   });
 
   app.setNotFoundHandler((_request, reply) =>

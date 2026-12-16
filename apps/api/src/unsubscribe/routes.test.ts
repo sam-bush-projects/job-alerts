@@ -90,6 +90,28 @@ describe('watch-management', () => {
     expect(watches.get(id)!.pausedAt).toEqual(T1);
   });
 
+  it('AC-19: POST with a multipart/form-data List-Unsubscribe=One-Click part pauses the watch', async () => {
+    const { app, addWatch, watches } = setup();
+    const id = addWatch();
+    const token = await createUnsubscribeToken(id, SECRET);
+    const boundary = '----job-alerts-test-boundary';
+    const payload =
+      `--${boundary}\r\n` +
+      'Content-Disposition: form-data; name="List-Unsubscribe"\r\n\r\n' +
+      'One-Click\r\n' +
+      `--${boundary}--\r\n`;
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/unsubscribe/${token}`,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(watches.get(id)!.pausedAt).toEqual(T1);
+  });
+
   it('AC-19: POST with an empty form body (the page button) pauses the watch', async () => {
     const { app, addWatch, watches } = setup();
     const id = addWatch();
