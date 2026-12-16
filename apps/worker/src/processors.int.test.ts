@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDb, eq, schema } from '@job-alerts/db';
 import {
+  SCHEDULE_CHECKS_QUEUE,
   SEND_ALERTS_QUEUE,
   WATCH_CHECK_QUEUE,
   type SendAlertsPayload,
@@ -13,6 +14,7 @@ import { Queue, QueueEvents } from 'bullmq';
 import { afterAll, describe, expect, inject, it, vi } from 'vitest';
 import { createPageFetcher } from './fetch/fetch-page.ts';
 import { createEnqueueSendAlerts } from './jobs/enqueue-send-alerts.ts';
+import { createEnqueueWatchCheck } from './jobs/enqueue-watch-check.ts';
 import { createDeliverAlerts } from './notify/deliver-alerts.ts';
 import { createAlertEmailSender } from './notify/send-alert-email.ts';
 import { createRegistry } from './processors.ts';
@@ -93,6 +95,7 @@ describe('watch-check', () => {
         },
       }).fetchPage,
       enqueueSendAlerts: createEnqueueSendAlerts(sends),
+      enqueueWatchCheck: createEnqueueWatchCheck(checks),
       deliverAlerts: createDeliverAlerts({
         sendAlertEmail: createAlertEmailSender({
           apiKey: 'test-key',
@@ -103,7 +106,9 @@ describe('watch-check', () => {
         unsubscribeSecret: 'test-unsubscribe-secret-of-32-characters',
       }),
     });
-    expect(Object.keys(registry).sort()).toEqual([SEND_ALERTS_QUEUE, WATCH_CHECK_QUEUE].sort());
+    expect(Object.keys(registry).sort()).toEqual(
+      [SCHEDULE_CHECKS_QUEUE, SEND_ALERTS_QUEUE, WATCH_CHECK_QUEUE].sort(),
+    );
 
     const runtime = await startWorkers({
       connection,

@@ -10,5 +10,7 @@ export default defineConfig({
     include: ['**/*.int.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     projects: workspaceProjects(),
+    // The files share one test database, and some truncate it or commit rows.
+    fileParallelism: false,
   },
 });

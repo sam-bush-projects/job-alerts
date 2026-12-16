@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [api, worker, shared]
 ---
@@ -36,7 +36,7 @@ The worker can check a watch and email its alerts, but nothing creates a watch o
 The database is the only record of what to check, so pausing or deleting a watch needs no Redis cleanup and the API never touches Redis.
 
 - At start, the worker upserts one BullMQ job scheduler, `schedule-checks`, with `every: 60_000`. Upserting the same id again (a restart, or a second worker) leaves one scheduler.
-- The `schedule-checks` processor selects watches where `pausedAt` is null and `lastCheckedAt` is null or at least 30 minutes old, and queues `watch-check` for each, deduplicated by watch id. A watch whose check is still waiting or running isn't queued twice.
+- The `schedule-checks` processor selects watches where `pausedAt` is null and `lastCheckedAt` is null or at least 30 minutes old, and queues `watch-check` for each, deduplicated by watch id. A watch whose check is still waiting or running isn't queued twice. This uses BullMQ's `deduplication` option, which releases the watch when its job completes or fails, not a fixed `jobId`, which would block the watch for as long as the finished job is kept.
 - `watch-check` jobs get 1 attempt. If one crashes before it records `lastCheckedAt`, the watch is still due and the next run queues it again.
 
 A new watch is therefore checked within about a minute, with no separate trigger.
@@ -119,19 +119,25 @@ Test file: `apps/api/src/unsubscribe/routes.test.ts`
 
 Three pull requests, each useful alone: (1) scheduling and `watch:add`, which is all M1 needs; (2) `apps/api` with unsubscribe; (3) the watch routes.
 
+## Decisions
+
+Resolved with the product owner on 2026-12-13 (the drafted defaults were accepted).
+
+1. **Every page is checked every 30 minutes.** It's one constant; v1 makes it a per-watch setting (AC-2).
+2. **A watch's URL can't be edited.** A new URL needs a new baseline, so the user deletes the watch and adds another (AC-17).
+3. **A user can have 20 watches** (AC-13).
+4. **A user can watch the same URL twice**, for example with different keywords. Blocking it needs a unique index and a migration.
+5. **Jobs posted while a watch was paused count as new on resume**, so matching ones arrive in one email. Alerts left unsent at the pause go out too.
+6. **One scheduling job reads the database**, not one BullMQ repeatable job per watch as the plan's stack table says. Per-watch schedules would need Redis and Postgres kept in step on every create, pause and delete.
+7. **`APP_URL` points at the API until the web app exists.** Once `apps/web` exists, it forwards `/unsubscribe/*` to the API.
+
 ## Open questions
 
-- [ ] **How often is each page checked?** Default: every 30 minutes, for every watch. It's one constant, and v1 makes it a per-watch setting.
-- [ ] **Can a watch's URL be edited?** Default: no. A new URL needs a new baseline, so the user deletes the watch and adds another (AC-17).
-- [ ] **How many watches can one user have?** Default: 20 (AC-13).
-- [ ] **Can a user watch the same URL twice?** Default: yes, for example with different keywords. Blocking it needs a unique index and a migration.
-- [ ] **What happens to jobs posted while a watch was paused?** Default: on resume, the next check treats them as new, so matching ones arrive in one email. Alerts left unsent at the pause go out too.
-- [ ] **One scheduling job, or one BullMQ repeatable job per watch, as the plan's stack table says?** Default: one job that reads the database. Per-watch schedules would need Redis and Postgres kept in step on every create, pause and delete.
-- [ ] **Where does `APP_URL` point before the web app exists?** Default: at the API. Once `apps/web` exists, it forwards `/unsubscribe/*` to the API.
+None.
 
 ## Dependencies
 
-- `watch-check` (implemented): consumes `watch-check` jobs and sets `lastCheckedAt`. Its registration in the worker (PR #42) must be merged first.
+- `watch-check` (implemented): consumes `watch-check` jobs and sets `lastCheckedAt`. It is registered in the worker since PR #42.
 - `alert-email` (implemented): creates the unsubscribe links and tokens.
 - `keyword-matching` (implemented): `watchKeywordsSchema`.
 - `monorepo-bootstrap` (implemented): worker runtime, `user` and `watch` tables.

@@ -68,5 +68,5 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`keyword-matching`](keyword-matching.md)             | MVP         | shared              | implemented                         |
 | [`alert-email`](alert-email.md)                       | MVP         | worker, shared      | implemented                         |
 | `auth-magic-link`                                     | MVP         | api, web            | not written                         |
-| [`watch-management`](watch-management.md)             | MVP         | api, worker, shared | draft                               |
+| [`watch-management`](watch-management.md)             | MVP         | api, worker, shared | approved (AC-1 to AC-9 done)        |
 | `watch-dashboard`                                     | MVP         | api, web            | not written                         |
