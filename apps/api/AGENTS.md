@@ -11,6 +11,14 @@ pnpm --filter @job-alerts/api dev
 pnpm --filter @job-alerts/api test
 ```
 
+## Map
+
+- `src/env.ts`: validates the environment (`parseEnv`); errors name variables, never values.
+- `src/app.ts`: `buildApp({ logger, clock, unsubscribe })` builds Fastify with the request log, the error and not-found handlers, and the routes.
+- `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
+- `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, HTML pages), `store.ts` (`createPauseWatch`, SQL).
+- `src/main.ts`: reads env, creates the logger and database, starts the server, closes on SIGTERM/SIGINT. It registers only unsubscribe until `auth-magic-link` adds the rest.
+
 ## Conventions
 
 - Every route validates its body, params and query with a Zod schema from `packages/shared`. Responses are typed from the same schemas.

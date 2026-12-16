@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createUnsubscribeToken, verifyUnsubscribeToken } from './unsubscribe-token.ts';
+import {
+  createUnsubscribeToken,
+  unsubscribeTokenParamsSchema,
+  verifyUnsubscribeToken,
+} from './unsubscribe-token.ts';
 
 const secret = 'a-test-secret-that-is-at-least-32-characters-long';
 const otherSecret = 'another-test-secret-at-least-32-characters-long!';
@@ -66,5 +70,17 @@ describe('alert-email', () => {
 
     expect(index.createUnsubscribeToken).toBe(createUnsubscribeToken);
     expect(index.verifyUnsubscribeToken).toBe(verifyUnsubscribeToken);
+  });
+});
+
+describe('watch-management', () => {
+  it('unsubscribeTokenParamsSchema accepts a real token and rejects empty or oversized ones', async () => {
+    const token = await createUnsubscribeToken(
+      '5f0c3a52-6b8e-4d7a-9c1e-2f4b6d8a0c13',
+      'x'.repeat(32),
+    );
+    expect(unsubscribeTokenParamsSchema.safeParse({ token }).success).toBe(true);
+    expect(unsubscribeTokenParamsSchema.safeParse({ token: '' }).success).toBe(false);
+    expect(unsubscribeTokenParamsSchema.safeParse({ token: 'a'.repeat(129) }).success).toBe(false);
   });
 });

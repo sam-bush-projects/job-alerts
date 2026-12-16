@@ -48,25 +48,25 @@ Then `grep -rn "AC-1:" apps packages` finds the proof for any criterion. A crite
 
 MVP specs, in rough build order. Write a spec just before you build the feature, not all at once.
 
-| Spec                                                  | Phase       | Packages            | Status                              |
-| ----------------------------------------------------- | ----------- | ------------------- | ----------------------------------- |
-| [`fast-feedback`](fast-feedback.md)                   | Foundations | all                 | implemented                         |
-| [`test-pyramid`](test-pyramid.md)                     | Foundations | all                 | implemented                         |
-| [`subagents`](subagents.md)                           | Foundations | harness             | implemented                         |
-| [`skills`](skills.md)                                 | Foundations | harness             | implemented                         |
-| [`hooks`](hooks.md)                                   | Foundations | harness             | implemented                         |
-| [`connected-tools`](connected-tools.md)               | Foundations | harness, db         | implemented                         |
-| [`pr-loop`](pr-loop.md)                               | Foundations | harness             | implemented                         |
-| [`guardrails`](guardrails.md)                         | Foundations | harness, db         | implemented                         |
-| [`learning-loop`](learning-loop.md)                   | Foundations | retro, harness      | implemented                         |
-| [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness      | implemented                         |
-| [`review-assignment`](review-assignment.md)           | Foundations | harness             | approved (AC-5 pending after merge) |
-| [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker  | implemented                         |
-| [`watch-check`](watch-check.md)                       | MVP         | worker, db          | implemented                         |
-| [`page-fetching`](page-fetching.md)                   | MVP         | worker, db          | implemented                         |
-| [`posting-extraction`](posting-extraction.md)         | MVP         | worker, shared      | implemented                         |
-| [`keyword-matching`](keyword-matching.md)             | MVP         | shared              | implemented                         |
-| [`alert-email`](alert-email.md)                       | MVP         | worker, shared      | implemented                         |
-| `auth-magic-link`                                     | MVP         | api, web            | not written                         |
-| [`watch-management`](watch-management.md)             | MVP         | api, worker, shared | approved (AC-1 to AC-9 done)        |
-| `watch-dashboard`                                     | MVP         | api, web            | not written                         |
+| Spec                                                  | Phase       | Packages            | Status                                       |
+| ----------------------------------------------------- | ----------- | ------------------- | -------------------------------------------- |
+| [`fast-feedback`](fast-feedback.md)                   | Foundations | all                 | implemented                                  |
+| [`test-pyramid`](test-pyramid.md)                     | Foundations | all                 | implemented                                  |
+| [`subagents`](subagents.md)                           | Foundations | harness             | implemented                                  |
+| [`skills`](skills.md)                                 | Foundations | harness             | implemented                                  |
+| [`hooks`](hooks.md)                                   | Foundations | harness             | implemented                                  |
+| [`connected-tools`](connected-tools.md)               | Foundations | harness, db         | implemented                                  |
+| [`pr-loop`](pr-loop.md)                               | Foundations | harness             | implemented                                  |
+| [`guardrails`](guardrails.md)                         | Foundations | harness, db         | implemented                                  |
+| [`learning-loop`](learning-loop.md)                   | Foundations | retro, harness      | implemented                                  |
+| [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness      | implemented                                  |
+| [`review-assignment`](review-assignment.md)           | Foundations | harness             | approved (AC-5 pending after merge)          |
+| [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker  | implemented                                  |
+| [`watch-check`](watch-check.md)                       | MVP         | worker, db          | implemented                                  |
+| [`page-fetching`](page-fetching.md)                   | MVP         | worker, db          | implemented                                  |
+| [`posting-extraction`](posting-extraction.md)         | MVP         | worker, shared      | implemented                                  |
+| [`keyword-matching`](keyword-matching.md)             | MVP         | shared              | implemented                                  |
+| [`alert-email`](alert-email.md)                       | MVP         | worker, shared      | implemented                                  |
+| `auth-magic-link`                                     | MVP         | api, web            | not written                                  |
+| [`watch-management`](watch-management.md)             | MVP         | api, worker, shared | approved (AC-1 to AC-9, AC-18 to AC-22 done) |
+| `watch-dashboard`                                     | MVP         | api, web            | not written                                  |
