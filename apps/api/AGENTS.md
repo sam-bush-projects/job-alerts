@@ -7,9 +7,16 @@ Package: `@job-alerts/api`. Root rules in `/AGENTS.md` still apply.
 ## Commands
 
 ```bash
-pnpm --filter @job-alerts/api dev
+pnpm dev:api                             # watch mode on 127.0.0.1:3001 (API_HOST, API_PORT)
 pnpm --filter @job-alerts/api test
 ```
+
+## Map
+
+- `main.ts`: reads env (`env.ts`: `DATABASE_URL`, `UNSUBSCRIBE_SECRET`, `API_HOST`, `API_PORT`, `LOG_LEVEL`), opens the DB, starts Fastify, closes on SIGTERM or SIGINT. Only `main.ts` reads `process.env`.
+- `app.ts`: `buildApp(options)`, the Fastify app tests `inject` into. Its request log serializer hides unsubscribe tokens and query strings (`redactUrl`).
+- `unsubscribe/` (spec: `docs/specs/watch-management.md`): `GET /unsubscribe/:token` shows a page with one button and changes nothing; `POST` pauses the watch (`store.ts`: `createPauseWatch`, keeps an earlier `pausedAt`). A bad token is 404; a deleted watch is 200.
+- Watch routes: not built yet (delivery 3, after `auth-magic-link`).
 
 ## Conventions
 
