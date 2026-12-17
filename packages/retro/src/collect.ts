@@ -4,6 +4,8 @@ export interface PrCommit {
   messageBody: string;
   /** Parent count. `gh pr view` doesn't report it, so the CLI passes 1 unless it knows better. */
   parents?: number;
+  /** Commit authors from `gh pr view --json commits`. */
+  authors?: { name?: string; email: string; login?: string }[];
 }
 
 export interface PrData {
@@ -32,6 +34,18 @@ export interface PrSummary {
   flags: Flag[];
 }
 
+/** Author emails that mark an agent commit (docs/specs/agent-commits.md). Compared ignoring case. */
+export const AGENT_AUTHORS = ['noreply@anthropic.com'];
+
+/** An agent commit has an agent author email, or the old `Co-Authored-By: Claude` trailer. */
+function isAgentCommit(commit: PrCommit): boolean {
+  const agents = new Set(AGENT_AUTHORS.map((e) => e.toLowerCase()));
+  return (
+    (commit.authors ?? []).some((a) => agents.has(a.email.toLowerCase())) ||
+    /co-authored-by:\s*claude/i.test(commit.messageBody)
+  );
+}
+
 const REVIEW_BOT = 'github-actions';
 const normalizeLogin = (login: string): string => login.replace(/\[bot\]$/, '');
 const CI_WORKFLOWS = new Set(['CI', 'PR review']);
@@ -52,9 +66,7 @@ function isMerge(commit: PrCommit): boolean {
 
 export function summarizePr(pr: PrData): PrSummary {
   const commits = pr.commits.filter((c) => !isMerge(c));
-  const agentCommits = commits.filter((c) =>
-    /co-authored-by:\s*claude/i.test(c.messageBody),
-  ).length;
+  const agentCommits = commits.filter(isAgentCommit).length;
   const humanCommits = commits.length - agentCommits;
 
   const rounds = pr.comments.filter(

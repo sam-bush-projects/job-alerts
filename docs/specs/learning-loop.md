@@ -39,13 +39,13 @@ This project already has lessons that only exist in session history:
 
 **What counts as "needed a human fix"** (per merged PR in the week):
 
-| Signal         | How it's detected                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Human commits  | Non-merge commits on the PR without the `Co-Authored-By: Claude` trailer. Merge commits ("Update branch") don't count. |
-| Review rounds  | `github-actions[bot]` comments starting `## Review:`. A round with verdict "changes requested" is blocking.            |
-| CI failures    | Failed runs of the `CI` and `PR review` workflows on the PR's head branch.                                             |
-| Fix follow-ups | Merged PRs titled `fix…` in the same week.                                                                             |
-| Limit hits     | 2 or more blocking review rounds, or 2 or more CI failures: the round limit was reached.                               |
+| Signal         | How it's detected                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Human commits  | Non-merge commits on the PR that aren't agent commits (`agent-commits.md`: an agent author email or the `Co-Authored-By: Claude` trailer). Merge commits ("Update branch") don't count. |
+| Review rounds  | `github-actions[bot]` comments starting `## Review:`. A round with verdict "changes requested" is blocking.                                                                             |
+| CI failures    | Failed runs of the `CI` and `PR review` workflows on the PR's head branch.                                                                                                              |
+| Fix follow-ups | Merged PRs titled `fix…` in the same week.                                                                                                                                              |
+| Limit hits     | 2 or more blocking review rounds, or 2 or more CI failures: the round limit was reached.                                                                                                |
 
 A PR with any signal is **flagged**. The summary lists every PR with its counts, then the flagged ones first.
 

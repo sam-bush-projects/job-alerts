@@ -164,3 +164,13 @@ describe('skills', () => {
     expect(agent?.body).toMatch(/add-migration/);
   });
 });
+
+describe('agent-commits', () => {
+  it('AC-4: open-pr step 2 sets the agent author for local sessions and adds no attribution', () => {
+    const { body } = loadSkills().find((s) => s.dir === 'open-pr') as SkillDefinition;
+    const step2 = body.split('\n').find((l) => l.startsWith('2. ')) ?? '';
+    expect(step2).toContain('--author "Claude <noreply@anthropic.com>"');
+    expect(step2).not.toMatch(/attribution/i);
+    expect(step2).not.toMatch(/co-authored-by/i);
+  });
+});
