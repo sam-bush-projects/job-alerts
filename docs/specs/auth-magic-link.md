@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [api, worker, shared, db]
 ---
@@ -28,7 +28,7 @@ The watch routes in `watch-management` need to know who is calling, and nothing 
 - Passwords, OAuth and passkeys: not planned (plan: "No passwords to store or reset").
 - Changing a user's email address, and deleting an account: not planned for MVP.
 - Listing or ending other sessions ("sign out everywhere"): v1.
-- An invite list or allowlist for who may sign up: not planned for MVP, unless open question 4 says otherwise.
+- An invite list or allowlist for who may sign up: not planned for MVP (decided 2026-12-17).
 - CAPTCHA and IP reputation: not planned. The rate limits in AC-4 are the MVP defence.
 
 ## Behaviour
@@ -116,7 +116,7 @@ Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetc
 
 ## Decisions
 
-Drafted defaults. Each is also an open question below until a human approves the spec.
+Resolved with the product owner on 2026-12-17 (the drafted defaults were accepted).
 
 1. **No auth library.** The plan suggests Better Auth or Auth.js. Both send the email from the process that serves HTTP and own their own tables and routes; here only the worker sends email (`AGENTS.md`), and the API is Fastify, not Next.js. Two tables, two hashes and a cookie are a smaller surface than adapting a library.
 2. **The API queues one job type.** `send-sign-in-link` is the API's only Redis use. `watch-management` keeps scheduling in the database so pausing needs no Redis cleanup; a sign-in email has to go out within seconds, which a one-minute database poll can't do.
@@ -125,16 +125,11 @@ Drafted defaults. Each is also an open question below until a human approves the
 
 ## Open questions
 
-- [ ] **Library or hand-rolled?** Default: hand-rolled (Decision 1).
-- [ ] **May the API use Redis for this one queue?** Default: yes (Decision 2).
-- [ ] **Lifetimes:** link 15 minutes, single use; session 30 days, no sliding renewal. Default: as written.
-- [ ] **Who can sign up?** Default: anyone with an email address, limited by AC-4. The alternative is an `ALLOWED_EMAILS` list in env for M2's five users.
-- [ ] **Rate limits:** 5 per address and 20 per IP per hour. Default: as written. Behind a proxy, the client IP comes from Fastify's `trustProxy`, which a deployment must set.
-- [ ] **Old rows:** used and expired `sign_in_token` rows and expired sessions stay in the database. Default: keep them for MVP; a cleanup job comes with v1.
+None. Resolved on 2026-12-17 with the drafted defaults: no auth library, the API queues `send-sign-in-link`, a 15-minute single-use link and a 30-day session, open sign-up with the AC-4 rate limits, and old rows kept until v1.
 
 ## Dependencies
 
-- `watch-management` (approved): injects `authenticate` into its watch routes; this spec wires them into `main.ts` (AC-16). **Build order:** implement this spec after `watch-management` AC-10 to AC-17 (the watch routes) are merged, so AC-16 has `GET /watches` to call. Once this spec is approved, `watch-management`'s Dependencies line for it changes from "not written" to "approved".
+- `watch-management` (approved): injects `authenticate` into its watch routes; this spec wires them into `main.ts` (AC-16). **Build order:** implement this spec after `watch-management` AC-10 to AC-17 (the watch routes) are merged, so AC-16 has `GET /watches` to call.
 - `alert-email` (implemented): the Resend sender and its failure rules.
 - `monorepo-bootstrap` (implemented): the `user` table and its `lower(email)` index.
 - `watch-dashboard` (not written): the sign-in screens that call these routes.
