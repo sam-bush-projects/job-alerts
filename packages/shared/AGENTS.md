@@ -15,7 +15,7 @@ pnpm --filter @job-alerts/shared typecheck
 
 - `src/keywords.ts`: `keywordListSchema` / `watchKeywordsSchema` (trimmed, deduplicated keyword lists) and `matchPosting(posting, keywords)`, the include/exclude title matching rules.
 - `src/queue.ts`: queue names and job payload schemas (`WATCH_CHECK_QUEUE`, `watchCheckPayloadSchema`, `SEND_ALERTS_QUEUE`, `sendAlertsPayloadSchema`, `SCHEDULE_CHECKS_QUEUE`, `scheduleChecksPayloadSchema`).
-- `src/watch.ts`: `watchUrlSchema` and `newWatchSchema` (page URL and keyword lists), what a user enters to create a watch.
+- `src/watch.ts`: `watchUrlSchema`, `newWatchSchema` (what a user enters to create a watch), `watchPatchSchema` (keywords and `paused`, never the URL), `watchIdParamsSchema` and `watchSchema` / `Watch` (the API response shape).
 - `src/posting.ts`: `postingSchema` / `Posting` (key, title, absolute http(s) URL) and `postingKey(url)`, the stable key from the normalised URL.
 - `src/unsubscribe-token.ts`: `createUnsubscribeToken(watchId, secret)` and `verifyUnsubscribeToken(token, secret)` (async, Web Crypto HMAC-SHA256, `<watchId>.<base64url signature>`, `null` when invalid; spec: `docs/specs/alert-email.md`), and `unsubscribeTokenParamsSchema` for the `/unsubscribe/:token` route params (spec: `docs/specs/watch-management.md`).
 
