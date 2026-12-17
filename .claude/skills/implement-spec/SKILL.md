@@ -27,7 +27,7 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 9. Blocking findings about code or docs go back to `implementer`; test gaps go to `test-writer`. Then run `reviewer` again, again with only the spec path and the base ref. After 2 review rounds that still have blocking findings, stop and ask the human.
 10. When an agent hits its `maxTurns` (see Limits in `AGENTS.md`), its output is partial. Tell the human what is done and ask before going on.
 11. Verify it yourself. A report is a claim, not proof: run `pnpm check`, `git status` and `git diff`, and read the whole diff. Check that no test was edited after the test-writer's run, every criterion of the slice has its `AC-n:` test (`grep -rn "AC-n:" apps packages e2e`), and the docs the change affects are updated.
-12. Ask the human whether to commit the slice. On yes, commit it on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files), but don't push yet. A stacked slice stays on the previous slice's branch.
+12. Run `pnpm slice:size` (for a stacked slice, `--base <previous slice branch>`) and show its line. Ask the human whether to commit the slice. On yes, commit it on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files), but don't push yet. A stacked slice stays on the previous slice's branch.
 13. Stop and ask the human before the next slice: open this slice's PR now (`open-pr`), or stack the next slice on it. Start the next slice only after the human answers.
 14. If the spec has a live-procedure criterion, note it for the human: it is run and recorded after merge.
 

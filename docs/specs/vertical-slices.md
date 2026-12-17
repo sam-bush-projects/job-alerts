@@ -37,7 +37,7 @@ Specs here are one batch of criteria. Big ones are split into "parts" by hand (`
 - **Core lines:** additions plus deletions in a diff, without lockfiles (`pnpm-lock.yaml`), files under a `test-fixtures/` directory, and Drizzle's generated `packages/db/migrations/meta/` snapshots.
 - **Slices table:** under `## Slices`, columns `#`, `ACs`, `What ships`, `Est. core lines`. `ACs` lists criteria like `AC-1, AC-3`. Slice 1's `What ships` starts with `Walking skeleton:`.
 - **`checkSpecSlices(specsDir, agentsMd)`** returns one message per problem, naming the spec file and slice: no Slices table; a criterion (not struck through) in no slice or in two; a slice naming a criterion the spec doesn't have; a slice over the criteria or core-lines budget; slice 1 not a walking skeleton. Specs in `LEGACY_UNSLICED` are skipped. Budgets are read from the `AGENTS.md` Limits table.
-- **`pnpm slice:size [--base <ref>]`** (default `origin/main`) diffs the merge base with the working tree and prints `slice-size: <n> core lines (budget <b>), specs touched: <list or none>`. Exit 0 within budget with at most one spec touched; 1 over budget or with two or more specs; 2 with one `slice-size:` line on stderr when git fails. `docs/specs/README.md` and `_template.md` don't count as specs.
+- **`pnpm slice:size [--base <ref>]`** (default `origin/main`) diffs the merge base with the working tree (`git diff -w`, plus untracked files) and prints `slice-size: <n> core lines (target <t>, cap <c>), specs touched: <list or none>`. Exit 0 within the cap with at most one spec touched (over the target adds ` — over target: say why it is one slice under Risks`); 1 over the cap (` — over cap`) or with two or more specs (` — more than one spec`); 2 with one `slice-size:` line on stderr when git fails or a Limits row is missing. `docs/specs/README.md` and `_template.md` don't count as specs. (Decision 2026-12-17.)
 - **Golden slice section:** `AGENTS.md` `## Golden slice` lists backticked paths, each tagged `spec`, `domain`, `handler`, `test` or `doc`. `checkGoldenSlice()` checks every path exists, the roles include `spec`, `domain`, `handler` and `test`, the spec passes `checkSpecSlices()`, and the handler imports the domain module.
 - **Per-slice build (`implement-spec`):** the plan is approved once. Then for each slice: `test-writer` (that slice's criteria only), check the tests fail for the right reason, `implementer`, `pnpm check`, `reviewer`, then stop and ask the human whether to commit and open the slice's PR or go on to the next slice.
 
@@ -75,6 +75,10 @@ Test file: `packages/harness/src/vertical-slices.test.ts` (override per criterio
 - [ ] One PR per slice, or stacked? Default: one PR per slice; you can say "continue" to stack the next.
 - [ ] Which golden slice? Default: keyword matching. It's small, finished, and has a clean domain module (`packages/shared`) called from a handler (`watch-check`). Option: alert-email.
 - [ ] Should `watch-management` (in progress, approved) get a Slices table? Default: no. It's exempt by name until it's next changed.
+
+## Decisions
+
+- 2026-12-17 (Sam, tracking the template's `slice-sizing` spec): core lines ignore whitespace-only changes (`git diff -w --numstat`). `Core lines per slice` (400) is the target and a new Limits row `Core lines per slice, hard cap` (600) is the stop. `slice:size` prints `(target 400, cap 600)`; over target adds ` — over target: say why it is one slice under Risks` and exits 0, over cap adds ` — over cap` and exits 1. So AC-8's "a 450-line source change exits 1" is now "a 450-line change exits 0 over target, a 650-line change exits 1", a missing cap row exits 2, and AC-9's `open-pr` stop and AC-10's should-fix apply over the cap. `checkSpecSlices()` still plans to the target. The size signs are left for a later `slice-sizing` port.
 
 ## Dependencies
 

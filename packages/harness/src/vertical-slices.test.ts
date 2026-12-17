@@ -1,6 +1,7 @@
 /**
  * Spec: docs/specs/vertical-slices.md (slice 1: AC-1 to AC-4; AC-5 is in skills.test.ts.
- * Slice 2: AC-6, AC-7; skills AC-1 expects the new implement-spec skill).
+ * Slice 2: AC-6, AC-7; skills AC-1 expects the new implement-spec skill.
+ * Slice 3: AC-9, AC-10 here; AC-8 is in slice-size.test.ts).
  *
  * `src/specs.ts` exports `checkSpecSlices(specsDir, agentsMd): string[]` (one message per problem,
  * each naming the spec file), `LEGACY_UNSLICED` and `readLimit(agentsMd, name): number`.
@@ -169,5 +170,47 @@ describe('vertical-slices', () => {
       lookFor.some((s) => /invariant/i.test(s) && /handler/i.test(s) && /\bshould-fix\b/.test(s)),
       'a reviewer item flags a re-implemented invariant under should-fix',
     ).toBe(true);
+  });
+
+  it('AC-9: open-pr runs pnpm slice:size before committing and stops on exit 1; the PR template has a Slice line under Spec; Commands list slice:size', () => {
+    const openPr = read('.claude/skills/open-pr/SKILL.md');
+    const steps = numbered(section(openPr, 'Steps'));
+    const sizeStep = steps.findIndex((s) => s.includes('pnpm slice:size'));
+    const commitStep = steps.findIndex((s) => /git commit/.test(s));
+    expect(sizeStep, 'a step runs pnpm slice:size').toBeGreaterThanOrEqual(0);
+    expect(commitStep, 'a step commits').toBeGreaterThanOrEqual(0);
+    expect(sizeStep, 'slice:size runs before the commit').toBeLessThanOrEqual(commitStep);
+    const size = steps[sizeStep] ?? '';
+    expect(size, 'exit 1 stops and asks').toMatch(/exits? 1[\s\S]*stop and ask/i);
+    expect(size, 'over target goes under Risks').toMatch(/over target[\s\S]*Risks/i);
+    expect(section(openPr, 'Stop and report if')).toContain('pnpm slice:size');
+
+    const template = read('.github/pull_request_template.md').split('\n');
+    const spec = template.findIndex((l) => l.startsWith('Spec:'));
+    const slice = template.findIndex((l) => /^Slice: <n> of <m>\s*$/.test(l));
+    expect(spec, 'template has a Spec: line').toBeGreaterThanOrEqual(0);
+    expect(slice, 'Slice line comes after the Spec line').toBeGreaterThan(spec);
+    expect(
+      template.findIndex((l) => /^[*_]*Spec/.test(l)),
+      'the Spec: line is the first body line starting with Spec (pr-review.yml)',
+    ).toBe(spec);
+
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['slice:size']).toBe('node packages/harness/src/bin/slice-size.ts');
+    expect(section(AGENTS, 'Commands')).toMatch(/^pnpm slice:size\b/m);
+  });
+
+  it('AC-10: the reviewer finds the slice, reports out-of-slice changes, a second concern and core lines over the cap under should-fix, measured with git diff -w --numstat', () => {
+    const lookFor = numbered(
+      section(read('.claude/agents/reviewer.md'), 'What to look for, in order'),
+    );
+    const item = lookFor.find((s) => /Slices table/.test(s)) ?? '';
+    expect(item, 'a reviewer item finds the slice from the Slices table').not.toBe('');
+    expect(item).toMatch(/outside (?:that|the) slice/i);
+    expect(item).toMatch(/second concern/i);
+    expect(item).toContain('Core lines per slice, hard cap');
+    expect(item).toMatch(/\bshould-fix\b/);
+    expect(item).toContain('git diff -w --numstat');
+    expect(item).toMatch(/\bCI\b/);
   });
 });

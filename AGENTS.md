@@ -31,6 +31,7 @@ pnpm db:readonly-role                 # create/update the SELECT-only Postgres r
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
 pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
+pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm dev                              # worker in watch mode (web: planned)
 pnpm dev:api                          # the API in watch mode on port 3001 (unsubscribe routes only)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)
@@ -96,16 +97,17 @@ Send blocking findings back to `implementer` (or `test-writer` for test gaps) an
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-| Limit                         | Where                               | Value                                                   |
-| ----------------------------- | ----------------------------------- | ------------------------------------------------------- |
-| Subagent turns                | `maxTurns` in `.claude/agents/*.md` | planner 40, test-writer 60, implementer 80, reviewer 50 |
-| CI reviewer turns             | `--max-turns` in `pr-review.yml`    | 30                                                      |
-| Review rounds                 | `AGENTS.md` Subagents               | 2, then ask a human                                     |
-| CI fix rounds                 | `open-pr` skill                     | 2, then ask a human                                     |
-| Stop check                    | `stop-check.ts`                     | blocks once                                             |
-| CI job time                   | `timeout-minutes`                   | 10 to 15                                                |
-| Core lines per slice          | `packages/harness/src/specs.ts`     | 400                                                     |
-| Acceptance criteria per slice | `packages/harness/src/specs.ts`     | 5                                                       |
+| Limit                          | Where                                | Value                                                   |
+| ------------------------------ | ------------------------------------ | ------------------------------------------------------- |
+| Subagent turns                 | `maxTurns` in `.claude/agents/*.md`  | planner 40, test-writer 60, implementer 80, reviewer 50 |
+| CI reviewer turns              | `--max-turns` in `pr-review.yml`     | 30                                                      |
+| Review rounds                  | `AGENTS.md` Subagents                | 2, then ask a human                                     |
+| CI fix rounds                  | `open-pr` skill                      | 2, then ask a human                                     |
+| Stop check                     | `stop-check.ts`                      | blocks once                                             |
+| CI job time                    | `timeout-minutes`                    | 10 to 15                                                |
+| Core lines per slice           | `packages/harness/src/specs.ts`      | 400                                                     |
+| Core lines per slice, hard cap | `packages/harness/src/slice-size.ts` | 600                                                     |
+| Acceptance criteria per slice  | `packages/harness/src/specs.ts`      | 5                                                       |
 
 When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 
