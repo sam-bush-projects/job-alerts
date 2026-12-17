@@ -35,6 +35,15 @@ describe('watch-check', () => {
 
 Then `grep -rn "AC-1:" apps packages` finds the proof for any criterion. A criterion with no matching test is not done.
 
+## Slice rules
+
+- Every spec has a `## Slices` table after its criteria: `#`, `ACs`, `What ships`, `Est. core lines`. One slice is one PR.
+- Each criterion (not struck through) is in exactly one slice. A slice names only criteria the spec has.
+- Slice 1 is the **walking skeleton**: the thinnest path that touches every part the spec needs (for example schema, worker job and email in one thin path). Its `What ships` starts with `Walking skeleton:`.
+- Budgets are the `AGENTS.md` Limits rows `Core lines per slice` and `Acceptance criteria per slice`. Over budget: split the slice.
+- Core lines are additions plus deletions, without `pnpm-lock.yaml`, files under a `test-fixtures/` directory, and `packages/db/migrations/meta/` snapshots.
+- `checkSpecSlices()` in `packages/harness/src/specs.ts` checks these rules in `pnpm check`. Specs written before slices are exempt by name (`LEGACY_UNSLICED`) until they are next changed.
+
 ## Status values
 
 | Status        | Meaning                                                  |
@@ -62,6 +71,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness          | implemented                                                                    |
 | [`agent-commits`](agent-commits.md)                   | Foundations | retro, harness          | approved (AC-5 pending after merge)                                            |
 | [`pre-push-review`](pre-push-review.md)               | Foundations | harness                 | approved (AC-10 pending after merge)                                           |
+| [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro          | approved                                                                       |
 | [`review-assignment`](review-assignment.md)           | Foundations | harness                 | approved (AC-5 pending after merge)                                            |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker      | implemented                                                                    |
 | [`watch-check`](watch-check.md)                       | MVP         | worker, db              | implemented                                                                    |
