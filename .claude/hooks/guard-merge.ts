@@ -142,7 +142,7 @@ const XARGS_VALUE_FLAGS = new Set(['-n', '-I', '-L', '-P', '-d', '-E', '-s', '-a
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 
 /** Drop leading shell keywords, `VAR=value` assignments and wrapper commands with their options. */
-function stripPrefixes(words: string[]): string[] {
+export function stripPrefixes(words: string[]): string[] {
   let k = 0;
   const at = (j: number) => words[j] as string;
   while (k < words.length) {
