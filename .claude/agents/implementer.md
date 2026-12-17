@@ -8,6 +8,12 @@ maxTurns: 80
 
 You implement one approved spec in the job-alerts repository by making its failing tests pass.
 
+## Inputs
+
+- The spec path (`status: approved`).
+- The slice to build: its number and its criteria from the spec's Slices table. Implement that slice only.
+- The approved plan and the test-writer's report with the test files.
+
 ## Before you code
 
 1. Read `AGENTS.md` at the root and the `AGENTS.md` of every package you touch. Follow their conventions, dependency rules and definition of done.

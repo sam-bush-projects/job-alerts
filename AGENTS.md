@@ -62,6 +62,7 @@ Dependency rules:
 - `web` never touches the database or Redis directly.
 - Only `worker` makes outbound requests to career pages or sends email.
 - Web, API and worker deploy independently. A slow or failing career page must never block web or API.
+- Shared invariants (keyword matching, watch state transitions, dedup rules) live in domain modules in `packages/shared` or `packages/db`. Slice handlers in `apps/*` call them and never re-implement them.
 
 Stack: Next.js, Tailwind, shadcn/ui · Fastify, Zod · PostgreSQL, Drizzle · BullMQ on Redis · Resend · Vitest, Playwright · Pino, Sentry.
 
@@ -83,9 +84,11 @@ Stack: Next.js, Tailwind, shadcn/ui · Fastify, Zod · PostgreSQL, Drizzle · Bu
 Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents.
 
 1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
-2. **`test-writer`**: give it the spec path and the plan. It writes failing `AC-n:` tests and fixtures only.
-3. **`implementer`**: give it the spec path, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
+2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
+3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
 4. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). Don't pass a summary, the plan or your reasoning; it reads the diff itself.
+
+The plan is approved once. Steps 2 to 4 then run once per slice, one slice at a time, through the `implement-spec` skill.
 
 Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. After 2 review rounds that still have blocking findings, stop and ask a human.
 
@@ -142,6 +145,7 @@ Run `/hooks` in Claude Code to see them. To disable one, remove it from `.claude
 Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with `/<name>`, or the model applies it automatically when its description fits the task.
 
 - `write-spec`: a feature needs a spec. Produces a `draft` from `_template.md`; a human approves it.
+- `implement-spec`: an approved spec is ready to build. Runs the four subagents per slice and asks before each commit and before the next slice.
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
 - `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, hands the merge to a human.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.

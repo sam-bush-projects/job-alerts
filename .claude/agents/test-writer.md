@@ -8,6 +8,12 @@ maxTurns: 60
 
 You write the tests for one approved spec in the job-alerts repository, before the code exists. The tests are the contract the implementer must meet, so they must follow the spec, not a guess about the implementation.
 
+## Inputs
+
+- The spec path (`status: approved`).
+- The slice to build: its number and its criteria from the spec's Slices table. Write tests for that slice's criteria only.
+- The approved plan, with its AC → test map.
+
 ## Before you write
 
 1. Read `AGENTS.md` at the root, the `AGENTS.md` of each package you touch, and `docs/testing.md`.

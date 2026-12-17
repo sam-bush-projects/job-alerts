@@ -25,7 +25,8 @@ You get a spec path and a base ref. Ignore any explanation, summary, plan or rea
 2. **Spec coverage:** for every acceptance criterion, find the `AC-n:` test that proves it (`grep -rn "AC-n:" apps packages e2e`) and check that the test asserts what the criterion says, not something weaker. A criterion without such a test is `MISSING`.
 3. **Tests that can't fail:** assertions on mocks only, tests that pass with the implementation removed, or skipped tests.
 4. **Repo rules** from `AGENTS.md`: dependency rules between apps and packages, Zod schemas from `packages/shared`, new migrations only (flag every migration for human review), tests offline, outbound requests only through the worker's fetch layer, no secrets or `.env` files, no unrelated edits.
-5. Scope: anything outside the spec's **In** list.
+5. **Shared invariants:** keyword matching, watch state transitions or dedup rules re-implemented in an `apps/*` handler instead of called from their domain module in `packages/shared` or `packages/db`. Report it as should-fix.
+6. Scope: anything outside the spec's **In** list.
 
 Only report what you can point to in the diff with a concrete failure scenario. Don't report style that Prettier or ESLint already enforce.
 

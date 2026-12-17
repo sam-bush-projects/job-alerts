@@ -1,5 +1,6 @@
 /**
- * Spec: docs/specs/vertical-slices.md (slice 1: AC-1 to AC-4; AC-5 is in skills.test.ts).
+ * Spec: docs/specs/vertical-slices.md (slice 1: AC-1 to AC-4; AC-5 is in skills.test.ts.
+ * Slice 2: AC-6, AC-7; skills AC-1 expects the new implement-spec skill).
  *
  * `src/specs.ts` exports `checkSpecSlices(specsDir, agentsMd): string[]` (one message per problem,
  * each naming the spec file), `LEGACY_UNSLICED` and `readLimit(agentsMd, name): number`.
@@ -13,6 +14,16 @@ import { checkSpecSlices, LEGACY_UNSLICED, readLimit } from './specs.ts';
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
 const FIXTURES = join(REPO_ROOT, 'packages/harness/test-fixtures/slices');
 const AGENTS = read('AGENTS.md');
+
+/** The text under `## <name>`, up to the next `## ` heading. */
+const section = (text: string, name: string): string =>
+  new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(text)?.[1] ?? '';
+/** Top-level numbered items, each with its continuation lines. */
+const numbered = (text: string): string[] =>
+  text.split(/^(?=\d+\. )/m).filter((item) => /^\d+\. /.test(item));
+/** Top-level `- ` bullets, each with its continuation lines. */
+const bullets = (text: string): string[] =>
+  text.split(/^(?=- )/m).filter((item) => item.startsWith('- '));
 
 describe('vertical-slices', () => {
   it('AC-1: the template has a Slices table and the README has slice rules', () => {
@@ -75,5 +86,88 @@ describe('vertical-slices', () => {
     expect(messages).toContainEqual(
       expect.stringMatching(/good\.md: slice 1: 380 core lines \(budget 100\)/),
     );
+  });
+
+  it('AC-6: the planner plans per slice (red, green, docs) with Slice and Invariants output; test-writer and implementer take the slice', () => {
+    const planner = read('.claude/agents/planner.md');
+    const rules = bullets(section(planner, 'Planning rules'));
+    const ordered = rules.find((rule) => {
+      const lower = rule.toLowerCase();
+      const at = (w: string) => lower.search(new RegExp(`\\b${w}\\b`));
+      const [red, green, docs] = [at('red'), at('green'), at('docs')] as const;
+      return /\bslices?\b/.test(lower) && red >= 0 && green > red && docs > green;
+    });
+    expect(
+      ordered,
+      'a planner rule plans files per slice: red, then green, then docs',
+    ).toBeDefined();
+    const output = planner.slice(planner.indexOf('## Output')); // the format is a fenced block with its own headings
+    expect(output).toMatch(/^### Slice\b/m);
+    const invariants = /^### Invariants\s*\n+(\|[^\n]*)/m.exec(output)?.[1] ?? '';
+    for (const column of ['Invariant', 'Domain module', 'Slices']) {
+      expect(invariants, `Invariants table has ${column}`).toContain(column);
+    }
+    for (const agent of ['test-writer', 'implementer']) {
+      const inputs = section(read(`.claude/agents/${agent}.md`), 'Inputs');
+      expect(inputs, `${agent} has ## Inputs`).not.toBe('');
+      expect(inputs, `${agent} Inputs name the slice`).toMatch(/\bslice\b/i);
+    }
+  });
+
+  it('AC-6: implement-spec loops over slices, runs the four agents in order, gives the reviewer only the spec path and base ref, and stops before the next slice', () => {
+    const steps = section(read('.claude/skills/implement-spec/SKILL.md'), 'Steps');
+    const items = numbered(steps);
+    expect(items.length, 'implement-spec has numbered Steps').toBeGreaterThan(0);
+    expect(items.some((s) => /for each slice/i.test(s))).toBe(true);
+    const positions = ['planner', 'test-writer', 'implementer', 'reviewer'].map((a) =>
+      steps.indexOf(`\`${a}\``),
+    );
+    expect(
+      positions.every((p) => p >= 0),
+      'all four agents named',
+    ).toBe(true);
+    expect(positions, 'agents in order').toEqual([...positions].sort((a, b) => a - b));
+    expect(steps).toMatch(/only the spec path and the base ref/i);
+    expect(steps).toContain('2 review rounds');
+    expect(
+      items.some(
+        (s) =>
+          /\bslice\b/i.test(s) &&
+          /\bcommit/i.test(s) &&
+          /\bask/i.test(s) &&
+          s.includes('`open-pr`'),
+      ),
+      'a step asks the human, then commits the slice through `open-pr`',
+    ).toBe(true);
+    expect(
+      items.some((s) => /\bstop/i.test(s) && /\bask/i.test(s) && /next slice/i.test(s)),
+      'a step stops and asks before the next slice',
+    ).toBe(true);
+    const reviewer = read('.claude/agents/reviewer.md');
+    expect(section(reviewer, 'Inputs')).toMatch(/You get a spec path and a base ref/);
+  });
+
+  it('AC-7: a Dependency rule keeps shared invariants in packages/* domain modules, and the reviewer flags a re-implementation under should-fix', () => {
+    const rules = bullets(
+      /^Dependency rules:\s*\n([\s\S]*?)(?=\n\n[^-\s])/m.exec(AGENTS)?.[1] ?? '',
+    );
+    expect(
+      rules.some(
+        (r) =>
+          /\binvariants?\b/i.test(r) &&
+          /domain modules?/i.test(r) &&
+          r.includes('packages/') &&
+          /\bhandlers?\b/i.test(r) &&
+          /never re-implement/i.test(r),
+      ),
+      'a Dependency rule: invariants live in packages/* domain modules; handlers never re-implement them',
+    ).toBe(true);
+    const lookFor = numbered(
+      section(read('.claude/agents/reviewer.md'), 'What to look for, in order'),
+    );
+    expect(
+      lookFor.some((s) => /invariant/i.test(s) && /handler/i.test(s) && /\bshould-fix\b/.test(s)),
+      'a reviewer item flags a re-implemented invariant under should-fix',
+    ).toBe(true);
   });
 });

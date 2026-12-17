@@ -37,11 +37,12 @@ One agent that plans, tests, builds and reviews its own work tends to approve it
 
 **Workflow** (main session coordinates; no subagent starts another):
 
-1. The spec is `approved`. → `planner` gets the spec path and returns a plan. In the MVP phase a human approves the plan.
-2. `test-writer` gets the spec path and the plan. It returns the tests it wrote and shows that they fail for the expected reason.
-3. `implementer` gets the spec path, the plan and the test files. It returns when `pnpm check` passes. If it believes a test is wrong, it stops and reports instead of changing the test.
+1. The spec is `approved`. → `planner` gets the spec path and returns a plan: the AC → test map, the shared invariants, and each slice's files in red, green, docs order. In the MVP phase a human approves the plan once.
+2. `test-writer` gets the spec path, the slice and the plan. It returns the tests it wrote and shows that they fail for the expected reason.
+3. `implementer` gets the spec path, the slice, the plan and the test files. It returns when `pnpm check` passes. If it believes a test is wrong, it stops and reports instead of changing the test.
 4. `reviewer` gets **only** the spec path and the base ref (for example `main`). It reads the diff with `git diff <base>...HEAD` and judges it from scratch. The main session must not pass a summary, the plan or the author's reasoning.
 5. Blocking findings go back to `implementer` (or `test-writer` for test gaps), then `reviewer` runs again on the new diff. After 2 review rounds with blocking findings left, stop and ask a human.
+6. Steps 2 to 5 run once per slice of the spec's Slices table, through the `implement-spec` skill (`docs/specs/vertical-slices.md`).
 
 **Reviewer output:** a verdict (`approve` or `changes requested`), then findings ranked by severity (`blocking`, `should-fix`, `nit`). Each finding has a `file:line`, what is wrong and a concrete failure scenario. It also lists every acceptance criterion with the test that proves it, or `MISSING`.
 

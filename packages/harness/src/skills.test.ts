@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT, loadAgents } from './agents.ts';
 import { loadSkills, type SkillDefinition } from './skills.ts';
 
-const EXPECTED = ['add-extractor', 'add-migration', 'open-pr', 'retro', 'write-spec'];
+const EXPECTED = [
+  'add-extractor',
+  'add-migration',
+  'implement-spec',
+  'open-pr',
+  'retro',
+  'write-spec',
+];
 
 interface PackageJson {
   name?: string;
@@ -92,7 +99,7 @@ describe('skills', () => {
     return found;
   };
 
-  it('AC-1: defines exactly add-extractor, add-migration, open-pr, retro and write-spec', () => {
+  it('AC-1: defines exactly add-extractor, add-migration, implement-spec, open-pr, retro and write-spec', () => {
     expect(skills().map((s) => s.dir)).toEqual(EXPECTED);
   });
 
