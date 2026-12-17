@@ -64,7 +64,9 @@ function pushSources(args: string[]): string[] {
     } else positional.push(a);
   }
   if (deleting) return [];
-  const refspecs = positional.slice(1);
+  // With `--repo`, the remote is given by the flag, so every positional is a refspec.
+  const hasRepo = args.some((a) => a === '--repo' || a.startsWith('--repo='));
+  const refspecs = hasRepo ? positional : positional.slice(1);
   if (refspecs.length === 0) return ['HEAD'];
   return refspecs.map((r) => r.replace(/^\+/, '').split(':')[0] ?? '').filter((s) => s !== '');
 }

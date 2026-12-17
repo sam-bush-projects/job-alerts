@@ -218,6 +218,8 @@ describe('pre-push-review', () => {
       ['feature:x', 'git push origin feature:x', undefined],
       ['-u origin x', 'git push -u origin feature', undefined],
       ['an unreviewed source', 'git push origin other', NO_REVIEW],
+      ['--repo=origin with an unreviewed source', 'git push --repo=origin other', NO_REVIEW],
+      ['--repo origin with an unreviewed source', 'git push --repo origin other', NO_REVIEW],
       ['an unreviewed source after &&', 'git status && git push origin other:x', NO_REVIEW],
       ['quoted git push inside echo', 'echo "git push origin other"', undefined],
       ['delete with :x', 'git push origin :x', undefined],
