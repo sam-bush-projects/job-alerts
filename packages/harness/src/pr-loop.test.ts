@@ -456,7 +456,7 @@ describe('pr-loop', () => {
       >;
     };
     const groups = settings.hooks['PreToolUse'] ?? [];
-    expect(groups).toHaveLength(2);
+    expect(groups).toHaveLength(3); // the third is review-gate (pre-push-review)
     expect(groups[0]!.hooks[0]!.command).toContain('guard-env.ts');
     const merge = groups[1]!;
     expect(merge.matcher).toBe('Bash');
