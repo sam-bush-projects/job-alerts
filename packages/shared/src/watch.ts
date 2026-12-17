@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { watchKeywordsSchema } from './keywords.ts';
+import { keywordListSchema, watchKeywordsSchema } from './keywords.ts';
 
 // What a user enters to create a watch (docs/specs/watch-management.md).
 
@@ -25,3 +25,30 @@ export const newWatchSchema = z.strictObject({
 });
 
 export type NewWatch = z.infer<typeof newWatchSchema>;
+
+export const watchIdParamsSchema = z.object({ id: z.uuid() });
+
+/** A change to a watch: keywords and the paused flag, never the URL (AC-17). */
+export const watchPatchSchema = z
+  .strictObject({
+    include: keywordListSchema.optional(),
+    exclude: keywordListSchema.optional(),
+    paused: z.boolean().optional(),
+  })
+  .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
+    message: 'Provide at least one of include, exclude or paused',
+  });
+
+export type WatchPatch = z.infer<typeof watchPatchSchema>;
+
+/** A watch as the API returns it. The owner is never included. */
+export const watchSchema = z.object({
+  id: z.uuid(),
+  url: z.string(),
+  include: z.array(z.string()),
+  exclude: z.array(z.string()),
+  paused: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+
+export type Watch = z.infer<typeof watchSchema>;

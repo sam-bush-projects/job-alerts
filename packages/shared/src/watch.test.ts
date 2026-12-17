@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { newWatchSchema, watchUrlSchema } from './watch.ts';
+import {
+  newWatchSchema,
+  watchIdParamsSchema,
+  watchPatchSchema,
+  watchSchema,
+  watchUrlSchema,
+} from './watch.ts';
 
 describe('watch-management', () => {
   it.each(['https://example.com/careers', 'http://example.com/jobs?team=eng#open'])(
@@ -35,5 +41,70 @@ describe('watch-management', () => {
         exclude: [],
       }),
     ).toEqual({ url: 'https://example.com/careers', include: ['engineer'], exclude: [] });
+  });
+  it('AC-17: the patch schema refuses a url', () => {
+    expect(watchPatchSchema.safeParse({ url: 'https://example.com/other' }).success).toBe(false);
+    expect(watchPatchSchema.safeParse({ paused: true, url: 'https://example.com' }).success).toBe(
+      false,
+    );
+  });
+
+  it('AC-17: the patch schema refuses unknown keys', () => {
+    expect(watchPatchSchema.safeParse({ paused: true, userId: 'x' }).success).toBe(false);
+  });
+
+  it('AC-17: the patch schema refuses an empty patch', () => {
+    expect(watchPatchSchema.safeParse({}).success).toBe(false);
+  });
+
+  it.each([
+    [{ include: ['engineer'] }],
+    [{ exclude: ['senior'] }],
+    [{ paused: true }],
+    [{ paused: false }],
+    [{ include: [], exclude: [], paused: true }],
+  ])('AC-15: the patch schema accepts %j', (patch) => {
+    expect(watchPatchSchema.safeParse(patch).success).toBe(true);
+  });
+
+  it('AC-12: the patch schema trims keywords and refuses more than 20', () => {
+    expect(watchPatchSchema.parse({ include: [' engineer '] })).toEqual({ include: ['engineer'] });
+    const include = Array.from({ length: 21 }, (_, i) => `word${i}`);
+    expect(watchPatchSchema.safeParse({ include }).success).toBe(false);
+  });
+
+  it('AC-15: the patch schema refuses a paused value that is not a boolean', () => {
+    expect(watchPatchSchema.safeParse({ paused: 'true' }).success).toBe(false);
+  });
+
+  it('AC-14: the id params schema accepts a uuid and refuses anything else', () => {
+    const id = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    expect(watchIdParamsSchema.safeParse({ id }).success).toBe(true);
+    expect(watchIdParamsSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
+    expect(watchIdParamsSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('AC-10: the watch schema accepts the response shape', () => {
+    const watch = {
+      id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+      url: 'https://example.com/careers',
+      include: ['engineer'],
+      exclude: [],
+      paused: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    expect(watchSchema.parse(watch)).toEqual(watch);
+  });
+
+  it('AC-10: the watch schema refuses a missing paused flag', () => {
+    expect(
+      watchSchema.safeParse({
+        id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+        url: 'https://example.com/careers',
+        include: [],
+        exclude: [],
+        createdAt: '2026-12-01T10:00:00.000Z',
+      }).success,
+    ).toBe(false);
   });
 });
