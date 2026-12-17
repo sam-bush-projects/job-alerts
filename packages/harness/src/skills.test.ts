@@ -174,3 +174,15 @@ describe('agent-commits', () => {
     expect(step2).not.toMatch(/co-authored-by/i);
   });
 });
+
+describe('vertical-slices', () => {
+  it('AC-5: write-spec groups criteria into slices, shows the table for approval, stops over budget', () => {
+    const { body } = loadSkills().find((s) => s.dir === 'write-spec') as SkillDefinition;
+    const steps = body.split('\n').filter((l) => /^\d+\. /.test(l));
+    const sliceStep = steps.find((l) => /slices/i.test(l) && /walking skeleton/i.test(l));
+    expect(sliceStep).toBeDefined();
+    expect(body).toMatch(/approv[^\n]*Slices table|Slices table[^\n]*approv/i);
+    const stop = /^## Stop and report if\s*\n([\s\S]*?)(?=^## )/m.exec(body)?.[1] ?? '';
+    expect(stop).toMatch(/slice[^\n]*over budget|over budget[^\n]*slice/i);
+  });
+});

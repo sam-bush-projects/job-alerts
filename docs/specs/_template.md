@@ -31,6 +31,15 @@ Test file: `<path/to/file.test.ts>` (override per criterion if needed)
 - **AC-1:** Given …, when …, then ….
 - **AC-2:** …
 
+## Slices
+
+Group the criteria into thin end-to-end slices, one PR each. Every criterion (not struck through) is in exactly one slice. Slice 1 is the walking skeleton. Budgets: see Slice rules in `docs/specs/README.md`.
+
+| #   | ACs  | What ships                                      | Est. core lines |
+| --- | ---- | ----------------------------------------------- | --------------- |
+| 1   | AC-1 | Walking skeleton: the thinnest end-to-end path. | …               |
+| 2   | AC-2 | …                                               | …               |
+
 ## Open questions
 
 - [ ] … (state the default you'd pick, so a reviewer can just say yes)

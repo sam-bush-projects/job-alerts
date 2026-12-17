@@ -70,6 +70,7 @@ Stack: Next.js, Tailwind, shadcn/ui · Fastify, Zod · PostgreSQL, Drizzle · Bu
 - **Specs first:** follow `docs/specs/README.md`. Start a spec from `_template.md`, and implement only specs with `status: approved`. Name each test after its criterion (`it('AC-3: …')`).
 - **One worktree per session:** each Claude session works in its own git worktree under `.claude/worktrees/` (start with `claude --worktree`, or have the session enter one), never in the shared checkout. Parallel sessions in one checkout share uncommitted files and the current branch, so one session's branch switch or commit can carry another's work. A new worktree has no `node_modules`: run `pnpm install` in it first.
   - The sandbox can't run `pnpm install` there (pnpm's store lock is read-only), and it can't fast-forward a worktree when the change touches `.claude/` (read-only to Bash). Ask the human to run `pnpm install` or `git merge --ff-only origin/main` in the worktree from their own terminal. Don't try workarounds.
+- **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
 - **Keep changes small and focused.** Leave unrelated fixes out.
 - **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
@@ -92,14 +93,16 @@ Send blocking findings back to `implementer` (or `test-writer` for test gaps) an
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-| Limit             | Where                               | Value                                                   |
-| ----------------- | ----------------------------------- | ------------------------------------------------------- |
-| Subagent turns    | `maxTurns` in `.claude/agents/*.md` | planner 40, test-writer 60, implementer 80, reviewer 50 |
-| CI reviewer turns | `--max-turns` in `pr-review.yml`    | 30                                                      |
-| Review rounds     | `AGENTS.md` Subagents               | 2, then ask a human                                     |
-| CI fix rounds     | `open-pr` skill                     | 2, then ask a human                                     |
-| Stop check        | `stop-check.ts`                     | blocks once                                             |
-| CI job time       | `timeout-minutes`                   | 10 to 15                                                |
+| Limit                         | Where                               | Value                                                   |
+| ----------------------------- | ----------------------------------- | ------------------------------------------------------- |
+| Subagent turns                | `maxTurns` in `.claude/agents/*.md` | planner 40, test-writer 60, implementer 80, reviewer 50 |
+| CI reviewer turns             | `--max-turns` in `pr-review.yml`    | 30                                                      |
+| Review rounds                 | `AGENTS.md` Subagents               | 2, then ask a human                                     |
+| CI fix rounds                 | `open-pr` skill                     | 2, then ask a human                                     |
+| Stop check                    | `stop-check.ts`                     | blocks once                                             |
+| CI job time                   | `timeout-minutes`                   | 10 to 15                                                |
+| Core lines per slice          | `packages/harness/src/specs.ts`     | 400                                                     |
+| Acceptance criteria per slice | `packages/harness/src/specs.ts`     | 5                                                       |
 
 When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 
