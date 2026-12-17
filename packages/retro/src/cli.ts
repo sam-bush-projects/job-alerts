@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { renderSummary, summarizePr, type PrData } from './collect.ts';
+import { renderSummary, summarizePr, type PrCommit, type PrData } from './collect.ts';
 
 export type Gh = (args: string[]) => Promise<string>;
 export interface CliResult {
@@ -29,7 +29,7 @@ interface ListedPr {
   headRefName: string;
 }
 interface ViewedPr {
-  commits: { oid: string; messageHeadline: string; messageBody: string; parents?: number }[];
+  commits: PrCommit[];
   comments: { author: { login: string }; body: string }[];
 }
 
