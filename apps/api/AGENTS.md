@@ -14,10 +14,11 @@ pnpm --filter @job-alerts/api test
 ## Map
 
 - `src/env.ts`: validates the environment (`parseEnv`); errors name variables, never values.
-- `src/app.ts`: `buildApp({ logger, clock, unsubscribe })` builds Fastify with the request log, the error and not-found handlers, and the routes.
+- `src/app.ts`: `buildApp({ logger, clock, unsubscribe, watches? })` builds Fastify with the request log, the error and not-found handlers, and the routes. Watch routes register only when `watches` is given.
 - `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
 - `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, HTML pages), `store.ts` (`createPauseWatch`, SQL).
-- `src/main.ts`: reads env, creates the logger and database, starts the server, closes on SIGTERM/SIGINT. It registers only unsubscribe until `auth-magic-link` adds the rest.
+- `src/watches/`: `routes.ts` (thin plugin: auth hook, JSON-only bodies, `GET/POST /watches`, `PATCH/DELETE /watches/:id`), `watches.ts` (`MAX_WATCHES_PER_USER`, `Authenticate`, `WatchStore`, `toWatch`), `store.ts` (`createWatchStore`, SQL scoped by user id).
+- `src/main.ts`: reads env, creates the logger and database, starts the server, closes on SIGTERM/SIGINT. It registers only unsubscribe (not the watch routes) until `auth-magic-link` adds the rest.
 
 ## Conventions
 

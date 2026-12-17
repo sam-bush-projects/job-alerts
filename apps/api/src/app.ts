@@ -1,6 +1,8 @@
 import Fastify, { LogController, type FastifyError } from 'fastify';
 import type { Logger } from 'pino';
 import { errorBody } from './errors.ts';
+import { watchRoutes } from './watches/routes.ts';
+import type { Authenticate, WatchStore } from './watches/watches.ts';
 import { unsubscribeRoutes } from './unsubscribe/routes.ts';
 import type { PauseWatch } from './unsubscribe/unsubscribe.ts';
 
@@ -8,9 +10,10 @@ export type AppDeps = {
   logger: Logger;
   clock: () => Date;
   unsubscribe: { secret: string; pauseWatch: PauseWatch };
+  watches?: { authenticate: Authenticate; store: WatchStore };
 };
 
-export function buildApp({ logger, clock, unsubscribe }: AppDeps) {
+export function buildApp({ logger, clock, unsubscribe, watches }: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
@@ -51,9 +54,10 @@ export function buildApp({ logger, clock, unsubscribe }: AppDeps) {
       typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500
         ? err.statusCode
         : 500;
+    // Client errors log no message: a bad-JSON message can quote the request body.
     const fields = {
       code: err.code,
-      message: err.message,
+      ...(statusCode < 500 ? {} : { message: err.message }),
       route: request.routeOptions.url ?? 'unmatched',
     };
     if (statusCode < 500) request.log.warn(fields, 'request failed');
@@ -74,6 +78,8 @@ export function buildApp({ logger, clock, unsubscribe }: AppDeps) {
   );
 
   app.register(unsubscribeRoutes, { ...unsubscribe, clock });
+
+  if (watches) app.register(watchRoutes, { ...watches, clock });
 
   return app;
 }
