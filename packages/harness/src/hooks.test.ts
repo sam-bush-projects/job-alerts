@@ -160,14 +160,19 @@ interface HookGroup {
 }
 
 describe('hooks', () => {
-  it('AC-1: settings.json registers exactly the three events, with existing scripts and a fail-closed guard', () => {
+  it('AC-1: settings.json registers exactly the four events, with existing scripts and fail-closed guards', () => {
     const file = join(REPO_ROOT, '.claude', 'settings.json');
     expect(existsSync(file)).toBe(true);
     const settings = JSON.parse(readFileSync(file, 'utf8')) as {
       hooks?: Record<string, HookGroup[]>;
     };
     const hooks = settings.hooks ?? {};
-    expect(Object.keys(hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'Stop']);
+    expect(Object.keys(hooks).sort()).toEqual([
+      'PostToolUse',
+      'PreToolUse',
+      'Stop',
+      'SubagentStop',
+    ]);
 
     const expected: Record<string, { matcher?: string; script: string }> = {
       PreToolUse: { matcher: 'Read|Edit|Write|NotebookEdit|Grep|Bash', script: 'guard-env.ts' },
@@ -176,7 +181,7 @@ describe('hooks', () => {
     };
     for (const [event, want] of Object.entries(expected)) {
       const groups = hooks[event] ?? [];
-      expect(groups, event).toHaveLength(event === 'PreToolUse' ? 2 : 1);
+      expect(groups, event).toHaveLength(event === 'PreToolUse' ? 3 : 1);
       const group = groups[0]!;
       if (want.matcher !== undefined) expect(group.matcher, event).toBe(want.matcher);
       expect(group.hooks, event).toHaveLength(1);
@@ -194,6 +199,30 @@ describe('hooks', () => {
     expect(merge.hooks![0]!.onFailure).toBe('block');
     expect(existsSync(join(HOOKS_DIR, 'guard-merge.ts'))).toBe(true);
     expect(hooks.Stop![0]!.matcher).toBeUndefined();
+  });
+
+  it('pre-push-review AC-4: review-record on SubagentStop for the reviewer, review-gate on Bash, records ignored', () => {
+    const settings = JSON.parse(
+      readFileSync(join(REPO_ROOT, '.claude', 'settings.json'), 'utf8'),
+    ) as {
+      hooks?: Record<string, HookGroup[]>;
+    };
+    const hooks = settings.hooks ?? {};
+    const recordGroups = hooks.SubagentStop ?? [];
+    expect(recordGroups).toHaveLength(1);
+    expect(recordGroups[0]!.matcher).toBe('reviewer');
+    expect(recordGroups[0]!.hooks![0]!.command).toContain('.claude/hooks/run.sh');
+    expect(recordGroups[0]!.hooks![0]!.command).toContain('.claude/hooks/review-record.ts');
+    const gate = hooks.PreToolUse![2]!;
+    expect(gate.matcher).toBe('Bash');
+    expect(gate.hooks![0]!.command).toContain('.claude/hooks/run.sh');
+    expect(gate.hooks![0]!.command).toContain('.claude/hooks/review-gate.ts');
+    expect(gate.hooks![0]!.onFailure).toBe('block');
+    for (const script of ['review-record.ts', 'review-gate.ts']) {
+      expect(existsSync(join(HOOKS_DIR, script)), script).toBe(true);
+    }
+    const ignore = readFileSync(join(REPO_ROOT, '.gitignore'), 'utf8').split('\n');
+    expect(ignore).toContain('.claude/reviews/');
   });
 
   it('AC-10: each registered command runs from a bare /bin/sh without the user profile', () => {

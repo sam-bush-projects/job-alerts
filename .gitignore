@@ -26,6 +26,9 @@ Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
 
+# Passing in-session reviews, written by the review-record hook (docs/specs/pre-push-review.md)
+.claude/reviews/
+
 # Placeholders the Claude Code Bash sandbox mounts (/dev/null) over protected
 # paths that don't exist in this repo. Remove a line here before adding a real
 # file at that path.

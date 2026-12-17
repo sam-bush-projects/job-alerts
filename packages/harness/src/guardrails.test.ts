@@ -241,9 +241,16 @@ describe('guardrails', () => {
 
     it('AC-3: the hooks registration is unchanged', () => {
       const hooks = settings()['hooks'] as Record<string, { matcher?: string }[]>;
-      expect(Object.keys(hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'Stop']);
+      // pre-push-review added SubagentStop (review-record) and a third PreToolUse group (review-gate).
+      expect(Object.keys(hooks).sort()).toEqual([
+        'PostToolUse',
+        'PreToolUse',
+        'Stop',
+        'SubagentStop',
+      ]);
       expect(hooks['PreToolUse']!.map((g) => g.matcher)).toEqual([
         'Read|Edit|Write|NotebookEdit|Grep|Bash',
+        'Bash',
         'Bash',
       ]);
     });
