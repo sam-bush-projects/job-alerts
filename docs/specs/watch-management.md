@@ -141,5 +141,5 @@ None.
 - `alert-email` (implemented): creates the unsubscribe links and tokens.
 - `keyword-matching` (implemented): `watchKeywordsSchema`.
 - `monorepo-bootstrap` (implemented): worker runtime, `user` and `watch` tables.
-- `auth-magic-link` (not written): `authenticate` for the watch routes.
+- `auth-magic-link` (approved): `authenticate` for the watch routes.
 - `watch-dashboard` (not written): the screens that use this API.
