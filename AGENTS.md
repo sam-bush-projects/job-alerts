@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists, and `apps/web` doesn't exist yet. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists, and `apps/web` doesn't exist yet. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -66,6 +66,18 @@ Dependency rules:
 - Shared invariants (keyword matching, watch state transitions, dedup rules) live in domain modules in `packages/shared` or `packages/db`. Slice handlers in `apps/*` call them and never re-implement them.
 
 Stack: Next.js, Tailwind, shadcn/ui · Fastify, Zod · PostgreSQL, Drizzle · BullMQ on Redis · Resend · Vitest, Playwright · Pino, Sentry.
+
+## Golden slice
+
+The reference slice: new features copy its file structure. `checkGoldenSlice()` checks these lines.
+
+- `docs/specs/keyword-matching.md` — spec
+- `packages/shared/src/keywords.ts` — domain
+- `apps/worker/src/processors.ts` — handler
+- `packages/shared/src/keywords.test.ts` — test
+- `packages/shared/AGENTS.md` — doc
+
+The handler imports `matchPosting` from `@job-alerts/shared` and passes it to the `watch-check` job.
 
 ## Conventions
 

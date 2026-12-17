@@ -79,6 +79,8 @@ Test file: `packages/harness/src/vertical-slices.test.ts` (override per criterio
 ## Decisions
 
 - 2026-12-17 (Sam, tracking the template's `slice-sizing` spec): core lines ignore whitespace-only changes (`git diff -w --numstat`). `Core lines per slice` (400) is the target and a new Limits row `Core lines per slice, hard cap` (600) is the stop. `slice:size` prints `(target 400, cap 600)`; over target adds ` — over target: say why it is one slice under Risks` and exits 0, over cap adds ` — over cap` and exits 1. So AC-8's "a 450-line source change exits 1" is now "a 450-line change exits 0 over target, a 650-line change exits 1", a missing cap row exits 2, and AC-9's `open-pr` stop and AC-10's should-fix apply over the cap. `checkSpecSlices()` still plans to the target. The size signs are left for a later `slice-sizing` port.
+- 2026-12-17 (slice 4, proposed by the agent for Sam to confirm on the PR, as the slice 3 handoff asked): AC-13 is read against the 600 hard cap (400 is the target): every PR for this spec shows `Core lines` ≤ 600. GitHub's per-file stats count whitespace-only changes, so the retro column can read higher than `pnpm slice:size`.
+- 2026-12-17 (slice 4, proposed by the agent for Sam to confirm on the PR): the golden slice's handler is `apps/worker/src/processors.ts`, not `watch-check.ts`, because `watch-check.ts` gets `matchPosting` injected and doesn't import the domain. `processors.ts` imports it from `@job-alerts/shared` and passes it in.
 
 ## Dependencies
 

@@ -14,7 +14,8 @@ pnpm --filter @job-alerts/retro typecheck
 
 ## Map
 
-- `src/collect.ts`: pure `summarizePr` and `renderSummary` over `gh`'s JSON.
+- `src/collect.ts`: pure `summarizePr` and `renderSummary` over `gh`'s JSON. The table has a `Core lines` column before Flags.
+- `src/core-lines.ts`: `isCoreFile` (the core-lines rule, also used by `packages/harness/src/slice-size.ts`) and `prCoreLines(files)`: additions plus deletions of core files, or `?` without file stats. GitHub's per-file stats include whitespace-only changes, so the column can read higher than `pnpm slice:size`. `gh pr view --json files` lists at most 100 files.
 - `src/cli.ts`: `run(argv, gh)` validates dates (exit 2 on bad input), calls `gh` and renders. `gh` is injected, so tests use a fake.
 - `src/bin/collect.ts`: the `pnpm retro:collect` entry. Wires the real `gh` with `execFile`.
 - `test-fixtures/`: saved `gh` JSON for the CLI tests.
