@@ -1,5 +1,5 @@
 /**
- * Spec: docs/specs/pre-push-review.md (part 1: AC-1, AC-2, AC-3, AC-5; AC-4 is in hooks.test.ts).
+ * Spec: docs/specs/pre-push-review.md (AC-1 to AC-3 and AC-5 to AC-8; AC-4 and AC-9 are in hooks.test.ts).
  *
  * `.claude/hooks/review-record.ts` (SubagentStop, matcher `reviewer`) writes
  * `.claude/reviews/<tree>.json` for a passing reviewer report. `.claude/hooks/review-gate.ts`
@@ -50,11 +50,16 @@ function makeRepo(): string {
   return dir;
 }
 
-function runHook(script: string, payload: Record<string, unknown>, cwd: string) {
+function runHook(
+  script: string,
+  payload: Record<string, unknown>,
+  cwd: string,
+  env: Record<string, string> = {},
+) {
   const res = spawnSync('node', [join(HOOKS_DIR, script)], {
     input: JSON.stringify(payload),
     encoding: 'utf8',
-    env: { ...cleanEnv(), CLAUDE_PROJECT_DIR: cwd },
+    env: { ...cleanEnv(), CLAUDE_PROJECT_DIR: cwd, ...env },
     cwd,
     timeout: 30_000,
   });
@@ -91,6 +96,10 @@ const PASSING = [
   '| AC | Proving test | Notes |',
 ].join('\n');
 
+const TEMPLATE_LINE = PASSING.replace(
+  '**Verdict:** approve',
+  '**Verdict:** approve | changes requested',
+);
 const CHANGES = PASSING.replace('**Verdict:** approve', '**Verdict:** changes requested');
 const BLOCKING_BUT_APPROVE = PASSING.replace('**should-fix**', '**blocking**');
 
@@ -148,6 +157,7 @@ describe('pre-push-review', () => {
     ['changes requested', CHANGES, 'changes requested'],
     ['approve with a blocking finding', BLOCKING_BUT_APPROVE, 'changes requested'],
     ['no report', undefined, 'no report found'],
+    ['the unfilled template verdict line', TEMPLATE_LINE, 'changes requested'],
   ])('AC-3: %s writes no record and warns', (_name, message, reason) => {
     const repo = makeRepo();
     const res = record(repo, message === undefined ? {} : { last_assistant_message: message });
@@ -177,5 +187,87 @@ describe('pre-push-review', () => {
     expect(res.status).toBe(0);
     expect(reviews(repo)).toHaveLength(1);
     expect(gate(repo, 'git push origin feature')).toBeUndefined();
+  });
+
+  it('AC-6: one more committed change after the review needs a new review', () => {
+    const repo = makeRepo();
+    record(repo, { last_assistant_message: PASSING });
+    expect(gate(repo, 'git push origin feature')).toBeUndefined();
+    writeFileSync(join(repo, 'a.txt'), 'changed after review\n');
+    git(repo, 'commit', '-q', '-am', 'after review');
+    expect(gate(repo, 'git push origin feature')).toMatch(/^review-gate: denied: no passing/);
+  });
+
+  describe('AC-7: push forms', () => {
+    /** A repo whose `feature` and `HEAD` are reviewed, with an unreviewed branch `other`. */
+    function reviewedRepo(): string {
+      const repo = makeRepo();
+      record(repo, { last_assistant_message: PASSING });
+      git(repo, 'switch', '-q', '-c', 'other');
+      writeFileSync(join(repo, 'a.txt'), 'other\n');
+      git(repo, 'commit', '-q', '-am', 'other');
+      git(repo, 'switch', '-q', 'feature');
+      return repo;
+    }
+    const NO_REVIEW = /^review-gate: denied: no passing/;
+    const ONE_BRANCH = /^review-gate: denied: .*push one branch/;
+
+    it.each([
+      ['no refspec pushes HEAD', 'git push', undefined],
+      ['HEAD:x', 'git push origin HEAD:x', undefined],
+      ['feature:x', 'git push origin feature:x', undefined],
+      ['-u origin x', 'git push -u origin feature', undefined],
+      ['an unreviewed source', 'git push origin other', NO_REVIEW],
+      ['an unreviewed source after &&', 'git status && git push origin other:x', NO_REVIEW],
+      ['quoted git push inside echo', 'echo "git push origin other"', undefined],
+      ['delete with :x', 'git push origin :x', undefined],
+      ['delete with --delete', 'git push origin --delete x', undefined],
+      ['delete with -d', 'git push -d origin x', undefined],
+      ['--all', 'git push --all origin', ONE_BRANCH],
+      ['--mirror', 'git push --mirror origin', ONE_BRANCH],
+      ['--tags', 'git push --tags origin', ONE_BRANCH],
+      ['--git-dir', 'git --git-dir=.git push origin feature', /^review-gate: denied: .*--git-dir/],
+      ['a source that does not exist', 'git push origin nope', /^review-gate: denied: git error/],
+    ])('%s', (_name, command, want) => {
+      const repo = reviewedRepo();
+      const reason = gate(repo, command);
+      if (want === undefined) expect(reason).toBeUndefined();
+      else expect(reason).toMatch(want);
+    });
+
+    it('follows git -C <dir> and cd <dir> to the repo being pushed', () => {
+      const repo = reviewedRepo();
+      const outside = mkdtempSync(join(tmpdir(), 'review-gate-outside-'));
+      temps.push(outside);
+      git(outside, 'init', '-q');
+      expect(gate(outside, `git -C ${repo} push origin feature`)).toBeUndefined();
+      expect(gate(outside, `git -C ${repo} push origin other`)).toMatch(NO_REVIEW);
+      expect(gate(outside, `cd ${repo} && git push origin feature`)).toBeUndefined();
+      expect(gate(outside, `cd ${repo} && git push origin other`)).toMatch(NO_REVIEW);
+    });
+  });
+
+  it('AC-8: JOB_ALERTS_REVIEW_GATE=off through run.sh allows an unreviewed push; guard-merge still denies main', () => {
+    const repo = makeRepo();
+    const launch = (script: string, command: string, env: Record<string, string>) =>
+      spawnSync('sh', [join(HOOKS_DIR, 'run.sh'), join(HOOKS_DIR, script)], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: repo }),
+        encoding: 'utf8',
+        cwd: repo,
+        // The launcher reads `.nvmrc` from the project; the payload's cwd points at the temp repo.
+        env: { ...cleanEnv(), CLAUDE_PROJECT_DIR: REPO_ROOT, ...env },
+        timeout: 30_000,
+      });
+    const off = launch('review-gate.ts', 'git push origin feature', {
+      JOB_ALERTS_REVIEW_GATE: 'off',
+    });
+    expect([off.status, off.stdout.trim()]).toEqual([0, '']);
+    const on = launch('review-gate.ts', 'git push origin feature', {});
+    expect(on.status).toBe(0);
+    expect(on.stdout).toContain('"permissionDecision":"deny"');
+    const main = launch('guard-merge.ts', 'git push origin main', {
+      JOB_ALERTS_REVIEW_GATE: 'off',
+    });
+    expect(main.stdout).toContain('"permissionDecision":"deny"');
   });
 });

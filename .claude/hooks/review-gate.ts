@@ -5,11 +5,12 @@
 // The command is read with guard-merge.ts's parser, so quoted text never counts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { splitCommands, stripPrefixes } from './guard-merge.ts';
 
-const GIT_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
 const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
+/** Flags that push more than one ref, each of which would need its own review. */
+const MANY_REFS = new Set(['--all', '--branches', '--mirror', '--tags']);
 
 function git(cwd: string, args: string[]): string {
   const env = Object.fromEntries(
@@ -20,24 +21,49 @@ function git(cwd: string, args: string[]): string {
   return res.stdout.trim();
 }
 
-/** The arguments after `push`, or undefined when the git command is not a push. */
-function pushArgs(args: string[]): string[] | undefined {
+/**
+ * git's global options up to the subcommand: the directory it runs in (`-C`, applied in turn)
+ * and the arguments after `push`, or undefined when the command is not a push.
+ */
+function parseGit(args: string[], cwd: string): { dir: string; push?: string[] } {
+  let dir = cwd;
   let k = 0;
   while (k < args.length && (args[k] as string).startsWith('-')) {
-    k += GIT_VALUE_FLAGS.has(args[k] as string) ? 2 : 1;
+    const opt = args[k] as string;
+    if (/^--(git-dir|work-tree)/.test(opt)) {
+      throw new Denied(`${opt.split('=')[0]} is not supported: run git push from the repository`);
+    }
+    if (opt === '-C') dir = resolve(dir, args[++k] ?? '');
+    else if (opt === '-c' || opt === '--namespace') k++;
+    k++;
   }
-  return args[k] === 'push' ? args.slice(k + 1) : undefined;
+  return args[k] === 'push' ? { dir, push: args.slice(k + 1) } : { dir };
 }
 
-/** The source refs a push sends: `HEAD` without a refspec, else each refspec's source. */
+/** A denial with its own reason, not a git error. */
+class Denied extends Error {}
+
+/** The source refs a push sends: `HEAD` without a refspec, else each refspec's source. Deletions send none. */
 function pushSources(args: string[]): string[] {
   const positional: string[] = [];
+  let deleting = false;
   for (let k = 0; k < args.length; k++) {
     const a = args[k] as string;
+    if (a === '--') {
+      positional.push(...args.slice(k + 1));
+      break;
+    }
+    if (MANY_REFS.has(a)) {
+      throw new Denied(
+        `git push ${a} pushes more than one ref, and each needs its own review: push one branch (git push origin <branch>)`,
+      );
+    }
+    if (a === '--delete' || /^-[a-z]*d[a-z]*$/.test(a)) deleting = true;
     if (a.startsWith('-')) {
       if (PUSH_VALUE_FLAGS.has(a)) k++;
     } else positional.push(a);
   }
+  if (deleting) return [];
   const refspecs = positional.slice(1);
   if (refspecs.length === 0) return ['HEAD'];
   return refspecs.map((r) => r.replace(/^\+/, '').split(':')[0] ?? '').filter((s) => s !== '');
@@ -45,23 +71,44 @@ function pushSources(args: string[]): string[] {
 
 /** The deny reason for a Bash command run in `cwd`, or undefined when it is allowed. */
 export function gateReason(command: string, cwd: string): string | undefined {
-  for (const words of splitCommands(command)) {
-    const argv = stripPrefixes(words);
-    if ((argv[0] ?? '').split('/').pop() !== 'git') continue;
-    const push = pushArgs(argv.slice(1));
-    if (push === undefined) continue;
-    const top = git(cwd, ['rev-parse', '--show-toplevel']);
-    for (const src of pushSources(push)) {
-      const tree = git(top, ['rev-parse', `${src}^{tree}`]);
-      if (!existsSync(join(top, '.claude', 'reviews', `${tree}.json`))) {
-        return (
-          `review-gate: denied: no passing in-session review of the content you are pushing (tree ${tree.slice(0, 7)}). ` +
-          'Run the reviewer subagent with only the spec path and the base ref, fix any blocking findings, commit, and push again.'
-        );
+  try {
+    let dir: string | null = cwd;
+    for (const words of splitCommands(command)) {
+      const argv = stripPrefixes(words);
+      const name = argv[0] ?? '';
+      if (name === 'cd') {
+        // A `cd` the gate can't follow (no argument, `-`, several) makes a later push a denial.
+        dir =
+          dir !== null && argv.length === 2 && argv[1] !== '-' ? resolve(dir, argv[1] ?? '') : null;
+        continue;
+      }
+      if (name.split('/').pop() !== 'git') continue;
+      if (dir === null) {
+        const { push } = parseGit(argv.slice(1), cwd);
+        if (push) throw new Denied('cd to a directory the gate cannot follow');
+        continue;
+      }
+      const { dir: gitDir, push } = parseGit(argv.slice(1), dir);
+      if (push === undefined) continue;
+      const sources = pushSources(push);
+      if (sources.length === 0) continue;
+      const top = git(gitDir, ['rev-parse', '--show-toplevel']);
+      for (const src of sources) {
+        const tree = git(top, ['rev-parse', '--verify', '--quiet', `${src}^{tree}`]);
+        if (!existsSync(join(top, '.claude', 'reviews', `${tree}.json`))) {
+          return (
+            `review-gate: denied: no passing in-session review of the content you are pushing (tree ${tree.slice(0, 7)}). ` +
+            'Run the reviewer subagent with only the spec path and the base ref, fix any blocking findings, commit, and push again.'
+          );
+        }
       }
     }
+    return undefined;
+  } catch (error) {
+    if (error instanceof Denied) return `review-gate: denied: ${error.message}.`;
+    // Fail closed: a push the gate can't check is denied.
+    return `review-gate: denied: git error: ${error instanceof Error ? error.message : String(error)}`;
   }
-  return undefined;
 }
 
 if (import.meta.main) {
@@ -73,8 +120,10 @@ if (import.meta.main) {
     };
     const command = payload.tool_input?.['command'];
     const cwd = payload.cwd ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+    // Human-only unlock: set in the environment Claude Code starts with, which hooks inherit.
+    const off = process.env.JOB_ALERTS_REVIEW_GATE === 'off';
     const reason =
-      (payload.tool_name ?? 'Bash') === 'Bash' && typeof command === 'string'
+      !off && (payload.tool_name ?? 'Bash') === 'Bash' && typeof command === 'string'
         ? gateReason(command, cwd)
         : undefined;
     if (reason) {

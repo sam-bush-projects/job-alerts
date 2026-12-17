@@ -225,6 +225,19 @@ describe('hooks', () => {
     expect(ignore).toContain('.claude/reviews/');
   });
 
+  it('pre-push-review AC-9: AGENTS.md, open-pr and the reviewer describe the push gate', () => {
+    const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
+    const hooksSection = /^## Hooks\s*\n([\s\S]*?)(?=^## )/m.exec(read('AGENTS.md'))?.[1] ?? '';
+    expect(hooksSection).toContain('review-record');
+    expect(hooksSection).toContain('review-gate');
+    expect(hooksSection).toContain('JOB_ALERTS_REVIEW_GATE=off');
+    const openPr = read('.claude/skills/open-pr/SKILL.md');
+    expect(openPr).toMatch(/review-gate/);
+    expect(openPr).toMatch(/fix[^\n]*after[^\n]*review[^\n]*new review/i);
+    const reviewer = read('.claude/agents/reviewer.md');
+    expect(reviewer).toMatch(/`approve`[^\n]*no `blocking` finding[^\n]*review-gate/i);
+  });
+
   it('AC-10: each registered command runs from a bare /bin/sh without the user profile', () => {
     // Claude Code runs hook commands in /bin/sh without the user's profile, so a
     // Node installed by fnm is not on PATH. Without fnm (CI), Node's own dir stays.
