@@ -4,9 +4,10 @@
 
 ## Spec
 
-<!-- Path to the approved spec, e.g. `docs/specs/<slug>.md`. The reviewer reads this line. -->
+<!-- Path to the approved spec, e.g. `docs/specs/<slug>.md`. The reviewer reads this line. Then the slice this PR ships, from the spec's Slices table. -->
 
 Spec: `docs/specs/<slug>.md`
+Slice: <n> of <m>
 
 ## Acceptance criteria
 
