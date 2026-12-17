@@ -52,4 +52,4 @@ Only report what you can point to in the diff with a concrete failure scenario. 
 - `<command>` → <result>
 ```
 
-Use `changes requested` if there is any `blocking` finding or any `MISSING` criterion. Severity: `blocking` = a bug, a missing criterion test or a broken `AGENTS.md` rule; `should-fix` = a real weakness that won't break behaviour now; `nit` = minor.
+Use `changes requested` if there is any `blocking` finding or any `MISSING` criterion. A passing review is `approve` with no `blocking` finding; the `review-record` hook then records it, and `review-gate` lets a push of exactly the reviewed content through. Write one verdict, never the `approve | changes requested` template line. Severity: `blocking` = a bug, a missing criterion test or a broken `AGENTS.md` rule; `should-fix` = a real weakness that won't break behaviour now; `nit` = minor.

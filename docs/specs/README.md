@@ -61,7 +61,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`learning-loop`](learning-loop.md)                   | Foundations | retro, harness          | implemented                                                                    |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness          | implemented                                                                    |
 | [`agent-commits`](agent-commits.md)                   | Foundations | retro, harness          | approved (AC-5 pending after merge)                                            |
-| [`pre-push-review`](pre-push-review.md)               | Foundations | harness                 | approved                                                                       |
+| [`pre-push-review`](pre-push-review.md)               | Foundations | harness                 | approved (AC-10 pending after merge)                                           |
 | [`review-assignment`](review-assignment.md)           | Foundations | harness                 | approved (AC-5 pending after merge)                                            |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker      | implemented                                                                    |
 | [`watch-check`](watch-check.md)                       | MVP         | worker, db              | implemented                                                                    |

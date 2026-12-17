@@ -26,7 +26,11 @@ export function parseReport(
   const verdict = text === undefined ? undefined : VERDICT.exec(text)?.[1];
   if (text === undefined || verdict === undefined)
     return { pass: false, reason: 'no report found' };
-  if (!/^approve\b/i.test(verdict.trim()) || /\*\*blocking\*\*/i.test(text)) {
+  if (
+    !/^approve\b/i.test(verdict.trim()) ||
+    verdict.includes('|') ||
+    /\*\*blocking\*\*/i.test(text)
+  ) {
     return { pass: false, reason: 'changes requested' };
   }
   return { pass: true };
