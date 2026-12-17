@@ -23,7 +23,7 @@ Agents forget rules that live only in prose: formatting, type errors that surfac
 **Out (and where it goes instead):**
 
 - A permission allowlist and sandboxing: the "Guardrails" step.
-- `SubagentStop` checks: the `test-writer` leaves tests red on purpose, and the `implementer` already runs `pnpm check` itself.
+- `SubagentStop` checks: the `test-writer` leaves tests red on purpose, and the `implementer` already runs `pnpm check` itself. The `reviewer`'s SubagentStop hook records a passing review for the push gate: `pre-push-review`.
 - Lint after every edit: `pnpm check` at `Stop` covers it. ESLint per file adds about a second per edit for little gain.
 - Blocking edits to applied migrations: a later hook, once a migration has been applied outside tests.
 
