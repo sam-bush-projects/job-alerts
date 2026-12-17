@@ -19,7 +19,7 @@ The watch routes in `watch-management` need to know who is calling, and nothing 
 - **Use the link (`apps/api`):** `GET /auth/verify/:token` shows a page with one button and changes nothing. `POST /auth/verify/:token` uses the token, starts a session and sets the session cookie.
 - **Sessions (`apps/api`):** `authenticate(request)` returns the signed-in user's id or `null`. `POST /auth/sign-out` ends the session.
 - **Wiring:** `main.ts` registers the `watch-management` watch routes with this `authenticate`.
-- Tables `sign_in_token` and `session` in `packages/db`, through a new migration. Zod schemas and the queue payload in `packages/shared`.
+- Tables `sign_in_token` (`id`, `userId`, `tokenHash` (nullable until the worker sets it), `requestIp`, `createdAt`, `expiresAt`, `usedAt`) and `session` in `packages/db`, through a new migration. Zod schemas and the queue payload in `packages/shared`.
 
 **Out (and where it goes instead):**
 
@@ -39,11 +39,11 @@ The watch routes in `watch-management` need to know who is calling, and nothing 
 
 - The user is found by `lower(email)` (the existing unique index) or created.
 - The API inserts a `sign_in_token` row with no hash yet, then queues one `send-sign-in-link` job with `{ signInTokenId }`. The raw token never passes through the API or Redis.
-- **Limits:** at most 5 links per email address and 20 per client IP in any rolling hour, counted from `sign_in_token` rows. Over a limit, the API answers the same 202 and queues nothing.
+- **Limits:** at most 5 links per email address and 20 per client IP in any rolling hour, counted from `sign_in_token` rows by `userId` and by `requestIp` (the client IP Fastify reports, stored on the row). Over a limit, the API answers the same 202 and queues nothing.
 
 ### Send the link (worker)
 
-The `send-sign-in-link` processor loads the row, makes a token of 32 random bytes (base64url, 43 characters), stores only its SHA-256 hash in `tokenHash`, and sends one email to the user's address with the link `<APP_URL>/auth/verify/<token>`. It uses `createAlertEmailSender`'s Resend call with idempotency key `sign-in/<signInTokenId>`, and no `List-Unsubscribe` headers. Temporary failures retry like `send-alerts` (3 attempts). A retry makes a new token and overwrites the hash, so only the newest email's link works. A row that is already used or expired is skipped.
+The `send-sign-in-link` processor loads the row, makes a token of 32 random bytes (base64url, 43 characters), stores only its SHA-256 hash in `tokenHash`, and sends one email to the user's address with the link `<APP_URL>/auth/verify/<token>`. It uses `createAlertEmailSender`'s Resend call with idempotency key `sign-in/<signInTokenId>/<attempt>` (BullMQ's attempt number), and no `List-Unsubscribe` headers. Temporary failures retry like `send-alerts` (3 attempts). A retry makes a new token, overwrites the hash and uses a new key, because its body differs and Resend refuses a reused key with a different body. If an earlier attempt reached Resend but timed out, the user gets two emails and only the newest link works. A row that is already used or expired is skipped.
 
 The email is plain text and HTML: one sentence, the link, "It expires in 15 minutes and works once", and "If you didn't ask for this, ignore this email."
 
@@ -51,7 +51,7 @@ The email is plain text and HTML: one sentence, the link, "It expires in 15 minu
 
 - `GET /auth/verify/:token` answers 200 HTML with one "Sign in" button in a form that posts to the same path. It changes nothing, because mail scanners open links (the same reason as `watch-management`'s unsubscribe page).
 - `POST /auth/verify/:token` hashes the token and finds its row. It uses a row that has a matching hash, no `usedAt`, and an `expiresAt` in the future: it sets `usedAt`, creates a session, sets the cookie and answers `303` to `<APP_URL>/`. Setting `usedAt` and creating the session happen in one transaction, and the update has `usedAt IS NULL` in its `WHERE`, so two parallel posts make one session.
-- An unknown token answers 404. A used or expired token answers 410. Both are HTML pages with a link back to sign in, and neither sets a cookie.
+- An unknown token answers 404. A used or expired token answers 410, on `GET` as well as `POST`, so the page shows no button that can't work. All are HTML pages with a link back to sign in, and neither sets a cookie.
 - A link expires 15 minutes after the row is created.
 
 ### Sessions
@@ -82,7 +82,7 @@ Test file: `apps/api/src/auth/routes.test.ts` (Fastify `inject`, injected store 
 
 Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetch`, fixed random bytes)
 
-- **AC-5:** Given a new `sign_in_token` row, when the job runs, then 1 email is sent to the user's address whose text and HTML contain `<APP_URL>/auth/verify/<token>`, the token is 43 base64url characters, the row's `tokenHash` is the SHA-256 of the token, and the request has idempotency key `sign-in/<rowId>` and no `List-Unsubscribe` header.
+- **AC-5:** Given a new `sign_in_token` row, when the job runs, then 1 email is sent to the user's address whose text and HTML contain `<APP_URL>/auth/verify/<token>`, the token is 43 base64url characters, the row's `tokenHash` is the SHA-256 of the token, and the request has idempotency key `sign-in/<rowId>/1` and no `List-Unsubscribe` header.
 - **AC-6:** Given a row that is used or expired, when the job runs, then 0 emails are sent and the job completes.
 - **AC-7:** Given Resend answers 503, when the job runs, then it throws (so BullMQ retries). Given Resend answers 422, then it completes without retrying and logs a warning without the address.
 
@@ -103,11 +103,16 @@ Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetc
 
 ### Logs
 
-- **AC-17:** Given the requests in AC-1 to AC-14 run with a trace-level logger, when the log output is read, then it contains no sign-in token, no session cookie value and no email address. (Test file: `apps/api/src/auth/routes.test.ts`; the worker side in `send-sign-in-link.test.ts`.)
+- **AC-17:** Given the requests in AC-1 to AC-14 run with a trace-level logger, when the log output is read, then it contains no sign-in token, no session cookie value, no email address and no client IP. (Test file: `apps/api/src/auth/routes.test.ts`; the worker side in `send-sign-in-link.test.ts`.)
 
 ### End to end
 
-- **AC-18:** Manual, by a human with a real Resend key in `.env`. Run `pnpm db:migrate`, `pnpm dev` and `pnpm dev:api`, then `curl -i -X POST localhost:3001/auth/sign-in -H 'content-type: application/json' -d '{"email":"<your address>"}'`. Within 1 minute one email arrives. Open its link, press Sign in: the browser lands on `<APP_URL>/` with a `ja_session` cookie. Pressing the same email's button again shows the "already used" page.
+- **AC-18:** Manual, by a human with a real Resend key in `.env`. Run `pnpm db:migrate`, `pnpm dev` and `pnpm dev:api`, then `curl -i -X POST localhost:3001/auth/sign-in -H 'content-type: application/json' -d '{"email":"<your address>"}'`. Within 1 minute one email arrives. Open its link, press Sign in: the browser lands on `<APP_URL>/` with a `ja_session` cookie. Opening the same link again shows the "already used" page.
+
+### Added in review
+
+- **AC-19:** Given the first attempt times out after Resend may have accepted it, when the job's second attempt runs, then it sends with idempotency key `sign-in/<rowId>/2`, the row's `tokenHash` matches the second email's token, and the SHA-256 of the first email's token no longer matches it. (Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts`.)
+- **AC-20:** Given a token that was already used or whose row is older than 15 minutes, when `GET /auth/verify/<token>` is called, then the answer is 410 HTML with no form and no cookie.
 
 ## Decisions
 
@@ -129,7 +134,7 @@ Drafted defaults. Each is also an open question below until a human approves the
 
 ## Dependencies
 
-- `watch-management` (approved): injects `authenticate` into its watch routes; this spec wires them into `main.ts` (AC-16).
+- `watch-management` (approved): injects `authenticate` into its watch routes; this spec wires them into `main.ts` (AC-16). **Build order:** implement this spec after `watch-management` AC-10 to AC-17 (the watch routes) are merged, so AC-16 has `GET /watches` to call. Once this spec is approved, `watch-management`'s Dependencies line for it changes from "not written" to "approved".
 - `alert-email` (implemented): the Resend sender and its failure rules.
 - `monorepo-bootstrap` (implemented): the `user` table and its `lower(email)` index.
 - `watch-dashboard` (not written): the sign-in screens that call these routes.
