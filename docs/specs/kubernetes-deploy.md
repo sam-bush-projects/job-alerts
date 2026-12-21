@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 phase: MVP
 packages: [api, worker, db, harness]
 ---
@@ -72,12 +72,14 @@ Test file: `packages/harness/src/deploy.test.ts` (override per criterion if need
 
 ## Open questions
 
-- [ ] 1. How do you deploy to the cluster: plain `kubectl apply -k`, Helm, or GitOps (Argo CD or Flux)? Default: a plain Kustomize base in `deploy/k8s/`, which Argo CD and Flux can both point at unchanged.
-- [ ] 2. Where do Postgres and Redis run? Default: you provide them (in-cluster operators like CloudNativePG, or managed services), and the apps only get `DATABASE_URL` and `REDIS_URL` from the Secret.
-- [ ] 3. Which Ingress controller and public host? Default: no `ingressClassName` in the base, so the cluster default applies, and host `jobs.samuelbush.me`, with TLS left to your cert-manager setup through an annotation you add.
-- [ ] 4. Can the cluster pull from GHCR? Default: images are public, since the repo has no secrets in it. If the repo stays private, you add an `imagePullSecret` named `ghcr` in the namespace and the Deployments reference it.
-- [ ] 5. CPU architecture? Default: `linux/amd64` and `linux/arm64` both built, in case the cluster has ARM nodes.
-- [ ] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.
+All six defaults were accepted when Sam approved the spec on 2026-12-21.
+
+- [x] 1. How do you deploy to the cluster: plain `kubectl apply -k`, Helm, or GitOps (Argo CD or Flux)? Default: a plain Kustomize base in `deploy/k8s/`, which Argo CD and Flux can both point at unchanged.
+- [x] 2. Where do Postgres and Redis run? Default: you provide them (in-cluster operators like CloudNativePG, or managed services), and the apps only get `DATABASE_URL` and `REDIS_URL` from the Secret.
+- [x] 3. Which Ingress controller and public host? Default: no `ingressClassName` in the base, so the cluster default applies, and host `jobs.samuelbush.me`, with TLS left to your cert-manager setup through an annotation you add.
+- [x] 4. Can the cluster pull from GHCR? Default: images are public, since the repo has no secrets in it. If the repo stays private, you add an `imagePullSecret` named `ghcr` in the namespace and the Deployments reference it.
+- [x] 5. CPU architecture? Default: `linux/amd64` and `linux/arm64` both built, in case the cluster has ARM nodes.
+- [x] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.
 
 ## Dependencies
 
