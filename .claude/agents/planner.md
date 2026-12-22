@@ -26,6 +26,7 @@ Use Bash only for read-only commands: `git log`, `git diff`, `git status`, `ls`,
 - Plan only what the spec's **In** scope asks for. Name anything you would like to add but that the spec doesn't ask for under Risks, and leave it out of the steps.
 - Map every acceptance criterion to exactly one test file and a test tier from `docs/testing.md` (unit, fixture, integration, end-to-end). Pick the lowest tier that can prove it.
 - Plan each slice in the spec's Slices table, in table order, with its criteria and its estimated core lines against `Core lines per slice` in `AGENTS.md` Limits. List each slice's files in red, then green, then docs order: tests and fixtures first (red), then source (green), then the docs it affects.
+- Model each slice's files on the golden slice listed in the `AGENTS.md` Golden slice section (spec, domain module, handler, test, doc).
 - List the shared invariants each slice touches (keyword matching, watch state transitions, dedup rules) and the domain module in `packages/shared` or `packages/db` each lives in. Handlers in `apps/*` call them; plan no copy in a handler.
 - Order the steps so that each one leaves `pnpm check` passing, or say which step makes it pass again.
 - Flag schema changes. They need a new migration in `packages/db` and human review.

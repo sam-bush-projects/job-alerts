@@ -24,9 +24,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `learning-loop.test.ts`: the `learning-loop` spec's harness criteria (AC-6 to AC-8, AC-11): the `retro` skill, `docs/retros/`, the `AGENTS.md` section and commands, and `.github/workflows/retro.yml`. The `collect` logic is tested in `packages/retro`.
 - `review-assignment.test.ts`: the `review-assignment` spec's harness criteria (AC-1 to AC-3): `.github/CODEOWNERS`, the reviewer checklist in the PR template, and the `AGENTS.md` Pull requests section.
 - `review-gate.test.ts`: the `pre-push-review` spec's AC-1 to AC-3 and AC-5 to AC-8: `review-record` and `review-gate` run as child processes against temp git repos.
-- `specs.ts`: `checkSpecSlices`, `LEGACY_UNSLICED` and `readLimit` (the `AGENTS.md` Limits reader).
-- `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/`.
-- `slice-size.ts`: the core-lines rule (`isCoreFile`, `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
+- `specs.ts`: `checkSpecSlices`, `checkGoldenSlice` (the `AGENTS.md` Golden slice lines: paths exist, spec has a walking skeleton, handler imports the domain), `LEGACY_UNSLICED` and `readLimit` (the `AGENTS.md` Limits reader).
+- `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/` and `test-fixtures/golden-slice/` (one project root per case; its README lists them).
+- `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 

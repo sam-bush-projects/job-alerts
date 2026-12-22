@@ -1,0 +1,12 @@
+{
+  "commits": [
+    { "oid": "f1", "messageHeadline": "feat: sized change", "messageBody": "", "authors": [{ "name": "Claude", "email": "noreply@anthropic.com", "login": "" }] }
+  ],
+  "comments": [],
+  "files": [
+    { "path": "src/a.ts", "additions": 30, "deletions": 10 },
+    { "path": "pnpm-lock.yaml", "additions": 900, "deletions": 100 },
+    { "path": "packages/x/test-fixtures/page.html", "additions": 200, "deletions": 0 },
+    { "path": "packages/db/migrations/meta/0001_snapshot.json", "additions": 400, "deletions": 0 }
+  ]
+}

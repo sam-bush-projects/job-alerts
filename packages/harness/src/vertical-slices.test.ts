@@ -1,19 +1,22 @@
 /**
  * Spec: docs/specs/vertical-slices.md (slice 1: AC-1 to AC-4; AC-5 is in skills.test.ts.
  * Slice 2: AC-6, AC-7; skills AC-1 expects the new implement-spec skill.
- * Slice 3: AC-9, AC-10 here; AC-8 is in slice-size.test.ts).
+ * Slice 3: AC-9, AC-10 here; AC-8 is in slice-size.test.ts.
+ * Slice 4: AC-12 here; AC-11 is in packages/retro/src/core-lines.test.ts; AC-13 is live).
  *
  * `src/specs.ts` exports `checkSpecSlices(specsDir, agentsMd): string[]` (one message per problem,
- * each naming the spec file), `LEGACY_UNSLICED` and `readLimit(agentsMd, name): number`.
+ * each naming the spec file), `LEGACY_UNSLICED`, `readLimit(agentsMd, name): number` and
+ * `checkGoldenSlice(root, agentsMd): string[]` (messages start `golden slice:`).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './agents.ts';
-import { checkSpecSlices, LEGACY_UNSLICED, readLimit } from './specs.ts';
+import { checkGoldenSlice, checkSpecSlices, LEGACY_UNSLICED, readLimit } from './specs.ts';
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
 const FIXTURES = join(REPO_ROOT, 'packages/harness/test-fixtures/slices');
+const GOLDEN = join(REPO_ROOT, 'packages/harness/test-fixtures/golden-slice');
 const AGENTS = read('AGENTS.md');
 
 /** The text under `## <name>`, up to the next `## ` heading. */
@@ -212,5 +215,52 @@ describe('vertical-slices', () => {
     expect(item).toMatch(/\bshould-fix\b/);
     expect(item).toContain('git diff -w --numstat');
     expect(item).toMatch(/\bCI\b/);
+  });
+
+  it("AC-12: the repo's golden slice passes checkGoldenSlice(); keyword-matching has a Slices table and is not legacy", () => {
+    expect(checkGoldenSlice(REPO_ROOT, AGENTS)).toEqual([]);
+    const golden = section(AGENTS, 'Golden slice');
+    const roles = new Map(
+      bullets(golden).flatMap((line) => {
+        const m = /^- `([^`]+)` — (\w+)/.exec(line);
+        return m ? [[m[2], m[1]] as const] : [];
+      }),
+    );
+    expect(roles.get('spec')).toBe('docs/specs/keyword-matching.md');
+    expect(roles.get('domain')).toBe('packages/shared/src/keywords.ts');
+    expect(roles.get('handler')).toBe('apps/worker/src/processors.ts');
+    expect(roles.get('test')).toBe('packages/shared/src/keywords.test.ts');
+    expect(LEGACY_UNSLICED).not.toContain('keyword-matching');
+    expect(section(read('docs/specs/keyword-matching.md'), 'Slices')).toMatch(
+      /\|\s*#\s*\|\s*ACs\s*\|\s*What ships\s*\|\s*Est\. core lines\s*\|/,
+    );
+  });
+
+  it('AC-12: golden-slice fixtures give one message each: missing path, no domain role, spec with no walking skeleton, handler not importing the domain', () => {
+    const agentsOf = (dir: string) => readFileSync(join(GOLDEN, dir, 'AGENTS.md'), 'utf8');
+    expect(checkGoldenSlice(join(GOLDEN, 'good'), agentsOf('good'))).toEqual([]);
+    const cases: [string, RegExp][] = [
+      ['missing-path', /src\/domain\.check\.ts/],
+      ['missing-domain', /\bdomain\b/],
+      ['no-skeleton', /example\.md.*Walking skeleton/],
+      ['no-import', /handler/],
+    ];
+    for (const [dir, want] of cases) {
+      const messages = checkGoldenSlice(join(GOLDEN, dir), agentsOf(dir));
+      expect(messages, dir).toHaveLength(1);
+      expect(messages[0], dir).toMatch(/^golden slice:/);
+      expect(messages[0], dir).toMatch(want);
+    }
+  });
+
+  it('AC-12: write-spec and the planner name the golden slice', () => {
+    for (const path of ['.claude/skills/write-spec/SKILL.md', '.claude/agents/planner.md']) {
+      const text = read(path);
+      expect(text, `${path} names the golden slice`).toMatch(/golden slice/i);
+      expect(
+        text.split('\n').some((l) => l.includes('AGENTS.md') && /golden slice/i.test(l)),
+        `${path} points at the AGENTS.md Golden slice section`,
+      ).toBe(true);
+    }
   });
 });
