@@ -14,7 +14,6 @@ export const LEGACY_UNSLICED = [
   'fast-feedback',
   'guardrails',
   'hooks',
-  'keyword-matching',
   'learning-loop',
   'monorepo-bootstrap',
   'page-fetching',

@@ -78,6 +78,14 @@ Test file: `packages/shared/src/keywords.test.ts` (table-driven).
 - **AC-14:** Given a keyword made only of punctuation (for example `"--"`), when parsed, then it is rejected, because it would normalise to nothing.
 - **AC-15:** Given duplicate keywords that differ only in case or spacing (`"Engineer"`, `" engineer "`), when parsed, then the list keeps the first one only.
 
+## Slices
+
+| #   | ACs                               | What ships                                                                                             | Est. core lines |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------- |
+| 1   | AC-1, AC-2, AC-3, AC-7, AC-10     | Walking skeleton: `matchPosting` with normalisation, whole-word matching and any-include, empty lists. | 120             |
+| 2   | AC-4, AC-5, AC-6, AC-8, AC-9      | Phrases, `c++`/`c#`, Unicode, include order and exclude keywords.                                      | 100             |
+| 3   | AC-11, AC-12, AC-13, AC-14, AC-15 | Exclude-only and empty titles, and the `watchKeywordsSchema` validation.                               | 115             |
+
 ## Decisions
 
 Resolved with the product owner on 2026-12-10 (the drafted defaults were accepted).
