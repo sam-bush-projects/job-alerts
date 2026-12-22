@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   SEND_ALERTS_QUEUE,
+  SEND_SIGN_IN_LINK_QUEUE,
   sendAlertsPayloadSchema,
+  sendSignInLinkPayloadSchema,
   WATCH_CHECK_QUEUE,
   watchCheckPayloadSchema,
 } from './queue.ts';
@@ -52,5 +54,15 @@ describe('watch-check', () => {
     ['not an object', UUID_V7],
   ])('watch-check send-alerts queue: rejects %s', (_label, input) => {
     expect(sendAlertsPayloadSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('auth-magic-link', () => {
+  it('AC-1: the send-sign-in-link job carries only { signInTokenId: <uuid> }', () => {
+    const parses = (input: unknown) => sendSignInLinkPayloadSchema.safeParse(input).success;
+    expect(SEND_SIGN_IN_LINK_QUEUE).toBe('send-sign-in-link');
+    expect(parses({ signInTokenId: UUID_V7 })).toBe(true);
+    expect(parses({ signInTokenId: 'abc' })).toBe(false);
+    expect(parses({ signInTokenId: UUID_V7, token: 'raw' })).toBe(false);
   });
 });
