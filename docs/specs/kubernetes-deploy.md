@@ -33,7 +33,7 @@ The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choice
 
 ## Behaviour
 
-**Images.** `docker build --target api .` and `docker build --target worker .` build from the repo root. Each image installs production dependencies only (`pnpm deploy --prod --filter @job-alerts/<app>`), runs as a non-root user (uid 10001), and starts with `node src/main.ts`. Neither image contains a `.env` file. The apps already read `process.env`, and `--env-file-if-exists` is a no-op when the file is missing.
+**Images.** `docker build --target api .` and `docker build --target worker .` build from the repo root. Each image installs production dependencies only (`pnpm install --frozen-lockfile --prod --ignore-scripts --filter @job-alerts/<app>...`) and keeps the pnpm workspace layout under `/app`, with the app's directory as the working directory. It doesn't use `pnpm deploy`, which would put the TypeScript sources of `@job-alerts/db` and `@job-alerts/shared` under `node_modules`, where Node refuses to strip types. Each image runs as a non-root user (uid 10001), and starts with `node src/main.ts`. Neither image contains a `.env` file. The apps already read `process.env`, and `--env-file-if-exists` is a no-op when the file is missing.
 
 **Publishing.** `.github/workflows/images.yml` builds both targets on `pull_request` and `merge_group` without pushing. On `push` to `main`, it pushes `ghcr.io/sam-bush-projects/job-alerts-api` and `ghcr.io/sam-bush-projects/job-alerts-worker`, tagged with the full commit SHA and `main`. The workflow uses `actions/checkout` v7 or later, because this repository uses SHA-256 object IDs.
 
@@ -56,7 +56,7 @@ Test file: `packages/harness/src/deploy.test.ts` (override per criterion if need
 - **AC-3:** Given `deploy/k8s/worker.yaml`, when it is parsed, then it is a Deployment in namespace `job-alerts` with `replicas: 2`, a preferred `podAntiAffinity` on `kubernetes.io/hostname`, `envFrom` with `secretRef.name: job-alerts`, CPU and memory requests and limits, and an image from `ghcr.io/sam-bush-projects/job-alerts-worker`.
 - **AC-4:** Given `deploy/k8s/api.yaml`, when it is parsed, then it holds a Deployment with `replicas: 2`, the same anti-affinity and `envFrom`, env `HOST=0.0.0.0` and `PORT=3001`, and readiness and liveness probes on `GET /healthz` port 3001, plus a Service mapping port 80 to 3001 and an Ingress that routes to that Service.
 - **AC-5:** Given the manifests in `deploy/k8s/`, when they are parsed, then there is exactly one PodDisruptionBudget for each of the worker and API, each with `minAvailable: 1` and a selector that matches its Deployment's pod labels.
-- **AC-6:** Given `deploy/k8s/secret.example.env` and the worker and API env schemas, when they are compared, then the example's keys equal the union of both schemas' keys, every value is a placeholder (`RESEND_API_KEY` starts `re_placeholder`), and no file under `deploy/` holds a `kind: Secret` with `data` or `stringData`.
+- **AC-6:** Given `deploy/k8s/secret.example.env` and the worker and API env schemas, when they are compared, then the example's keys equal the union of both schemas' keys except `HOST` and `PORT` (set in the API manifest), every value is a placeholder (`RESEND_API_KEY` starts `re_placeholder`), and no file under `deploy/` holds a `kind: Secret` with `data` or `stringData`.
 - **AC-7:** Given `deploy/k8s/jobs/migrate.yaml`, when it is parsed, then it is a Job that runs `node packages/db/src/bin/migrate.ts` from the worker image with `envFrom` on Secret `job-alerts` and `restartPolicy: Never`, and `deploy/k8s/kustomization.yaml` does not list it.
 - **AC-8:** Given `.github/workflows/images.yml`, when it is parsed, then it triggers on `pull_request`, `merge_group` and `push` to `main`, uses `actions/checkout` v7 or later, has `packages: write` only on the push job, and pushes both images tagged with `${{ github.sha }}` only on `push` to `main`.
 - **AC-9:** Given a cluster with the Secret created and the migration Job finished, when a human runs `kubectl apply -k deploy/k8s`, then both worker pods log `worker ready`, both API pods become Ready, `curl https://<ingress host>/healthz` returns 200, and a watch added with `pnpm watch:add` against the cluster's database leads to an alert email from `jobs@alerts.samuelbush.me` within 5 minutes of a new matching posting. Manual: the procedure and exact commands are in `deploy/k8s/README.md`.
@@ -64,15 +64,17 @@ Test file: `packages/harness/src/deploy.test.ts` (override per criterion if need
 
 ## Slices
 
-| #   | ACs                           | What ships                                                                                                           | Est. core lines |
-| --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-2, AC-3, AC-6, AC-8, AC-10 | Walking skeleton: Dockerfile, image workflow, worker Deployment wired to the Secret, secret example, harness checks. | 350             |
-| 2   | AC-1, AC-4, AC-5              | API `/healthz`, API Deployment, Service, Ingress and both PodDisruptionBudgets.                                      | 250             |
-| 3   | AC-7, AC-9                    | Migration Job, `deploy/k8s/README.md` runbook, first real deploy and alert.                                          | 150             |
+| #   | ACs                    | What ships                                                                                                           | Est. core lines |
+| --- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-2, AC-3, AC-6, AC-8 | Walking skeleton: Dockerfile, image workflow, worker Deployment wired to the Secret, secret example, harness checks. | 350             |
+| 2   | AC-1, AC-4, AC-5       | API `/healthz`, API Deployment, Service, Ingress and both PodDisruptionBudgets.                                      | 250             |
+| 3   | AC-7, AC-9, AC-10      | Migration Job, `deploy/k8s/README.md` runbook, first real deploy and alert.                                          | 150             |
 
 ## Open questions
 
 All six defaults were accepted when Sam approved the spec on 2026-12-21.
+
+Changes after approval, accepted by Sam with the build plan on 2026-12-22 (`/mnt/project-files/kubernetes-deploy/plan.md`, questions 1, 2 and 4): the Images paragraph uses the workspace layout instead of `pnpm deploy`; AC-6 leaves out `HOST` and `PORT`; AC-10 moves to slice 3, because its API half needs the API deployed.
 
 - [x] 1. How do you deploy to the cluster: plain `kubectl apply -k`, Helm, or GitOps (Argo CD or Flux)? Default: a plain Kustomize base in `deploy/k8s/`, which Argo CD and Flux can both point at unchanged.
 - [x] 2. Where do Postgres and Redis run? Default: you provide them (in-cluster operators like CloudNativePG, or managed services), and the apps only get `DATABASE_URL` and `REDIS_URL` from the Secret.
