@@ -1,0 +1,18 @@
+# Env files never enter the build context. The last matching line wins.
+**/.env
+**/.env.*
+!.env.example
+
+**/.git
+.claude
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.log
+**/*.test.ts
+e2e
+test-fixtures
+playwright-report
+test-results
+blob-report
