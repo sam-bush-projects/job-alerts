@@ -25,7 +25,7 @@ An agent that can't look at the real system guesses. It guesses what an issue sa
 
 **Out (and where it goes instead):**
 
-- Writing to GitHub through MCP (comments, PRs, merges). Writes stay with `gh`, and only when the user asks (`AGENTS.md` Boundaries).
+- Writing to GitHub through MCP (comments, PRs, merges). Writes stay with `gh`, and only when the user asks, except pushing a branch and opening its PR once the spec is approved (`AGENTS.md` Boundaries; Decision 5).
 - Any database other than the local dev database: test, shared and production databases are excluded.
 - Wiring Sentry into the apps: the "Observability" row of the MVP.
 - Permission allowlists for MCP tools: the Guardrails step.
@@ -72,10 +72,11 @@ Test file: `packages/harness/src/mcp.test.ts` unless stated. AC-9 tests a live s
 
 Resolved with the product owner on 2026-12-06.
 
-1. **GitHub uses a fine-grained read-only token**, `GITHUB_MCP_TOKEN`, set in your own shell profile. It is limited to this repository, with read-only Contents, Issues, Pull requests, Actions and Metadata. The server's read-only header is a second layer, so even a misbehaving agent can't write. Writes stay with `gh`, only when asked.
+1. **GitHub uses a fine-grained read-only token**, `GITHUB_MCP_TOKEN`, set in your own shell profile. It is limited to this repository, with read-only Contents, Issues, Pull requests, Actions and Metadata. The server's read-only header is a second layer, so even a misbehaving agent can't write. Writes stay with `gh`, only when asked (Decision 5 has the exception).
 2. **Postgres MCP runs in Docker**, `crystaldba/postgres-mcp` pinned by tag and digest, on the Compose network. Nothing new to install.
 3. **Playwright uses its own Chromium.** The live check uses a page from a local static server until `apps/web` exists.
 4. **Sentry is deferred** to the MVP "Observability" row. When the apps send errors to Sentry, add the remote server with OAuth and only the `inspect` skill. Until then, `.mcp.json` has no `sentry` entry (AC-1).
+5. **Pushes and PRs need no separate ask** (Sam, 2026-12-22). Once a spec is approved, an agent pushes its branch and opens the PR without asking. Other GitHub writes still need the user to ask, and a human merges.
 
 ## Dependencies
 
