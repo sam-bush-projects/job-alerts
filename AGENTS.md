@@ -207,7 +207,7 @@ Don't claim success before validation is complete.
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- A human approves the draft spec, and later the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge. Every migration needs human review.
+- A human approves the draft spec, and later queues the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
@@ -216,8 +216,8 @@ Explain what behaviour changed and why. Include test evidence and any migration 
 
 The loop: when a slice is finished and reviewed, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges. Agents never merge, enable auto-merge or approve; the `guard-merge` hook blocks it. See `docs/specs/pr-loop.md`.
 
-- `.github/CODEOWNERS` requests review from the maintainers (sbush92, hutchibw, waifupillowz) on every PR. Reviews are requested, not required. GitHub skips the author, so agent PRs go to the other two (spec: `docs/specs/review-assignment.md`).
-- `main` uses a GitHub merge queue: a human adds an approved PR to the queue, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
+- No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
+- `main` uses a GitHub merge queue: a human adds a PR to the queue once its checks pass, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
 - Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, so the human sees them before merging (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
 - A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.

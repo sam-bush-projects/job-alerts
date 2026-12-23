@@ -6,7 +6,7 @@ import { REPO_ROOT } from './agents.ts';
 const read = (rel: string): string => readFileSync(join(REPO_ROOT, rel), 'utf8');
 
 describe('review-assignment', () => {
-  it('AC-1: CODEOWNERS has one rule, * owned by exactly the three maintainers', () => {
+  it('AC-1: CODEOWNERS has one rule, * owned by only @sbush92', () => {
     const file = '.github/CODEOWNERS';
     expect(existsSync(join(REPO_ROOT, file)), file).toBe(true);
     const rules = read(file)
@@ -16,7 +16,7 @@ describe('review-assignment', () => {
     expect(rules).toHaveLength(1);
     const [pattern, ...owners] = (rules[0] ?? '').split(/\s+/);
     expect(pattern).toBe('*');
-    expect([...owners].sort()).toEqual(['@hutchibw', '@sbush92', '@waifupillowz']);
+    expect(owners).toEqual(['@sbush92']);
   });
 
   describe('pull_request_template.md', () => {
@@ -70,12 +70,12 @@ describe('review-assignment', () => {
     });
   });
 
-  it('AC-3: AGENTS.md Pull requests names CODEOWNERS and says reviews are requested, not required', () => {
+  it('AC-3: AGENTS.md Pull requests names CODEOWNERS and says no approving review is required', () => {
     const agents = read('AGENTS.md');
     const section = /^## Pull requests\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(agents)?.[1] ?? '';
     expect(section).toContain('.github/CODEOWNERS');
-    expect(section).toMatch(/maintainers?/i);
-    expect(section).toMatch(/requested/i);
-    expect(section).toMatch(/not required/i);
+    expect(section).toMatch(/no approving review is required/i);
+    expect(section).toMatch(/agent PRs request nobody/i);
+    expect(section).not.toMatch(/hutchibw|waifupillowz|approved PR/i);
   });
 });

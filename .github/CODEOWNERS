@@ -1,5 +1,4 @@
-# Reviews are requested from the maintainers on every PR, not required:
-# the ruleset does not turn on "Require review from Code Owners".
-# GitHub skips the PR author, so agent PRs opened as sbush92 go to the other two.
+# Sam is the only reviewer GitHub asks, and it skips the PR author, so PRs opened as
+# sbush92 (every agent PR) request nobody. No review is required to merge.
 # Spec: docs/specs/review-assignment.md
-* @sbush92 @hutchibw @waifupillowz
+* @sbush92
