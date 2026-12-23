@@ -85,5 +85,25 @@ export function createAuthStore(db: Db): AuthStore {
         throw new Error('auth store: could not start a session');
       }
     },
+
+    async findSession(tokenHash) {
+      try {
+        const [row] = await db
+          .select({ userId: session.userId, expiresAt: session.expiresAt })
+          .from(session)
+          .where(eq(session.tokenHash, tokenHash));
+        return row ?? null;
+      } catch {
+        throw new Error('auth store: could not read a session');
+      }
+    },
+
+    async endSession(tokenHash) {
+      try {
+        await db.delete(session).where(eq(session.tokenHash, tokenHash));
+      } catch {
+        throw new Error('auth store: could not end a session');
+      }
+    },
   };
 }

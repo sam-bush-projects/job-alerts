@@ -7,6 +7,8 @@ import { parseEnv } from './env.ts';
 const VALID = {
   DATABASE_URL: 'postgres://user:pw@localhost:5432/db',
   UNSUBSCRIBE_SECRET: 'test-unsubscribe-secret-0123456789abcdef',
+  REDIS_URL: 'redis://localhost:6379',
+  APP_URL: 'http://localhost:3001',
 };
 
 /** request.ip as the sign-in route hands it to the store, for a request relayed for 203.0.113.7. */

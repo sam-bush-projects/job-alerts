@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { createSignInEmailSender } from '../notify/send-alert-email.ts';
+import type { Logger } from '../registry.ts';
 import type { SignInTokenStore } from '../store/sign-in-token-store.ts';
 import { processSendSignInLink } from './send-sign-in-link.ts';
 
@@ -13,7 +15,11 @@ const sent = () => Response.json({ id: 'email-1' });
 const refused = (status: number) => () =>
   Response.json({ name: 'error', message: 'refused dev@example.com' }, { status });
 
-function setup(respond: () => Response, state: { usedAt?: Date; expiresAt?: Date } = {}) {
+function setup(
+  respond: () => Response,
+  state: { usedAt?: Date; expiresAt?: Date } = {},
+  logger?: Logger,
+) {
   const saved: string[] = [];
   const logs: { level: string; args: unknown[] }[] = [];
   const log =
@@ -39,7 +45,12 @@ function setup(respond: () => Response, state: { usedAt?: Date; expiresAt?: Date
         }),
         appUrl: 'https://app.example.com',
         clock: () => NOW,
-        logger: { info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug') },
+        logger: logger ?? {
+          info: log('info'),
+          warn: log('warn'),
+          error: log('error'),
+          debug: log('debug'),
+        },
       },
       attempt,
     );
@@ -148,5 +159,28 @@ describe('auth-magic-link', () => {
     }
     // Neither as a mail header in the body nor on the request.
     expect(JSON.stringify([init.headers, body])).not.toContain('List-Unsubscribe');
+  });
+
+  it('AC-17: sent, skipped and failed sends log no token, hash or address', async () => {
+    let output = '';
+    const sink = { write: (line: string) => void (output += line) };
+    const logger = pino({ level: 'trace' }, sink);
+    const runs = [
+      setup(sent, {}, logger),
+      setup(sent, { usedAt: NOW }, logger),
+      setup(refused(503), {}, logger),
+      setup(refused(422), {}, logger),
+    ];
+
+    // What the job throws is logged by the runtime, so log it the same way.
+    for (const { run } of runs) await run(1).catch((err: unknown) => logger.error({ err }));
+
+    expect(output).toContain('temporary email failure');
+    const tokens = runs
+      .flatMap(({ resend }) => resend.mock.calls)
+      .map(([, init]) => /verify\/([\w-]{43})/.exec(String(init!.body))![1]!);
+    expect(tokens).toHaveLength(3);
+    for (const secret of ['dev@example.com', ...tokens, ...tokens.map(sha256)])
+      expect(output).not.toContain(secret);
   });
 });
