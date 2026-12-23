@@ -4,6 +4,8 @@ import type { SendSignInLinkPayload } from '@job-alerts/shared';
 export const MAX_LINKS_PER_EMAIL = 5;
 export const MAX_LINKS_PER_IP = 20;
 export const SIGN_IN_LIMIT_WINDOW_MS = 60 * 60_000;
+/** Requests to all `/auth/*` routes together that one client IP may make in a minute. */
+export const MAX_AUTH_REQUESTS_PER_MINUTE = 60;
 
 export interface AuthStore {
   /**

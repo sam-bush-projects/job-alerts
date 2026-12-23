@@ -78,7 +78,9 @@ export function buildApp(deps: AppDeps) {
         ? 'payload_too_large'
         : statusCode === 415
           ? 'unsupported_media_type'
-          : 'bad_request';
+          : statusCode === 429
+            ? 'too_many_requests'
+            : 'bad_request';
     return reply.code(statusCode).send(errorBody(code, 'The request could not be processed.'));
   });
 
