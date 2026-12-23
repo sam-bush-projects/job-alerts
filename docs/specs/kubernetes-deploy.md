@@ -41,7 +41,7 @@ The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choice
 
 **Worker.** A Deployment with 2 replicas. Pods are spread across nodes with a preferred `podAntiAffinity` on `kubernetes.io/hostname`, and a PodDisruptionBudget keeps `minAvailable: 1`. Running 2 replicas is safe: `schedule-checks` uses `upsertJobScheduler` with a fixed id, so both replicas share one schedule, and the store skips duplicate postings and alerts. The worker has no HTTP server, so it has no probes. A crash restarts the container.
 
-**API.** A Deployment with 2 replicas, the same anti-affinity, and a PodDisruptionBudget with `minAvailable: 1`. `HOST=0.0.0.0` and `PORT=3001` are set in the manifest, not the Secret. Readiness and liveness probes call `GET /healthz` on port 3001. A Service maps port 80 to 3001. An Ingress routes a placeholder host to the Service. The worker's `APP_URL` must be the public URL that Ingress serves, because unsubscribe links point at the API.
+**API.** A Deployment with 2 replicas, the same anti-affinity, and a PodDisruptionBudget with `minAvailable: 1`. `HOST=0.0.0.0` and `PORT=3001` are set in the manifest, not the Secret. Readiness and liveness probes call `GET /healthz` on port 3001. A Service maps port 80 to 3001. An Ingress routes a placeholder host to the Service. The worker's `APP_URL` must be the public URL that Ingress serves, because unsubscribe links point at the API. The API reads the visitor's IP from `X-Forwarded-For` only when the request comes from a proxy listed in `TRUST_PROXY` (set in the manifest to the private ranges `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`), so the per-IP sign-in limit from `auth-magic-link` counts each visitor, not the Ingress controller. With `TRUST_PROXY` unset, the API uses the socket address, as it does today.
 
 **Health.** `GET /healthz` returns 200 with `{"status":"ok"}` and touches neither the database nor Redis, so a database outage doesn't restart every API pod. Requests to it aren't logged at `info`.
 
@@ -56,19 +56,20 @@ Test file: `packages/harness/src/deploy.test.ts` (override per criterion if need
 - **AC-3:** Given `deploy/k8s/worker.yaml`, when it is parsed, then it is a Deployment in namespace `job-alerts` with `replicas: 2`, a preferred `podAntiAffinity` on `kubernetes.io/hostname`, `envFrom` with `secretRef.name: job-alerts`, CPU and memory requests and limits, and an image from `ghcr.io/sam-bush-projects/job-alerts-worker`.
 - **AC-4:** Given `deploy/k8s/api.yaml`, when it is parsed, then it holds a Deployment with `replicas: 2`, the same anti-affinity and `envFrom`, env `HOST=0.0.0.0` and `PORT=3001`, and readiness and liveness probes on `GET /healthz` port 3001, plus a Service mapping port 80 to 3001 and an Ingress that routes to that Service.
 - **AC-5:** Given the manifests in `deploy/k8s/`, when they are parsed, then there is exactly one PodDisruptionBudget for each of the worker and API, each with `minAvailable: 1` and a selector that matches its Deployment's pod labels.
-- **AC-6:** Given `deploy/k8s/secret.example.env` and the worker and API env schemas, when they are compared, then the example's keys equal the union of both schemas' keys except `HOST` and `PORT` (set in the API manifest), every value is a placeholder (`RESEND_API_KEY` starts `re_placeholder`), and no file under `deploy/` holds a `kind: Secret` with `data` or `stringData`.
+- **AC-6:** Given `deploy/k8s/secret.example.env` and the worker and API env schemas, when they are compared, then the example's keys equal the union of both schemas' keys except `HOST`, `PORT` and `TRUST_PROXY` (set in the API manifest), every value is a placeholder (`RESEND_API_KEY` starts `re_placeholder`), and no file under `deploy/` holds a `kind: Secret` with `data` or `stringData`.
 - **AC-7:** Given `deploy/k8s/jobs/migrate.yaml`, when it is parsed, then it is a Job that runs `node packages/db/src/bin/migrate.ts` from the worker image with `envFrom` on Secret `job-alerts` and `restartPolicy: Never`, and `deploy/k8s/kustomization.yaml` does not list it.
 - **AC-8:** Given `.github/workflows/images.yml`, when it is parsed, then it triggers on `pull_request`, `merge_group` and `push` to `main`, uses `actions/checkout` v7 or later, has `packages: write` only on the push job, and pushes both images tagged with `${{ github.sha }}` only on `push` to `main`.
 - **AC-9:** Given a cluster with the Secret created and the migration Job finished, when a human runs `kubectl apply -k deploy/k8s`, then both worker pods log `worker ready`, both API pods become Ready, `curl https://<ingress host>/healthz` returns 200, and a watch added with `pnpm watch:add` against the cluster's database leads to an alert email from `jobs@alerts.samuelbush.me` within 5 minutes of a new matching posting. Manual: the procedure and exact commands are in `deploy/k8s/README.md`.
 - **AC-10:** Given the Secret is missing `RESEND_API_KEY`, when the worker pod starts, then the container exits with code 1, its log names `RESEND_API_KEY` and contains no other variable's value, and the API pods are unaffected and stay Ready. Manual: `kubectl -n job-alerts logs deploy/job-alerts-worker` after removing the key from a test Secret, with commands in `deploy/k8s/README.md`.
+- **AC-11:** Given `TRUST_PROXY=10.0.0.0/8`, when a request arrives from `10.1.2.3` with `X-Forwarded-For: 203.0.113.7`, then `request.ip` is `203.0.113.7`; given `TRUST_PROXY` unset, the same request's `request.ip` is `10.1.2.3`; and `deploy/k8s/api.yaml` sets `TRUST_PROXY` on the API container. Test files: `apps/api/src/trust-proxy.test.ts` and `packages/harness/src/deploy.test.ts`.
 
 ## Slices
 
-| #   | ACs                    | What ships                                                                                                           | Est. core lines |
-| --- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-2, AC-3, AC-6, AC-8 | Walking skeleton: Dockerfile, image workflow, worker Deployment wired to the Secret, secret example, harness checks. | 350             |
-| 2   | AC-1, AC-4, AC-5       | API `/healthz`, API Deployment, Service, Ingress and both PodDisruptionBudgets.                                      | 250             |
-| 3   | AC-7, AC-9, AC-10      | Migration Job, `deploy/k8s/README.md` runbook, first real deploy and alert.                                          | 150             |
+| #   | ACs                     | What ships                                                                                                           | Est. core lines |
+| --- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-2, AC-3, AC-6, AC-8  | Walking skeleton: Dockerfile, image workflow, worker Deployment wired to the Secret, secret example, harness checks. | 350             |
+| 2   | AC-1, AC-4, AC-5, AC-11 | API `/healthz`, API Deployment, Service, Ingress and both PodDisruptionBudgets.                                      | 250             |
+| 3   | AC-7, AC-9, AC-10       | Migration Job, `deploy/k8s/README.md` runbook, first real deploy and alert.                                          | 150             |
 
 ## Open questions
 
@@ -82,6 +83,7 @@ Changes after approval, accepted by Sam with the build plan on 2026-12-22 (`/mnt
 - [x] 4. Can the cluster pull from GHCR? Default: images are public, since the repo has no secrets in it. If the repo stays private, you add an `imagePullSecret` named `ghcr` in the namespace and the Deployments reference it.
 - [x] 5. CPU architecture? Default: `linux/amd64` and `linux/arm64` both built, in case the cluster has ARM nodes.
 - [x] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.
+- [ ] 7. Added 2026-12-23 for the sign-in rate limit (`auth-magic-link`), pending Sam's approval with the slice 2 PR: AC-11, `TRUST_PROXY`, and AC-6 leaving `TRUST_PROXY` out of the example like `HOST` and `PORT`. Default: trust the three private IPv4 ranges, which covers an Ingress controller inside a home or self-hosted cluster. If a cloud load balancer sits in front with a public IP, its range must be added too.
 
 ## Dependencies
 
