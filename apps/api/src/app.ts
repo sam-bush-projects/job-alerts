@@ -14,20 +14,26 @@ export type AppDeps = {
   unsubscribe: { secret: string; pauseWatch: PauseWatch };
   watches?: { authenticate: Authenticate; store: WatchStore };
   auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink };
+  /** Proxy addresses or CIDR ranges whose X-Forwarded-For sets `request.ip`. */
+  trustProxy?: string;
 };
 
-export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps) {
+export function buildApp(deps: AppDeps) {
+  const { logger, clock, unsubscribe, watches, auth, trustProxy } = deps;
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
     // Default request logs include req.url, which carries the unsubscribe token.
     logController: new LogController({ disableRequestLogging: true }),
     routerOptions: { maxParamLength: 512 },
+    ...(trustProxy === undefined ? {} : { trustProxy }),
   });
 
   // The route pattern, never request.url: the URL carries the unsubscribe token.
   app.addHook('onResponse', async (request, reply) => {
-    request.log.info(
+    // The probes call /healthz every few seconds.
+    const level = request.routeOptions.url === '/healthz' ? 'debug' : 'info';
+    request.log[level](
       {
         method: request.method,
         route: request.routeOptions.url ?? 'unmatched',
@@ -79,6 +85,9 @@ export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps)
   app.setNotFoundHandler((_request, reply) =>
     reply.code(404).send(errorBody('not_found', 'Not found.')),
   );
+
+  // For the probes. No database or Redis: an outage there must not restart every API pod.
+  app.get('/healthz', () => ({ status: 'ok' }));
 
   app.register(unsubscribeRoutes, { ...unsubscribe, clock });
 

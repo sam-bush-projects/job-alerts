@@ -14,7 +14,7 @@ pnpm --filter @job-alerts/api test
 ## Map
 
 - `src/env.ts`: validates the environment (`parseEnv`); errors name variables, never values.
-- `src/app.ts`: `buildApp({ logger, clock, unsubscribe, watches?, auth? })` builds Fastify with the request log, the error and not-found handlers, and the routes. Watch routes register only when `watches` is given, sign-in routes only when `auth` is.
+- `src/app.ts`: `buildApp({ logger, clock, unsubscribe, watches?, auth?, trustProxy? })` builds Fastify with the request log, the error and not-found handlers, and the routes. `GET /healthz` (the Kubernetes probes) answers `{"status":"ok"}` without the database or Redis, and is logged at `debug`. `trustProxy` (env `TRUST_PROXY`, comma-separated addresses or CIDR ranges) names the proxies whose `X-Forwarded-For` sets `request.ip`, which the per-IP sign-in limit counts; unset, `request.ip` is the socket address. Watch routes register only when `watches` is given, sign-in routes only when `auth` is.
 - `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
 - `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, HTML pages), `store.ts` (`createPauseWatch`, SQL).
 - `src/watches/`: `routes.ts` (thin plugin: auth hook, JSON-only bodies, `GET/POST /watches`, `PATCH/DELETE /watches/:id`), `watches.ts` (`MAX_WATCHES_PER_USER`, `Authenticate`, `WatchStore`, `toWatch`), `store.ts` (`createWatchStore`, SQL scoped by user id).
