@@ -44,3 +44,4 @@ Since: 2026-12-13
 | #68         | skipped |      | This repo already has a merge queue.                                            |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |
+| #75         | pending |      | `agent-queue` slice 1.                                                          |
