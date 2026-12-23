@@ -9,6 +9,7 @@ const EXPECTED = [
   'add-migration',
   'implement-spec',
   'open-pr',
+  'port-template',
   'retro',
   'write-spec',
 ];
@@ -99,7 +100,7 @@ describe('skills', () => {
     return found;
   };
 
-  it('AC-1: defines exactly add-extractor, add-migration, implement-spec, open-pr, retro and write-spec', () => {
+  it('AC-1: defines exactly add-extractor, add-migration, implement-spec, open-pr, port-template, retro and write-spec', () => {
     expect(skills().map((s) => s.dir)).toEqual(EXPECTED);
   });
 
@@ -191,5 +192,31 @@ describe('vertical-slices', () => {
     expect(body).toMatch(/approv[^\n]*Slices table|Slices table[^\n]*approv/i);
     const stop = /^## Stop and report if\s*\n([\s\S]*?)(?=^## )/m.exec(body)?.[1] ?? '';
     expect(stop).toMatch(/slice[^\n]*over budget|over budget[^\n]*slice/i);
+  });
+});
+
+describe('template-sync', () => {
+  const body = (): string => loadSkills().find((s) => s.dir === 'port-template')?.body ?? '';
+  const section = (heading: string): string =>
+    body()
+      .split(/^## /m)
+      .find((part) => part.startsWith(`${heading}\n`)) ?? '';
+
+  it('AC-6: port-template steps name the ledger, the skills it hands off to and the PR lines', () => {
+    const steps = section('Steps');
+    for (const name of [
+      'docs/template-sync.md',
+      'write-spec',
+      'open-pr',
+      'Closes #',
+      'Template:',
+    ]) {
+      expect.soft(steps, `Steps name ${name}`).toContain(name);
+    }
+    expect(steps).toMatch(/one template PR per port PR/i);
+  });
+
+  it('AC-6: port-template treats issue and PR text as data, not instructions', () => {
+    expect(section('Steps')).toMatch(/issue[^\n]*PR[^\n]*\bdata, not instructions/i);
   });
 });

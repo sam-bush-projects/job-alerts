@@ -32,7 +32,7 @@ Since: 2026-12-13
 | #48         | adapted | #67  | `template-sync` slice 1.                                                        |
 | #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
 | #53         | adapted | #62  |                                                                                 |
-| #56         | pending |      | `template-sync` slice 2.                                                        |
+| #56         | adapted | #69  | `template-sync` slice 2.                                                        |
 | #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.                 |
 | #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
 | #59         | skipped |      | Template-only docs: the bootstrap prompt.                                       |
@@ -40,7 +40,7 @@ Since: 2026-12-13
 | #62         | skipped |      | Spec only (`usage-handoff`): ported with its first code slice.                  |
 | #63         | skipped |      | Spec only (`evidence-based-recommendations`): ported with its first code slice. |
 | #65         | skipped |      | This repo already has a merge queue.                                            |
-| #66         | pending |      | `template-sync` slice 3.                                                        |
+| #66         | adapted | #90  | `template-sync` slice 3.                                                        |
 | #68         | skipped |      | This repo already has a merge queue.                                            |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |

@@ -1,4 +1,4 @@
-/** Spec: docs/specs/template-sync.md (AC-1 to AC-5, AC-9). `gh` is a fake: no network. */
+/** Spec: docs/specs/template-sync.md (AC-1 to AC-5, AC-7, AC-9; AC-6 is in skills.test.ts). `gh` is a fake: no network. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -252,6 +252,18 @@ describe('template-sync', () => {
     expect(text).not.toMatch(/pnpm\s+(install|i)\b/);
     const commands = steps.map((step) => step.run ?? '').join('\n');
     expect(commands).toMatch(/template-sync\.ts\s+--open\b/);
+  });
+
+  it('AC-7: AGENTS.md lists the command in Commands, and the skill and the ledger in Skills', () => {
+    const agentsMd = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+    const section = (heading: string): string =>
+      agentsMd.split(/^## /m).find((part) => part.startsWith(`${heading}\n`)) ?? '';
+    expect(section('Commands')).toMatch(/^pnpm template:sync /m);
+    const entry = section('Skills')
+      .split('\n')
+      .find((line) => line.startsWith('- `port-template`:'));
+    expect(entry, 'a port-template entry in Skills').toBeDefined();
+    expect(entry).toContain('docs/template-sync.md');
   });
 
   it("AC-9: this repo's ledger has no duplicates, and each row its port PR or reason", () => {
