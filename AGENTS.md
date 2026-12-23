@@ -167,6 +167,7 @@ Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with 
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
 - `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, hands the merge to a human.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.
+- `port-template`: a `template-sync` issue is open. Ports one template PR per PR, adapted to this repo, or records why not, in the ledger `docs/template-sync.md`.
 - `retro`: the weekly retro. Collects the week's PR data, finds the root cause of each human fix, writes the lessons into rules, skills and tests.
 
 ## Learning loop
