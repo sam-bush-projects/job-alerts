@@ -1,0 +1,38 @@
+# Applies pending database migrations. Left out of kustomization.yaml on purpose: a human applies it
+# after reviewing the migration, before rolling out a new image (../README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: job-alerts-migrate
+  namespace: job-alerts
+  labels:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: migrate
+spec:
+  # A failed migration needs a person to read the log, not a retry.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: job-alerts
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/sam-bush-projects/job-alerts-worker:main
+          # `main` moves, so every run must pull it again.
+          imagePullPolicy: Always
+          workingDir: /app
+          command: ['node', 'packages/db/src/bin/migrate.ts']
+          envFrom:
+            - secretRef:
+                name: job-alerts
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
