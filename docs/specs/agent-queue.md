@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -58,7 +58,7 @@ It then calls GitHub's `enablePullRequestAutoMerge` mutation with the head commi
 - **Newest run per check.** The template lets an old failure block. Here `migration-review` fails until a human adds the label, and the label starts a new run, so a reviewed migration PR keeps the old failure on the same commit (seen on #22 and #23). The template's rule would refuse those PRs forever. "Same check" means the same name and app.
 - **CodeQL.** `main` has a `code_scanning` rule, which the template lacks. It isn't in the required checks list, so condition 6 names it.
 - **No review counting.** The template counts approvals. `main` here has no approval rule, so the script refuses instead of carrying unused logic.
-- **Migrations.** See the open question.
+- **Migrations.** A migration alone does not stop the agent (Decisions).
 - **TypeScript in `packages/harness/src/`** with an injected `gh`, like `template:sync`.
 - **It stays in the sandbox.** The template runs it outside. Here `gh` already works inside: `api.github.com` is allowed and the `gh` login isn't hidden. `pnpm pr:queue` joins only the `ask` rules, so a local session prompts the human each time. Cloud threads don't load these settings; there the rule text and the script's checks apply.
 - **`guard-merge`** also denies `gh api` calls to `…/auto_merge`. The template's guard already did.
@@ -93,9 +93,9 @@ Test file: `packages/harness/src/pr-queue.test.ts` (override per criterion). `gh
 
 The three slices match template PRs #75, #80 and #82, one each. This spec ships in its own PR first.
 
-## Open questions
+## Decisions
 
-- [ ] May an agent queue a PR with a migration, once asked? Default: yes, if `migration-review` is green. That check passes only after a human read the SQL and added the `migration-reviewed` label, agents can't add it, and the queue runs the check again. The template always stops at a migration because it has no such label.
+- 2026-12-23 (Sam): approved. An agent queues only a PR the human asked for. Once asked, it may queue a PR with a migration if `migration-review` is green. That check passes only after a human read the SQL and added the `migration-reviewed` label, agents can't add it, and the queue runs the check again. The template always stops at a migration, because it has no such label.
 
 ## Dependencies
 
