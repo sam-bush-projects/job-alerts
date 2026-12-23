@@ -92,7 +92,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`pre-push-review`](pre-push-review.md)               | Foundations | harness                  | approved (AC-10 pending after merge)                                           |
 | [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro           | approved                                                                       |
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                  | implemented                                                                    |
-| [`template-sync`](template-sync.md)                   | Foundations | harness                  | approved (slice 3 of 3 done; AC-8 pending)                                     |
+| [`template-sync`](template-sync.md)                   | Foundations | harness                  | implemented                                                                    |
 | [`review-assignment`](review-assignment.md)           | Foundations | harness                  | approved (AC-5 pending after merge)                                            |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker       | implemented                                                                    |
 | [`watch-check`](watch-check.md)                       | MVP         | worker, db               | implemented                                                                    |

@@ -30,8 +30,8 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
    - **port**: it applies as is.
    - **adapt**: it applies with changes, for example TypeScript in `packages/harness/src/` where the template has a root `scripts/*.mjs`.
    - **skip**: it is template-only, this repo already has it, or it only adds a spec, which gets ported with its first code slice.
-3. For a port that changes behaviour, write a spec with `write-spec` and wait for the human to approve it, then build it with `implement-spec`. If an approved spec here already covers it, build that spec's next slice. A docs-only or one-line port needs no spec of its own: its PR names `docs/specs/template-sync.md`.
-4. Update the row in `docs/template-sync.md`, or add it in template PR order. `Status` is one of:
+3. For a port that changes behaviour, write a spec with `write-spec` and wait for the human to approve it, then build it with `implement-spec`. If an approved spec here already covers it, build that spec's next slice. A docs-only or one-line port, or a PR that only records skips, needs no spec of its own: its PR names `docs/specs/template-sync.md`, with `Slice: n/a (template port)`.
+4. Update the row in `docs/template-sync.md`, or add it in template PR order. A port's row stays `pending` until step 7. `Status` is one of:
    - `ported`: applied as is.
    - `adapted`: applied with changes. Say what differs in `Notes`.
    - `skipped`: the reason goes in `Notes`, and `Port` stays empty.
