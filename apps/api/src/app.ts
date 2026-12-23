@@ -13,19 +13,19 @@ export type AppDeps = {
   clock: () => Date;
   unsubscribe: { secret: string; pauseWatch: PauseWatch };
   watches?: { authenticate: Authenticate; store: WatchStore };
-  auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink };
+  auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink; appUrl: string };
 };
 
 export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
-    // Default request logs include req.url, which carries the unsubscribe token.
+    // Default request logs include req.url, which carries an unsubscribe or sign-in token.
     logController: new LogController({ disableRequestLogging: true }),
     routerOptions: { maxParamLength: 512 },
   });
 
-  // The route pattern, never request.url: the URL carries the unsubscribe token.
+  // The route pattern, never request.url: the URL carries an unsubscribe or sign-in token.
   app.addHook('onResponse', async (request, reply) => {
     request.log.info(
       {

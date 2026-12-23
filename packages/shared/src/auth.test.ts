@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  authTokenSchema,
   createAuthToken,
   hashAuthToken,
+  SESSION_TTL_MS,
   SIGN_IN_LINK_TTL_MS,
   signInRequestSchema,
   signInTokenState,
+  verifyTokenParamsSchema,
 } from './auth.ts';
 
 describe('auth-magic-link', () => {
@@ -38,5 +41,18 @@ describe('auth-magic-link', () => {
     const now = new Date('2026-12-05T10:00:00.000Z');
     const expiresAt = new Date(now.getTime() + msLeft);
     expect(signInTokenState({ usedAt, expiresAt }, now)).toBe(state);
+  });
+
+  it('AC-12: only 43 base64url characters are a token', () => {
+    const token = createAuthToken();
+    expect(verifyTokenParamsSchema.parse({ token })).toEqual({ token });
+    for (const bad of [token.slice(1), `${token}a`, `${token.slice(1)}.`, `${token.slice(1)}=`]) {
+      expect(authTokenSchema.safeParse(bad).success).toBe(false);
+      expect(verifyTokenParamsSchema.safeParse({ token: bad }).success).toBe(false);
+    }
+  });
+
+  it('AC-9: a session lives 30 days', () => {
+    expect(SESSION_TTL_MS).toBe(2_592_000_000);
   });
 });

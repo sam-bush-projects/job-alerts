@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createDb, eq, schema, sql } from '@job-alerts/db';
+import { createAuthToken, hashAuthToken } from '@job-alerts/shared';
 import pino from 'pino';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../app.ts';
@@ -23,6 +24,7 @@ describe('auth-magic-link', () => {
       auth: {
         store: createAuthStore(db),
         enqueueSignInLink: async (payload) => void jobs.push(payload),
+        appUrl: 'http://app.example.com',
       },
     });
 
@@ -125,5 +127,81 @@ describe('auth-magic-link', () => {
     );
 
     expect(results.filter((result) => result !== null)).toHaveLength(limit);
+  });
+
+  // A user with one unused link, as the worker leaves it; deleting the user removes the rest.
+  const now = new Date('2026-12-05T10:00:00.000Z');
+  const sessionExpiry = new Date('2027-01-04T10:00:00.000Z');
+  async function withLink(
+    run: (link: { userId: string; token: string; tokenHash: string }) => Promise<void>,
+  ) {
+    const [user] = await db.insert(schema.user).values({ email: address() }).returning();
+    const token = createAuthToken();
+    const tokenHash = await hashAuthToken(token);
+    const expiresAt = new Date(now.getTime() + 60_000);
+    const row = { userId: user!.id, tokenHash, requestIp: randomUUID(), createdAt: now, expiresAt };
+    await db.insert(schema.signInToken).values(row);
+    try {
+      await run({ userId: user!.id, token, tokenHash });
+    } finally {
+      await db.delete(schema.user).where(eq(schema.user.id, user!.id));
+    }
+  }
+  const linkRow = async (userId: string) =>
+    (await db.select().from(schema.signInToken).where(eq(schema.signInToken.userId, userId)))[0]!;
+  const sessionsOf = (userId: string) =>
+    db.select().from(schema.session).where(eq(schema.session.userId, userId));
+
+  it('AC-9: starting a session uses the link and stores one session for its user', () =>
+    withLink(async ({ userId, tokenHash }) => {
+      const expiresAt = new Date(now.getTime() + 60_000);
+      expect(await store.findSignInToken(tokenHash)).toEqual({ usedAt: null, expiresAt });
+      const sessionTokenHash = await hashAuthToken(createAuthToken());
+      const input = { signInTokenHash: tokenHash, sessionTokenHash, now, expiresAt: sessionExpiry };
+
+      expect(await store.startSession(input)).toBe(true);
+
+      expect((await linkRow(userId)).usedAt).toEqual(now);
+      expect(await sessionsOf(userId)).toMatchObject([
+        { userId, tokenHash: sessionTokenHash, createdAt: now, expiresAt: sessionExpiry },
+      ]);
+    }));
+
+  it('AC-10: two posts of one link at the same time make one session', () =>
+    withLink(async ({ userId, token }) => {
+      const app = buildApp({
+        logger: pino({ enabled: false }),
+        clock: () => now,
+        unsubscribe: {
+          secret: 'test-unsubscribe-secret-0123456789abcdef',
+          pauseWatch: async () => {},
+        },
+        auth: { store, enqueueSignInLink: async () => {}, appUrl: 'http://app.example.com' },
+      });
+      const press = () => app.inject({ method: 'POST', url: `/auth/verify/${token}` });
+
+      const responses = await Promise.all([press(), press()]);
+
+      expect(responses.map((response) => response.statusCode).sort()).toEqual([303, 410]);
+      expect(await sessionsOf(userId)).toHaveLength(1);
+    }));
+
+  it('AC-11: a link is not used from the moment it expires', () =>
+    withLink(async ({ userId, tokenHash }) => {
+      const input = { signInTokenHash: tokenHash, sessionTokenHash: tokenHash };
+      const at = new Date(now.getTime() + 60_000);
+
+      expect(await store.startSession({ ...input, now: at, expiresAt: sessionExpiry })).toBe(false);
+
+      expect((await linkRow(userId)).usedAt).toBeNull();
+      expect(await sessionsOf(userId)).toEqual([]);
+    }));
+
+  it('AC-12: a hash that matches no row is not found and starts no session', async () => {
+    const unknown = await hashAuthToken(createAuthToken());
+    const input = { signInTokenHash: unknown, sessionTokenHash: unknown };
+
+    expect(await store.findSignInToken(unknown)).toBeNull();
+    expect(await store.startSession({ ...input, now, expiresAt: sessionExpiry })).toBe(false);
   });
 });

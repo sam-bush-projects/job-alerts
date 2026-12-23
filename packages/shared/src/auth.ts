@@ -6,6 +6,15 @@ import { toBase64Url } from './unsubscribe-token.ts';
 /** How long a sign-in link works, from the moment its row is created. */
 export const SIGN_IN_LINK_TTL_MS = 15 * 60_000;
 
+/** How long a session lasts from its creation; it is not renewed. */
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+
+/** A sign-in or session token: exactly 43 base64url characters. */
+export const authTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** Path params of `/auth/verify/:token`. */
+export const verifyTokenParamsSchema = z.object({ token: authTokenSchema });
+
 /** Whether a token row can still be used: only unused, and only while `expiresAt` is ahead. */
 export function signInTokenState(
   row: { usedAt: Date | null; expiresAt: Date },
