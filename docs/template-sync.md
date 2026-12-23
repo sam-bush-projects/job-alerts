@@ -8,9 +8,11 @@ Since: 2026-12-13
 | Template PR | Status  | Port | Notes                                                                           |
 | ----------- | ------- | ---- | ------------------------------------------------------------------------------- |
 | #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                  |
+| #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.            |
 | #23         | skipped |      | Template-only record: the setup-check AC-7 result.                              |
 | #24         | adapted | #54  |                                                                                 |
 | #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.               |
+| #26         | skipped |      | Template decisions; its token-file exception would loosen the rule here.        |
 | #27         | adapted | #55  |                                                                                 |
 | #28         | adapted | #52  |                                                                                 |
 | #29         | adapted | #53  |                                                                                 |
@@ -45,3 +47,7 @@ Since: 2026-12-13
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |
 | #75         | adapted | #94  | `agent-queue` slice 1.                                                          |
+| #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
+| #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
+| #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                       |
+| #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                         |
