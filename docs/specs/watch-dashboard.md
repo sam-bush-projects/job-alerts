@@ -36,6 +36,7 @@ The browser calls the API on the same host as the page, with relative URLs, so t
 
 - In the cluster, the Ingress sends `/auth`, `/watches`, `/unsubscribe` and `/healthz` to the API and everything else to web. Web pages must not use those prefixes.
 - Under `pnpm dev`, web listens on port 3000 and a Next.js rewrite forwards the same prefixes to `http://localhost:3001`. Rewrites are fixed at build time, so the production build has none. For local sign-in, `APP_URL` is `http://localhost:3000`.
+- This replaces `watch-management` Decision 7 for the cluster: the Ingress, not `apps/web`, sends `/unsubscribe/*` to the API.
 - The Ingress talks to the API directly, so the API still sees each visitor's IP. Its sign-in limits (`auth-magic-link` AC-4 and AC-21) count by IP, and a proxy in between would put every visitor in one bucket.
 
 Web holds no secrets and never reads the session cookie. Its pages are the same for everyone, and the browser loads the user's data from the API.
@@ -62,7 +63,7 @@ health: {
 | State      | When                                                                          | Label           | Help text                                                                              |
 | ---------- | ----------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------- |
 | `paused`   | `paused` is true                                                              | Paused          | You won't get alerts until you resume it.                                              |
-| `overdue`  | `lastCheckedAt`, or `createdAt` if never checked, is more than 90 minutes old | Checks delayed  | We haven't checked this page on time. The problem is on our side.                      |
+| `overdue`  | `lastCheckedAt`, or `createdAt` if never checked, is more than 90 minutes old | Checks delayed  | This page hasn't been checked on time. The next check should run soon.                 |
 | `waiting`  | `lastCheckedAt` is null                                                       | First check due | The first check runs within a few minutes. Jobs already listed won't trigger an alert. |
 | `failing`  | `status` is `failing`                                                         | Not working     | We can't read jobs from this page. Check that the link opens a list of jobs.           |
 | `retrying` | `consecutiveFailures` is 1 or more                                            | Retrying        | The last check failed. We'll try again at the next check.                              |
@@ -77,11 +78,11 @@ health: {
 
 ### Dashboard
 
-- `/` loads `GET /watches`. A 401 from any request opens `/sign-in`.
-- Each watch shows its URL as a link, its keywords, its state's label and help text, "Last checked", "Last new job" (`lastChangedAt`) and the number of jobs on the page (`lastPostingCount`). Times are relative ("12 minutes ago"), with the full local time in the `<time>` element's `title`. A null value shows "Never", or "Unknown" for the number of jobs.
+- `/` loads `GET /watches`. A 401 from any request, including a reload or a change, opens `/sign-in`.
+- Each watch shows its URL as a link, its keywords, its state's label and help text, "Last checked", "Last new job" (`lastChangedAt`) and the job count from the last good read (`lastPostingCount`). `watch-check` keeps that count when a page turns empty or fails, so only `ok` shows "14 jobs"; every other state shows "14 jobs when last read". Times are relative ("12 minutes ago"), with the full local time in the `<time>` element's `title`. A null value shows "Never", or "Unknown" for the number of jobs.
 - State is shown in words, never by colour alone.
 - The list reloads every 60 seconds while the tab is visible, and when it becomes visible again.
-- **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated. An empty include list matches every job, and the form says so.
+- **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated, and blank entries are dropped. An empty include list matches every job, and the form says so.
 - **Edit:** changes keywords only. The form says that a new URL needs a new watch.
 - **Pause and resume:** one button, no confirmation.
 - **Delete:** asks for confirmation in the page, because it also deletes the watch's history.
@@ -104,19 +105,19 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 
 - **AC-4:** Given `/sign-in`, when a valid email is submitted, then exactly 1 `POST /auth/sign-in` is sent with `{ email }`, and on 202 the form is replaced by "Check your email". Given an invalid email, then 0 requests are sent and the field shows an error linked to it with `aria-describedby`.
 - **AC-5:** Given the API answers 429, when the form is submitted, then the page says to wait a minute and try again. Given a 500 or a network failure, it says that the link couldn't be sent. Both keep the typed address.
-- **AC-6:** Given `GET /watches` answers 401, when `/` opens, then the browser goes to `/sign-in` and no watch content is shown. (Test file: `e2e/sign-in.e2e.ts`.)
+- **AC-6:** Given `GET /watches` answers 401, when `/` opens, then the browser goes to `/sign-in` and no watch content is shown. Given an open dashboard whose session has expired, when a reload or a change (pause, for example) answers 401, then the browser goes to `/sign-in` too. (Test file: `e2e/sign-in.e2e.ts`.)
 - **AC-7:** Given a signed-in user with 1 watch, when they press "Sign out" and the API answers 204, then the browser goes to `/sign-in`. When `/` is then opened with the API still answering slowly, the earlier watch isn't shown. Given the API answers 500 to the sign-out, then the user stays on `/` and sees that signing out failed. (Test file: `e2e/sign-in.e2e.ts`.)
 
 ### Trust the status
 
 - **AC-8:** Given each row of the state table, when `watchState` runs, then it returns that row's state. A watch that matches several rows gets the first. Checked exactly 90 minutes ago it isn't `overdue`; 1 second longer, it is. Paused for a week, it is `paused`. (Test file: `packages/shared/src/watch-state.test.ts`.)
 - **AC-9:** Given one watch in each of the 7 states, when `/` opens, then each shows its label and help text from the table.
-- **AC-10:** Given a watch last checked 12 minutes ago, with new postings last found 3 days ago and 14 postings, when `/` opens, then it shows "12 minutes ago", "3 days ago" and "14 jobs". Given a watch never checked, it shows "Never" twice and "Unknown".
-- **AC-11:** Given an open dashboard, when 60 seconds pass, then exactly 1 more `GET /watches` is sent and new values replace the old ones. While the tab is hidden, 0 are sent. If a reload fails, the last list stays, with a notice that it may be out of date.
+- **AC-10:** Given a watch last checked 12 minutes ago, with new postings last found 3 days ago and 14 postings, when `/` opens, then it shows "12 minutes ago", "3 days ago" and "14 jobs". Given a watch never checked, it shows "Never" twice and "Unknown". Given an `empty` watch whose `lastPostingCount` is 14, it shows "14 jobs when last read".
+- **AC-11:** Given an open dashboard, when 60 seconds pass, then exactly 1 more `GET /watches` is sent and new values replace the old ones. While the tab is hidden, 0 are sent, and when it becomes visible again, 1 is sent at once. If a reload fails, the last list stays, with a notice that it may be out of date.
 
 ### Add a watch
 
-- **AC-12:** Given the add form, when a valid URL, include `engineer, designer` and exclude `intern` are submitted, then exactly 1 `POST /watches` is sent with `{ url, include: ['engineer', 'designer'], exclude: ['intern'] }`. On 201 the new watch is first in the list with the label "First check due", and the form is empty.
+- **AC-12:** Given the add form, when a valid URL, include `engineer, designer` and exclude `intern` are submitted, then exactly 1 `POST /watches` is sent with `{ url, include: ['engineer', 'designer'], exclude: ['intern'] }`. On 201 the new watch is first in the list with the label "First check due", and the form is empty. Submitted with both keyword fields empty, the body has `include: []` and `exclude: []`. `engineer, ,` is sent as `['engineer']`.
 - **AC-13:** Given a URL that isn't http(s), or more than 20 keywords in a list, when submitted, then 0 requests are sent, the bad field shows an error linked with `aria-describedby`, and focus moves to it.
 - **AC-14:** Given the API answers 409 `watch_limit_reached`, when the form is submitted, then the page says that the limit is 20 watches. Given a 500, it says that the watch wasn't added. Both keep what was typed.
 - **AC-15:** Given a signed-in user at a 390-pixel-wide screen, when they add a watch using only the keyboard, then it appears in the list and the page doesn't scroll sideways. (Test file: `e2e/watches.e2e.ts`.)
@@ -166,5 +167,5 @@ Each has the default this draft is written with. Approving the spec accepts the 
 - `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user.
 - `auth-magic-link` (approved): the `/auth/*` routes. Sign-out and the live `/watches` routes arrive with its slices 4 and 5 (PR #70). Slice 2's tests mock them, but trying the app by hand and slice 6 need that PR merged.
 - `watch-check` (implemented): writes the health columns this spec reads. No migration is needed.
-- `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends.
+- `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends. Three tests in `packages/harness/src/deploy.test.ts` describe a cluster without web, so slice 6's `test-writer` updates them and the matching criteria's wording: AC-4 (the Ingress path `/` goes to the API), AC-5 (exactly 2 PodDisruptionBudgets) and AC-8 (the images are `api` and `worker`).
 - `test-pyramid` (implemented): the end-to-end tier. Slice 2 adds the `webServer` entry to `playwright.config.ts`.
