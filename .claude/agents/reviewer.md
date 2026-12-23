@@ -3,6 +3,7 @@ name: reviewer
 description: Reviews a branch's diff against its approved spec and AGENTS.md, without the author's reasoning, for correctness bugs, missing AC-n tests and broken repo rules. Read-only. Pass it ONLY the spec path and the base ref (e.g. main), never a summary, plan or explanation of the change.
 tools: Read, Grep, Glob, Bash
 model: opus
+effort: high
 maxTurns: 50
 ---
 
