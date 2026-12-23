@@ -21,7 +21,6 @@ export const LEGACY_UNSLICED = [
   'pr-loop',
   'pre-push-review',
   'retro-collect-accuracy',
-  'review-assignment',
   'skills',
   'subagents',
   'test-pyramid',
