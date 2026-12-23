@@ -159,7 +159,7 @@ Run `/hooks` in Claude Code to see them. To disable one, remove it from `.claude
 Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with `/<name>`, or the model applies it automatically when its description fits the task.
 
 - `write-spec`: a feature needs a spec. Produces a `draft` from `_template.md`; a human approves it.
-- `implement-spec`: an approved spec is ready to build. Runs the four subagents per slice and asks before each commit and before the next slice.
+- `implement-spec`: an approved spec is ready to build. Runs the four subagents per slice, opens each slice's PR, and asks before the next slice.
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
 - `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, hands the merge to a human.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.
@@ -178,7 +178,7 @@ The harness improves from its own mistakes (spec: `docs/specs/learning-loop.md`)
 
 MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to check facts instead of guessing. Approve them once per person in `/mcp`.
 
-- `github`: read issues, pull requests and CI runs for this repo. Use it instead of guessing what an issue says or why CI failed. Read-only: the token is fine-grained and read-only, and the server gets `X-MCP-Readonly: true` and a toolset limit. Writes stay with `gh`, only when asked. Setup: export `GITHUB_MCP_TOKEN` in your own shell (a fine-grained, read-only token for this repository only; never put it in a file, including `~/.bashrc`, and keep it out of shell history: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN`).
+- `github`: read issues, pull requests and CI runs for this repo. Use it instead of guessing what an issue says or why CI failed. Read-only: the token is fine-grained and read-only, and the server gets `X-MCP-Readonly: true` and a toolset limit. Writes stay with `gh`, within Boundaries. Setup: export `GITHUB_MCP_TOKEN` in your own shell (a fine-grained, read-only token for this repository only; never put it in a file, including `~/.bashrc`, and keep it out of shell history: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN`).
 - `postgres`: query the local dev database to check what a change actually wrote. Read-only two ways: the server runs in restricted mode, and it connects as a SELECT-only role. Setup: `docker compose up -d --wait`, then `pnpm db:readonly-role` (idempotent, local URLs only). Override the connection with `MCP_DATABASE_URI`.
 - `playwright`: open a page and look at UI changes. Headless, throwaway profile, limited to `localhost` and `127.0.0.1` origins (not a security boundary). Serve the page locally first.
 - Sentry comes with the Observability row, once the apps send errors. There is no `sentry` entry yet.
@@ -202,14 +202,14 @@ Don't claim success before validation is complete.
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- Don't push, merge or open PRs unless asked. Every migration needs human review.
+- A human approves the draft spec, and later the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
 
 Explain what behaviour changed and why. Include test evidence and any migration details. The PR body follows `.github/pull_request_template.md`.
 
-The loop: when asked, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges. Agents never merge, enable auto-merge or approve; the `guard-merge` hook blocks it. See `docs/specs/pr-loop.md`.
+The loop: when a slice is finished and reviewed, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges. Agents never merge, enable auto-merge or approve; the `guard-merge` hook blocks it. See `docs/specs/pr-loop.md`.
 
 - `.github/CODEOWNERS` requests review from the maintainers (sbush92, hutchibw, waifupillowz) on every PR. Reviews are requested, not required. GitHub skips the author, so agent PRs go to the other two (spec: `docs/specs/review-assignment.md`).
 - `main` uses a GitHub merge queue: a human adds an approved PR to the queue, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.

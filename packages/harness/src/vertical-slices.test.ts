@@ -138,11 +138,17 @@ describe('vertical-slices', () => {
         (s) =>
           /\bslice\b/i.test(s) &&
           /\bcommit/i.test(s) &&
-          /\bask/i.test(s) &&
+          /without asking/i.test(s) &&
           s.includes('`open-pr`'),
       ),
-      'a step asks the human, then commits the slice through `open-pr`',
+      'a step commits the slice and opens its PR through `open-pr` without asking',
     ).toBe(true);
+    expect(steps).not.toMatch(/ask the human whether to commit/i);
+    const boundaries = AGENTS.slice(AGENTS.indexOf('## Boundaries'));
+    expect(boundaries, 'approval of the spec covers the push').toMatch(
+      /commit, push its branch and open its PR without asking/i,
+    );
+    expect(boundaries).not.toMatch(/don't push[^\n]*unless asked/i);
     expect(
       items.some((s) => /\bstop/i.test(s) && /\bask/i.test(s) && /next slice/i.test(s)),
       'a step stops and asks before the next slice',
