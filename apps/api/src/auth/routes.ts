@@ -20,13 +20,14 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     if (!body.success)
       return reply.code(400).send(errorBody('bad_request', 'Enter a valid email address.'));
     const createdAt = clock();
-    const { id } = await store.createSignInToken({
+    const row = await store.createSignInToken({
       email: body.data.email,
       requestIp: request.ip,
       createdAt,
       expiresAt: new Date(createdAt.getTime() + SIGN_IN_LINK_TTL_MS),
     });
-    await enqueueSignInLink({ signInTokenId: id });
+    // A held request gets the same answer, so the caller can't tell which addresses exist.
+    if (row) await enqueueSignInLink({ signInTokenId: row.id });
     return reply.code(202).send({ ok: true });
   });
 }

@@ -4,6 +4,7 @@ import {
   hashAuthToken,
   SIGN_IN_LINK_TTL_MS,
   signInRequestSchema,
+  signInTokenState,
 } from './auth.ts';
 
 describe('auth-magic-link', () => {
@@ -26,5 +27,16 @@ describe('auth-magic-link', () => {
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
     expect(SIGN_IN_LINK_TTL_MS).toBe(15 * 60_000);
+  });
+
+  it.each([
+    ['unused, 1 ms before expiry', null, 1, 'valid'],
+    ['unused, at expiry', null, 0, 'expired'],
+    ['unused, past expiry', null, -1, 'expired'],
+    ['used, before expiry', new Date(0), 1, 'used'],
+  ])('AC-6: a row that is %s', (_label, usedAt, msLeft, state) => {
+    const now = new Date('2026-12-05T10:00:00.000Z');
+    const expiresAt = new Date(now.getTime() + msLeft);
+    expect(signInTokenState({ usedAt, expiresAt }, now)).toBe(state);
   });
 });

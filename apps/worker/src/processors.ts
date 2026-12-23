@@ -83,14 +83,12 @@ export function createRegistry({
     }),
     [SEND_SIGN_IN_LINK_QUEUE]: defineProcessor({
       schema: sendSignInLinkPayloadSchema,
-      process: (payload, { db, clock, logger }) =>
-        processSendSignInLink(payload, {
-          store: createSignInTokenStore(db),
-          sendSignInEmail,
-          appUrl,
-          clock,
-          logger,
-        }),
+      process: (payload, { db, clock, logger }, { attempt }) =>
+        processSendSignInLink(
+          payload,
+          { store: createSignInTokenStore(db), sendSignInEmail, appUrl, clock, logger },
+          attempt,
+        ),
     }),
   };
 }

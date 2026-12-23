@@ -15,9 +15,14 @@ export interface Deps {
   clock: () => Date;
 }
 
+export interface JobContext {
+  /** 1 on the first run of a job, and one more each time it starts again. */
+  attempt: number;
+}
+
 export interface ProcessorEntry<Payload = unknown> {
   schema: z.ZodType<Payload>;
-  process(payload: Payload, deps: Deps): Promise<void>;
+  process(payload: Payload, deps: Deps, context: JobContext): Promise<void>;
 }
 
 /** Queue name to processor. */
@@ -32,7 +37,7 @@ export type Registry = Record<string, ProcessorEntry<never>>;
  */
 export function defineProcessor<S extends z.ZodType>(entry: {
   schema: S;
-  process: (payload: z.output<S>, deps: Deps) => Promise<void>;
+  process: (payload: z.output<S>, deps: Deps, context: JobContext) => Promise<void>;
 }): ProcessorEntry<never> {
   return entry as unknown as ProcessorEntry<never>;
 }

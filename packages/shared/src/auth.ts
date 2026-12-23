@@ -6,6 +6,15 @@ import { toBase64Url } from './unsubscribe-token.ts';
 /** How long a sign-in link works, from the moment its row is created. */
 export const SIGN_IN_LINK_TTL_MS = 15 * 60_000;
 
+/** Whether a token row can still be used: only unused, and only while `expiresAt` is ahead. */
+export function signInTokenState(
+  row: { usedAt: Date | null; expiresAt: Date },
+  now: Date,
+): 'valid' | 'used' | 'expired' {
+  if (row.usedAt) return 'used';
+  return row.expiresAt > now ? 'valid' : 'expired';
+}
+
 /** Body of `POST /auth/sign-in`. */
 export const signInRequestSchema = z.object({
   email: z.string().trim().max(254).pipe(z.email()),
