@@ -1,0 +1,31 @@
+# Opens one `template-sync` issue for each template PR with no ledger row and no issue.
+# Spec: docs/specs/template-sync.md. Human setup, once: gh label create template-sync
+name: template-sync
+
+on:
+  schedule:
+    # Every day at 14:00 UTC: 7 AM in Denver in winter.
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: template-sync
+  cancel-in-progress: false
+
+jobs:
+  template-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # No install step: the script uses Node built-ins only.
+      - run: node packages/harness/src/bin/template-sync.ts --open
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

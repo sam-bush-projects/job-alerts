@@ -1,8 +1,9 @@
-/** Spec: docs/specs/template-sync.md (slice 1: AC-1, AC-3, AC-4, AC-9). `gh` is a fake: no network. */
+/** Spec: docs/specs/template-sync.md (AC-1 to AC-5, AC-9). `gh` is a fake: no network. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { REPO_ROOT } from './agents.ts';
 import { parseLedger, run } from './template-sync.ts';
 
@@ -27,17 +28,43 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+/** The `-f name=value` fields of a `gh api -X POST <path>` call, in any order. */
+function postFields(args: string[]): Record<string, string> {
+  expect(args.slice(0, 4)).toEqual(['api', '-X', 'POST', `repos/${REPO}/issues`]);
+  const fields: Record<string, string> = {};
+  for (let i = 4; i < args.length; i += 2) {
+    expect(args[i], 'fields use -f').toBe('-f');
+    const [name = '', ...value] = (args[i + 1] ?? '').split('=');
+    fields[name] = value.join('=');
+  }
+  return fields;
+}
+
 /** Runs the command in a temp project. The fake `gh` serves the pages and rejects any other call. */
 async function sync(
   argv: string[],
-  opts: { ledger?: string; pulls?: Pull[][]; issues?: string[][]; ghError?: string } = {},
+  opts: {
+    ledger?: string;
+    pulls?: Pull[][];
+    issues?: string[][];
+    /** Changed files of each PR, by page. */
+    files?: Record<number, string[][]>;
+    ghError?: string;
+    /** Fails the files read of this PR. */
+    filesError?: number;
+  } = {},
 ) {
   const cwd = mkdtempSync(join(tmpdir(), 'template-sync-'));
   dirs.push(cwd);
   mkdirSync(join(cwd, 'docs'));
   if (opts.ledger !== undefined) writeFileSync(join(cwd, 'docs/template-sync.md'), opts.ledger);
   const calls: string[][] = [];
+  const posted: Record<string, string>[] = [];
   const reply = (args: string[]): unknown => {
+    if (args.includes('POST')) {
+      posted.push(postFields(args));
+      return { number: posted.length };
+    }
     const { pathname, searchParams } = new URL(args[1] ?? '', 'https://api.github.com/');
     const query = Object.fromEntries(searchParams);
     const page = Number(query.page) - 1;
@@ -51,6 +78,12 @@ async function sync(
       expect(query).toMatchObject({ labels: 'template-sync', state: 'all', per_page: '100' });
       return (opts.issues?.[page] ?? []).map((title) => ({ title, state: 'closed' }));
     }
+    const pr = Number(new RegExp(`^/repos/${UPSTREAM}/pulls/(\\d+)/files$`).exec(pathname)?.[1]);
+    if (pr) {
+      expect(query).toMatchObject({ per_page: '100' });
+      if (pr === opts.filesError) throw new Error('gh: Server Error (HTTP 502)');
+      return (opts.files?.[pr]?.[page] ?? []).map((filename) => ({ filename }));
+    }
     throw new Error(`unexpected gh call: ${args.join(' ')}`);
   };
   const gh = async (args: string[]) => {
@@ -59,9 +92,11 @@ async function sync(
     return JSON.stringify(reply(args));
   };
   const result = await run(argv, { gh, cwd, env: { GITHUB_REPOSITORY: REPO } });
-  // Every call is a plain `gh api <path>`: a method or a field would make it a write.
-  for (const call of calls) expect(call, 'no gh write').toEqual(['api', expect.any(String)]);
-  return { ...result, calls, listed: result.stdout.match(/#\d+\b/g) ?? [] };
+  // Without `--open` every call is a plain `gh api <path>`: a method or a field would make it a write.
+  if (!argv.includes('--open')) {
+    for (const call of calls) expect(call, 'no gh write').toEqual(['api', expect.any(String)]);
+  }
+  return { ...result, calls, posted, listed: result.stdout.match(/#\d+\b/g) ?? [] };
 }
 
 /** One `template-sync:` line on stderr that matches `pattern`, nothing on stdout, exit 1. */
@@ -109,6 +144,53 @@ describe('template-sync', () => {
     expect(old.calls.filter((c) => c[1]?.includes('/pulls?'))).toHaveLength(1);
   });
 
+  it('AC-2: --open creates one issue per unported PR, oldest first, with title, label and body', async () => {
+    const pulls = [
+      pull(43, '2026-12-16', 'Fix a=b parsing'),
+      pull(41, '2026-12-15', 'Add the slice-size cap'),
+    ];
+    // More than one page of changed files for #41.
+    const many = Array.from({ length: 100 }, (_, i) => `src/file-${i}.ts`);
+    const files = { 41: [many, ['docs/last.md']], 43: [['AGENTS.md']] };
+    const r = await sync(['--open'], { ledger: LEDGER, pulls: [pulls], files });
+    expect(r).toMatchObject({ code: 0, stderr: '' });
+    expect(r.posted.map((issue) => issue.title)).toEqual([
+      `Template sync: Add the slice-size cap (${UPSTREAM}#41)`,
+      `Template sync: Fix a=b parsing (${UPSTREAM}#43)`,
+    ]);
+    const [first, second] = r.posted;
+    for (const issue of r.posted) {
+      expect(issue['labels[]']).toBe('template-sync');
+      expect(issue.body).toContain('Port it with the port-template skill.');
+    }
+    expect(first?.body).toContain(`https://github.com/${UPSTREAM}/pull/41`);
+    expect(first?.body).toContain('2026-12-15');
+    for (const file of [...many, 'docs/last.md']) expect(first?.body).toContain(file);
+    expect(first?.body).not.toContain('AGENTS.md');
+    expect(second?.body).toContain(`https://github.com/${UPSTREAM}/pull/43`);
+    expect(second?.body).toContain('2026-12-16');
+    expect(second?.body).toContain('AGENTS.md');
+  });
+
+  it('AC-2: a PR with a closed template-sync issue gets no new one', async () => {
+    const pulls = [pull(43, '2026-12-16'), pull(41, '2026-12-15')];
+    const issues = [[`Template sync: PR 41 (${UPSTREAM}#41)`]];
+    const files = { 43: [['AGENTS.md']] };
+    const r = await sync(['--open'], { ledger: LEDGER, pulls: [pulls], issues, files });
+    expect(r).toMatchObject({ code: 0, stderr: '' });
+    expect(r.posted.map((issue) => issue.title)).toEqual([`Template sync: PR 43 (${UPSTREAM}#43)`]);
+  });
+
+  it('AC-2: with nothing left it prints the up-to-date line and creates no issue', async () => {
+    const r = await sync(['--open'], { ledger: LEDGER, pulls: [[pull(40, '2026-12-14')]] });
+    expect(r).toMatchObject({
+      code: 0,
+      stderr: '',
+      stdout: `template-sync: up to date with ${UPSTREAM}\n`,
+      posted: [],
+    });
+  });
+
   it('AC-3: a missing ledger is one error line naming the path, with no gh call', async () => {
     const r = await sync(['--open']);
     expectError(r, /docs\/template-sync\.md/);
@@ -128,6 +210,48 @@ describe('template-sync', () => {
   it('AC-4: a failing gh call is one error line and exit 1', async () => {
     const ghError = 'gh: Resource not accessible (HTTP 403)\nmore detail';
     expectError(await sync([], { ledger: LEDGER, ghError }), /HTTP 403/);
+  });
+
+  it("AC-4: a failing read of a PR's files is one error line, exit 1 and no issue", async () => {
+    const pulls = [pull(43, '2026-12-16'), pull(41, '2026-12-15')];
+    // The older PR reads fine: nothing may be created before every PR's files are read.
+    const files = { 41: [['AGENTS.md']] };
+    const opts = { ledger: LEDGER, pulls: [pulls], files, filesError: 43 };
+    const r = await sync(['--open'], opts);
+    expectError(r, /HTTP 502/);
+    expect(r.posted).toEqual([]);
+  });
+
+  it('AC-5: the workflow runs --open daily with only GITHUB_TOKEN and no install', () => {
+    const text = readFileSync(join(REPO_ROOT, '.github/workflows/template-sync.yml'), 'utf8');
+    type Step = { uses?: string; run?: string };
+    const workflow = parse(text) as {
+      on: Record<string, unknown>;
+      permissions?: unknown;
+      concurrency?: unknown;
+      jobs: Record<string, { permissions?: unknown; 'timeout-minutes'?: number; steps: Step[] }>;
+    };
+    expect(Object.keys(workflow.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+    expect(workflow.on.schedule).toEqual([{ cron: '0 14 * * *' }]);
+    const jobs = Object.values(workflow.jobs);
+    expect(jobs).not.toEqual([]);
+    const permissions = { contents: 'read', issues: 'write' };
+    for (const job of jobs) {
+      expect(job.permissions ?? workflow.permissions).toEqual(permissions);
+      expect(job['timeout-minutes']).toBeGreaterThan(0);
+    }
+    expect(workflow.concurrency ?? jobs.every((job) => 'concurrency' in job)).toBeTruthy();
+    const steps = jobs.flatMap((job) => job.steps);
+    const checkouts = steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkouts).not.toEqual([]);
+    for (const step of checkouts) {
+      expect(Number(/@v(\d+)/.exec(step.uses ?? '')?.[1])).toBeGreaterThanOrEqual(7);
+    }
+    const secrets = [...text.matchAll(/\bsecrets\s*(?:\.\s*(\w+)|\[|:\s*inherit)/g)];
+    expect(secrets.filter((match) => match[1] !== 'GITHUB_TOKEN')).toEqual([]);
+    expect(text).not.toMatch(/pnpm\s+(install|i)\b/);
+    const commands = steps.map((step) => step.run ?? '').join('\n');
+    expect(commands).toMatch(/template-sync\.ts\s+--open\b/);
   });
 
   it("AC-9: this repo's ledger has no duplicates, and each row its port PR or reason", () => {

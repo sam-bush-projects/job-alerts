@@ -32,7 +32,7 @@ pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fix
 pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
-pnpm template:sync                    # list template PRs not ported here yet (ledger: docs/template-sync.md; read-only, needs `gh` logged in)
+pnpm template:sync [--open]           # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
 pnpm dev                              # worker in watch mode (web: planned)
 pnpm dev:api                          # the API in watch mode on port 3001 (unsubscribe routes only)
 docker build --target worker .        # build an image (also: --target api)
