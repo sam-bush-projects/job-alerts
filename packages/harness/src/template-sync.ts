@@ -1,6 +1,6 @@
 // Template sync (`docs/specs/template-sync.md`): lists the template's merged PRs that have no row
-// in the ledger and no `template-sync` issue. Run by `src/bin/template-sync.ts`. Node built-ins
-// only, so the workflow needs no `pnpm install`.
+// in the ledger and no `template-sync` issue, and with `--open` opens an issue for each. Run by
+// `src/bin/template-sync.ts`. Node built-ins only, so the workflow needs no `pnpm install`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -109,10 +109,42 @@ async function fetchPages<T>(
 ): Promise<T[]> {
   const items: T[] = [];
   for (let page = 1; ; page++) {
-    const url = `${path}&per_page=${PAGE_SIZE}&page=${page}`;
+    const url = `${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE_SIZE}&page=${page}`;
     const batch = JSON.parse(await gh(['api', url])) as T[];
     items.push(...batch);
     if (batch.length < PAGE_SIZE || isLast(batch)) return items;
+  }
+}
+
+/** Opens one issue per PR, in the order given. */
+async function openIssues(
+  gh: SyncDeps['gh'],
+  repo: string,
+  upstream: string,
+  pulls: MergedPull[],
+): Promise<void> {
+  // Read every PR's files before the first write, so a failed read creates no issue.
+  const issues: { title: string; body: string }[] = [];
+  for (const { number, title, merged_at } of pulls) {
+    const files = await fetchPages<{ filename: string }>(
+      gh,
+      `repos/${upstream}/pulls/${number}/files`,
+    );
+    issues.push({
+      title: `Template sync: ${title} (${upstream}#${number})`,
+      body: [
+        `https://github.com/${upstream}/pull/${number}`,
+        `Merged ${merged_at.slice(0, 10)}.`,
+        'Changed files:',
+        files.map((file) => `- \`${file.filename}\``).join('\n'),
+        'Port it with the port-template skill.',
+      ].join('\n\n'),
+    });
+  }
+  for (const { title, body } of issues) {
+    // -f sends each value as a literal string. -F would read `@path` values from disk.
+    const fields = [`title=${title}`, `labels[]=${LABEL}`, `body=${body}`];
+    await gh(['api', '-X', 'POST', `repos/${repo}/issues`, ...fields.flatMap((f) => ['-f', f])]);
   }
 }
 
@@ -121,7 +153,6 @@ async function sync(argv: string[], deps: SyncDeps): Promise<string> {
   const path = resolve(deps.cwd, args.ledger);
   if (!existsSync(path)) throw new Error(`no ledger at ${args.ledger}`);
   const ledger = parseLedger(readFileSync(path, 'utf8'), args.ledger);
-  if (args.open) throw new Error('--open is not built yet (slice 2 of the template-sync spec)');
   const repo = resolveRepo(args.repo, deps);
 
   const { upstream, since } = ledger;
@@ -143,6 +174,7 @@ async function sync(argv: string[], deps: SyncDeps): Promise<string> {
   const titles = issues.map((issue) => issue.title);
   const todo = pendingPulls(pulls, titles, ledger);
   if (todo.length === 0) return `template-sync: up to date with ${upstream}\n`;
+  if (args.open) await openIssues(deps.gh, repo, upstream, todo);
   return todo
     .map(
       ({ number, title, merged_at }) =>

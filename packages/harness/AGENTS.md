@@ -29,8 +29,8 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
-- `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run`, with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`).
-- `template-sync.test.ts`: the `template-sync` spec's AC-1, AC-3, AC-4 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
+- `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
+- `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-6, AC-8, and the manifest half of AC-11, so far): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
 

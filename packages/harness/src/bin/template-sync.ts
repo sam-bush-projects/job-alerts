@@ -1,5 +1,5 @@
-// `pnpm template:sync [--repo owner/name] [--ledger <path>]`: template PRs still to port
-// (src/template-sync.ts).
+// `pnpm template:sync [--open] [--repo owner/name] [--ledger <path>]`: template PRs still to port;
+// `--open` opens an issue for each (src/template-sync.ts).
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { run } from '../template-sync.ts';
