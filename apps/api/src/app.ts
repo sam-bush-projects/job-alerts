@@ -1,5 +1,7 @@
 import Fastify, { LogController, type FastifyError } from 'fastify';
 import type { Logger } from 'pino';
+import type { AuthStore, EnqueueSignInLink } from './auth/auth.ts';
+import { authRoutes } from './auth/routes.ts';
 import { errorBody } from './errors.ts';
 import { watchRoutes } from './watches/routes.ts';
 import type { Authenticate, WatchStore } from './watches/watches.ts';
@@ -11,9 +13,10 @@ export type AppDeps = {
   clock: () => Date;
   unsubscribe: { secret: string; pauseWatch: PauseWatch };
   watches?: { authenticate: Authenticate; store: WatchStore };
+  auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink };
 };
 
-export function buildApp({ logger, clock, unsubscribe, watches }: AppDeps) {
+export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
@@ -80,6 +83,7 @@ export function buildApp({ logger, clock, unsubscribe, watches }: AppDeps) {
   app.register(unsubscribeRoutes, { ...unsubscribe, clock });
 
   if (watches) app.register(watchRoutes, { ...watches, clock });
+  if (auth) app.register(authRoutes, { ...auth, clock });
 
   return app;
 }

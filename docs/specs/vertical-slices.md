@@ -18,7 +18,7 @@ Specs here are one batch of criteria. Big ones are split into "parts" by hand (`
 - `checkSpecSlices()` in `packages/harness/src/specs.ts`, run by `pnpm check`. Every criterion is in exactly one slice, and each slice is within budget.
 - Two `AGENTS.md` Limits rows: core lines per slice (400) and criteria per slice (5).
 - `write-spec` groups criteria into slices before asking for approval.
-- `planner`, `test-writer` and `implementer` work one slice at a time. A new `implement-spec` skill runs them per slice (red, green, review, commit, then ask before the next slice).
+- `planner`, `test-writer` and `implementer` work one slice at a time. A new `implement-spec` skill runs them per slice (red, green, review, commit, PR, then ask before the next slice).
 - `pnpm slice:size` measures a diff's core lines and the specs it touches. `open-pr` stops and asks when it's over budget or touches two specs. The PR template gets a `Slice: <n> of <m>` line.
 - The `reviewer` checks slice discipline and reports it under should-fix.
 - `retro:collect` gets a `Core lines` column.
@@ -39,7 +39,7 @@ Specs here are one batch of criteria. Big ones are split into "parts" by hand (`
 - **`checkSpecSlices(specsDir, agentsMd)`** returns one message per problem, naming the spec file and slice: no Slices table; a criterion (not struck through) in no slice or in two; a slice naming a criterion the spec doesn't have; a slice over the criteria or core-lines budget; slice 1 not a walking skeleton. Specs in `LEGACY_UNSLICED` are skipped. Budgets are read from the `AGENTS.md` Limits table.
 - **`pnpm slice:size [--base <ref>]`** (default `origin/main`) diffs the merge base with the working tree (`git diff -w`, plus untracked files) and prints `slice-size: <n> core lines (target <t>, cap <c>), specs touched: <list or none>`. Exit 0 within the cap with at most one spec touched (over the target adds ` — over target: say why it is one slice under Risks`); 1 over the cap (` — over cap`) or with two or more specs (` — more than one spec`); 2 with one `slice-size:` line on stderr when git fails or a Limits row is missing. `docs/specs/README.md` and `_template.md` don't count as specs. (Decision 2026-12-17.)
 - **Golden slice section:** `AGENTS.md` `## Golden slice` lists backticked paths, each tagged `spec`, `domain`, `handler`, `test` or `doc`. `checkGoldenSlice()` checks every path exists, the roles include `spec`, `domain`, `handler` and `test`, the spec passes `checkSpecSlices()`, and the handler imports the domain module.
-- **Per-slice build (`implement-spec`):** the plan is approved once. Then for each slice: `test-writer` (that slice's criteria only), check the tests fail for the right reason, `implementer`, `pnpm check`, `reviewer`, then stop and ask the human whether to commit and open the slice's PR or go on to the next slice.
+- **Per-slice build (`implement-spec`):** the plan is approved once. Then for each slice: `test-writer` (that slice's criteria only), check the tests fail for the right reason, `implementer`, `pnpm check`, `reviewer`, then commit and open the slice's PR without asking, then stop and ask the human before the next slice.
 
 ## Acceptance criteria
 
@@ -79,6 +79,9 @@ Test file: `packages/harness/src/vertical-slices.test.ts` (override per criterio
 ## Decisions
 
 - 2026-12-17 (Sam, tracking the template's `slice-sizing` spec): core lines ignore whitespace-only changes (`git diff -w --numstat`). `Core lines per slice` (400) is the target and a new Limits row `Core lines per slice, hard cap` (600) is the stop. `slice:size` prints `(target 400, cap 600)`; over target adds ` — over target: say why it is one slice under Risks` and exits 0, over cap adds ` — over cap` and exits 1. So AC-8's "a 450-line source change exits 1" is now "a 450-line change exits 0 over target, a 650-line change exits 1", a missing cap row exits 2, and AC-9's `open-pr` stop and AC-10's should-fix apply over the cap. `checkSpecSlices()` still plans to the target. The size signs are left for a later `slice-sizing` port.
+- 2026-12-17 (slice 4, approved by Sam on 2026-12-22): AC-13 is read against the 600 hard cap (400 is the target): every PR for this spec shows `Core lines` ≤ 600. GitHub's per-file stats count whitespace-only changes, so the retro column can read higher than `pnpm slice:size`.
+- 2026-12-17 (slice 4, approved by Sam on 2026-12-22): the golden slice's handler is `apps/worker/src/processors.ts`, not `watch-check.ts`, because `watch-check.ts` gets `matchPosting` injected and doesn't import the domain. `processors.ts` imports it from `@job-alerts/shared` and passes it in.
+- 2026-12-22 (Sam): approving the draft spec and then the PR is enough human approval. Agents commit, push the slice's branch and open its PR without asking. Merging, force-push, migration review, the plan approval and the stop before the next slice don't change.
 
 ## Dependencies
 

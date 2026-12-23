@@ -1,3 +1,5 @@
+import { prCoreLines } from './core-lines.ts';
+
 export interface PrCommit {
   oid: string;
   messageHeadline: string;
@@ -17,6 +19,8 @@ export interface PrData {
   commits: PrCommit[];
   comments: { author: string; body: string }[];
   runs: { workflowName: string; conclusion: string; headSha?: string }[];
+  /** Per-file stats from `gh pr view --json files` (at most 100 files). */
+  files?: { path: string; additions: number; deletions: number }[];
 }
 
 export type Flag =
@@ -31,6 +35,8 @@ export interface PrSummary {
   reviewRounds: number;
   blockingRounds: number;
   ciFailures: number;
+  /** Core lines changed (additions plus deletions), or '?' without file stats. */
+  coreLines: number | '?';
   flags: Flag[];
 }
 
@@ -102,6 +108,7 @@ export function summarizePr(pr: PrData): PrSummary {
     reviewRounds: rounds.length,
     blockingRounds,
     ciFailures,
+    coreLines: prCoreLines(pr.files),
     flags,
   };
 }
@@ -116,11 +123,11 @@ export function renderSummary(prs: PrSummary[], range: { since: string; until: s
   const lines = [
     `${prs.length} merged PR${prs.length === 1 ? '' : 's'} from ${range.since} to ${range.until}, ${flagged.length} flagged.`,
     '',
-    '| PR | Title | Agent commits | Human commits | Review rounds (blocking) | CI failures | Flags |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| PR | Title | Agent commits | Human commits | Review rounds (blocking) | CI failures | Core lines | Flags |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...sorted.map(
       (p) =>
-        `| [#${p.number}](${p.url}) | ${cell(p.title)} | ${p.agentCommits} | ${p.humanCommits} | ${p.reviewRounds} (${p.blockingRounds}) | ${p.ciFailures} | ${p.flags.join(', ')} |`,
+        `| [#${p.number}](${p.url}) | ${cell(p.title)} | ${p.agentCommits} | ${p.humanCommits} | ${p.reviewRounds} (${p.blockingRounds}) | ${p.ciFailures} | ${p.coreLines} | ${p.flags.join(', ')} |`,
     ),
   ];
   return `${lines.join('\n')}\n`;

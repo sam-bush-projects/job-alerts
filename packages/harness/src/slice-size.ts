@@ -6,17 +6,10 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isCoreFile } from '../../retro/src/core-lines.ts';
 import { readLimit } from './specs.ts';
 
-const LOCKFILES = new Set(['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock']);
-
-/** Whether a changed file (repo-relative, `/`-separated) counts toward core lines. */
-export function isCoreFile(path: string): boolean {
-  const parts = path.split('/');
-  if (LOCKFILES.has(parts.at(-1) ?? '')) return false;
-  if (parts.slice(0, -1).includes('test-fixtures')) return false;
-  return !path.startsWith('packages/db/migrations/meta/');
-}
+export { isCoreFile };
 
 /** Additions plus deletions of core files in `git diff --numstat` output (`\n` or NUL records). */
 export function coreLines(numstat: string): number {

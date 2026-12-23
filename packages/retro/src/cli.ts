@@ -31,6 +31,7 @@ interface ListedPr {
 interface ViewedPr {
   commits: PrCommit[];
   comments: { author: { login: string }; body: string }[];
+  files?: { path: string; additions: number; deletions: number }[];
 }
 
 /** Reads merged PRs, their commits, comments and CI runs through `gh`. Read-only. */
@@ -94,7 +95,7 @@ export async function run(argv: string[], gh: Gh): Promise<CliResult> {
     const prs: PrData[] = [];
     for (const item of listed) {
       const view = JSON.parse(
-        await gh(['pr', 'view', String(item.number), '--json', 'commits,comments']),
+        await gh(['pr', 'view', String(item.number), '--json', 'commits,comments,files']),
       ) as ViewedPr;
       const runs = JSON.parse(
         await gh([
@@ -119,6 +120,7 @@ export async function run(argv: string[], gh: Gh): Promise<CliResult> {
         commits: view.commits.map((c) => ({ ...c, parents: c.parents ?? 1 })),
         comments: view.comments.map((c) => ({ author: c.author.login, body: c.body })),
         runs,
+        ...(view.files ? { files: view.files } : {}),
       });
     }
     if (skipped > 0) warnings.push(`warning: skipped ${skipped} runs with no headSha\n`);

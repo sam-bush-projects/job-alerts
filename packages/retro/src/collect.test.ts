@@ -189,9 +189,9 @@ describe('learning-loop', () => {
     const summary = summarizePr(pr({ number: 12, title: 'feat: a\\|b \\ c | d\\' }));
     const md = renderSummary([summary], { since: '2026-12-01', until: '2026-12-07' });
     const row = md.split('\n').find((l) => l.includes('[#12]')) ?? '';
-    // Unescaped pipes are the cell borders: a row with 7 columns has 8.
+    // Unescaped pipes are the cell borders: a row with 8 columns has 9.
     const borders = row.match(/(?<!\\)(?:\\\\)*\|/g) ?? [];
-    expect(borders).toHaveLength(8);
+    expect(borders).toHaveLength(9);
     expect(row).toContain('feat: a\\\\\\|b \\\\ c \\| d\\\\');
   });
 
