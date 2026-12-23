@@ -32,7 +32,8 @@ None
 <!-- The slice size from `pnpm slice:size`; if it is over target or shows a size sign, why the slice is one concern. Then unresolved risks, skipped checks and follow-ups, or "None". -->
 
 - Slice size: <n> core lines
-- None
+- Reviewer should-fix findings not fixed here, each with a reason or follow-up: <list, or None>
+- Other risks: <list, or None>
 
 ## Reviewer checklist
 
