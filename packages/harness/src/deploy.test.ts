@@ -310,4 +310,40 @@ describe('kubernetes-deploy', () => {
   it('AC-11: api.yaml trusts X-Forwarded-For from the private ranges only', () => {
     expect(envValue(apiContainer(), 'TRUST_PROXY')).toBe('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16');
   });
+
+  it('AC-7: the migration Job runs migrate.ts from the worker image, outside the Kustomization', () => {
+    const docs = yaml('deploy/k8s/jobs/migrate.yaml');
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({
+      apiVersion: 'batch/v1',
+      kind: 'Job',
+      metadata: { name: 'job-alerts-migrate', namespace: 'job-alerts' },
+      spec: { template: { spec: { restartPolicy: 'Never' } } },
+    });
+    const [container, ...others] = list(docs[0], 'spec.template.spec.containers');
+    expect(others).toEqual([]);
+    expect(at(container, 'image')).toMatch(new RegExp(`^${IMAGE}worker(?:[:@].+)?$`));
+    // The image's WORKDIR is /app/apps/worker; the script path is relative to /app.
+    expect(at(container, 'workingDir')).toBe('/app');
+    expect(at(container, 'command')).toEqual(['node', 'packages/db/src/bin/migrate.ts']);
+    expect(at(container, 'args')).toBeUndefined();
+    const secrets = list(container, 'envFrom').map((source) => at(source, 'secretRef.name'));
+    expect(secrets).toContain('job-alerts');
+    const resources = list(yaml('deploy/k8s/kustomization.yaml')[0], 'resources');
+    expect(resources.filter((entry) => /(^|\/)jobs(\/|$)/.test(String(entry)))).toEqual([]);
+  });
+
+  // Supports the manual AC-9 and AC-10: it proves only that the procedure is written down.
+  it('AC-9: README.md writes down the AC-9 and AC-10 runbook commands (text check only)', () => {
+    const readme = read('deploy/k8s/README.md');
+    for (const command of [
+      'kubectl apply -k deploy/k8s',
+      'kubectl apply -f deploy/k8s/jobs/migrate.yaml',
+      '/healthz',
+      'pnpm watch:add',
+      'kubectl -n job-alerts logs deploy/job-alerts-worker',
+    ]) {
+      expect(readme).toContain(command);
+    }
+  });
 });

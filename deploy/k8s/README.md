@@ -1,12 +1,12 @@
 # Kubernetes deployment
 
-Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). So far this deploys the worker and the API. The migration Job and the full runbook come in a later slice.
+Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). This deploys the worker and the API, with a Job for database migrations. Applying is a human step. Run every command from the repository root.
 
 ## Images
 
 `.github/workflows/images.yml` publishes `ghcr.io/sam-bush-projects/job-alerts-api` and `job-alerts-worker` on every push to `main`, tagged `main` and with the commit SHA. GHCR creates new packages as private: after the first publish, set both to public in their package settings.
 
-The manifests use `:main`. To pin a release, set the image to the commit SHA tag instead.
+The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-out-a-new-image).
 
 ## API
 
@@ -16,10 +16,198 @@ The manifests use `:main`. To pin a release, set the image to the commit SHA tag
 - **`APP_URL`:** in the Secret, it must be `https://jobs.samuelbush.me`, because the unsubscribe links in alert emails point at the API.
 - **`TRUST_PROXY`:** the API believes `X-Forwarded-For` only from these ranges, so the per-IP sign-in limit counts each visitor, not the Ingress controller. `api.yaml` lists the private IPv4 ranges, which covers a controller inside the cluster. If a load balancer with a public IP sits in front, add its range too. Anyone who reaches the pods from a private address without going through the Ingress can set their own `X-Forwarded-For`, so keep the API Service `ClusterIP`. If the controller's Service uses `externalTrafficPolicy: Cluster`, it may see node IPs instead of visitors; set it to `Local`, or turn on the controller's real-IP (PROXY protocol) settings.
 
-## Runbook
+## Prerequisites
 
-Stub: the full procedure (create the Secret, run the migration Job, apply, check) comes with slice 3. Don't run the worker against a real database before its migrations are applied.
+- `kubectl` pointed at the cluster (check with `kubectl config current-context`).
+- **Postgres 18 or later** (the schema uses `uuidv7()`), with an empty database and a user that owns it, reachable from the cluster.
+- **Redis**, reachable from the cluster, with `maxmemory-policy noeviction` (BullMQ needs it).
+- **DNS:** `jobs.samuelbush.me` points at your Ingress controller, with TLS set up (see [API](#api)).
+- **Images:** the GHCR packages are public, or the namespace has an `imagePullSecret` (step 1).
+- **Resend:** the domain `alerts.samuelbush.me` is verified, and you have an API key.
+- On your laptop, for `pnpm watch:add`: a checkout with Node 26 and `pnpm install` done, plus `psql`.
+
+## First deploy
+
+1. Create the namespace:
+
+   ```bash
+   kubectl apply -f deploy/k8s/namespace.yaml
+   ```
+
+   Only if the GHCR packages stay private: create a pull secret from a token with `read:packages`, and attach it to the namespace's default service account, which the Deployments and the Job use.
+
+   ```bash
+   read -r GHCR_USER && read -rs GHCR_TOKEN
+   kubectl -n job-alerts create secret docker-registry ghcr --docker-server=ghcr.io \
+     --docker-username="$GHCR_USER" --docker-password="$GHCR_TOKEN"
+   kubectl -n job-alerts patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr"}]}'
+   unset GHCR_USER GHCR_TOKEN
+   ```
+
+2. Fill in a copy of the example **outside the repository**:
+
+   ```bash
+   install -m 600 deploy/k8s/secret.example.env ~/job-alerts.env
+   "$EDITOR" ~/job-alerts.env
+   ```
+
+   Don't quote values. Replace every placeholder, including:
+
+   - `DATABASE_URL` and `REDIS_URL`: the addresses as the cluster sees them.
+   - `ALERT_FROM_EMAIL=Job Alerts <jobs@alerts.samuelbush.me>`
+   - `APP_URL=https://jobs.samuelbush.me`
+   - `UNSUBSCRIBE_SECRET`: the output of `openssl rand -hex 32`.
+
+3. Create or update the Secret:
+
+   ```bash
+   kubectl create secret generic job-alerts -n job-alerts \
+     --from-env-file="$HOME/job-alerts.env" --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+4. Read the SQL in `packages/db/migrations`, then run the migrations. The images on GHCR must be built from the same commit of `main` as your checkout.
+
+   ```bash
+   kubectl apply -f deploy/k8s/jobs/migrate.yaml
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
+   kubectl -n job-alerts logs job/job-alerts-migrate
+   ```
+
+   The log ends with `Migrations applied.` If the wait times out, read the log and don't go on. The Job doesn't retry: fix the cause, then delete it with `kubectl -n job-alerts delete job job-alerts-migrate` and apply it again.
+
+5. Start the apps:
+
+   ```bash
+   kubectl apply -k deploy/k8s
+   ```
+
+## Check the deploy (AC-9)
+
+1. The API pods become Ready:
+
+   ```bash
+   kubectl -n job-alerts rollout status deploy/job-alerts-api
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=api
+   ```
+
+2. Both worker pods log `worker ready` (two lines, one per pod):
+
+   ```bash
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker
+   kubectl -n job-alerts logs -l app.kubernetes.io/component=worker --prefix --tail=-1 | grep 'worker ready'
+   ```
+
+3. The API answers through the Ingress. This prints `200`:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
+   ```
+
+4. Reach the cluster's database on `localhost`. `pnpm watch:add` refuses any other host. Leave the tunnel running in a second terminal:
+
+   ```bash
+   # Postgres inside the cluster:
+   kubectl -n <postgres-namespace> port-forward svc/<postgres-service> 5433:5432
+   # Postgres outside the cluster, reachable from your laptop:
+   socat TCP-LISTEN:5433,bind=127.0.0.1,fork,reuseaddr TCP:<database-host>:5432
+   ```
+
+   Stop a local `docker compose` Postgres first, because it uses the same port. Then enter the same URL as in the Secret, with the host and port changed to `localhost:5433`, and add a watch with a keyword that matches a posting already on the page:
+
+   ```bash
+   read -rs DATABASE_URL && export DATABASE_URL
+   pnpm watch:add you@example.com <career-page-url> --include engineer
+   ```
+
+5. The first check, within a minute, records the postings already there and sends nothing. Wait until this shows a `baselined_at`, using the watch id that `watch:add` printed:
+
+   ```bash
+   psql "$DATABASE_URL" -c "select status, baselined_at, last_posting_count, last_error from watch where id = '<watch-id>'"
+   ```
+
+6. Get a new matching posting. A watch is checked every 30 minutes, so also make it due now. If you can publish a posting on the page yourself, do that and run only the `update`. Otherwise, the `delete` makes the worker forget one matching posting of this test watch, so it counts as new. The `\\mengineer\\M` pattern matches `--include engineer` from step 4; change both together:
+
+   ```bash
+   psql "$DATABASE_URL" -c "delete from posting where id = (select id from posting where watch_id = '<watch-id>' and title ~* '\\mengineer\\M' order by last_seen_at desc limit 1)"
+   psql "$DATABASE_URL" -c "update watch set last_checked_at = null, etag = null, last_modified = null, content_hash = null where id = '<watch-id>'"
+   ```
+
+   An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the tunnel and `unset DATABASE_URL`.
+
+## Roll out a new image
+
+After a merge to `main` and a finished `images` workflow run:
+
+1. Only if the release adds a migration, read its SQL and run it **before** the rollout. A finished Job can't be changed, so delete it first:
+
+   ```bash
+   kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
+   kubectl apply -f deploy/k8s/jobs/migrate.yaml
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
+   kubectl -n job-alerts logs job/job-alerts-migrate
+   ```
+
+2. Restart both Deployments, which pulls `:main` again:
+
+   ```bash
+   kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api
+   ```
+
+To pin a release instead, set the commit SHA tag (this needs the standalone `kustomize`, and edits `kustomization.yaml`) and apply:
+
+```bash
+(cd deploy/k8s && kustomize edit set image \
+  ghcr.io/sam-bush-projects/job-alerts-worker:<sha> \
+  ghcr.io/sam-bush-projects/job-alerts-api:<sha>)
+kubectl apply -k deploy/k8s
+```
+
+The migration Job isn't in the Kustomization, so pin it separately: `sed 's/:main$/:<sha>/' deploy/k8s/jobs/migrate.yaml | kubectl apply -f -`.
+
+After changing the Secret (step 3 of the first deploy), run the `rollout restart` above: running pods keep the old values.
 
 ## Check: a missing variable stops the worker (AC-10)
 
-Comes with the runbook in spec slice 3.
+Run this after the first deploy. The worker is down while you run it.
+
+1. Stop the worker, and replace the Secret with a test copy that has no `RESEND_API_KEY`:
+
+   ```bash
+   kubectl -n job-alerts scale deploy/job-alerts-worker --replicas=0
+   (umask 077 && grep -v '^RESEND_API_KEY=' ~/job-alerts.env > ~/job-alerts-test.env)
+   kubectl create secret generic job-alerts -n job-alerts \
+     --from-env-file="$HOME/job-alerts-test.env" --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+2. Start the worker (`apply` also restores 2 replicas):
+
+   ```bash
+   kubectl apply -k deploy/k8s
+   ```
+
+3. Check the worker once its pods show `CrashLoopBackOff` (before the first restart the exit code is under `state`, not `lastState`). The exit code is `1`, and the log is `Invalid or missing environment variables: RESEND_API_KEY`, with no value of any variable:
+
+   ```bash
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker \
+     -o jsonpath='{.items[*].status.containerStatuses[0].lastState.terminated.exitCode}'
+   kubectl -n job-alerts logs deploy/job-alerts-worker
+   ```
+
+4. Check the API. While the worker crash-loops, both API pods are still Ready (`1/1`):
+
+   ```bash
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=api
+   ```
+
+5. Stop the worker, put the full Secret back, start it again and delete the test file:
+
+   ```bash
+   kubectl -n job-alerts scale deploy/job-alerts-worker --replicas=0
+   kubectl create secret generic job-alerts -n job-alerts \
+     --from-env-file="$HOME/job-alerts.env" --dry-run=client -o yaml | kubectl apply -f -
+   kubectl -n job-alerts scale deploy/job-alerts-worker --replicas=2
+   rm ~/job-alerts-test.env
+   ```
+
+`~/job-alerts.env` holds your real secrets. Keep it somewhere safe, or delete it.

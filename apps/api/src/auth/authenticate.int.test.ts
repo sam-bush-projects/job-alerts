@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createDb, eq, schema } from '@job-alerts/db';
 import { createAuthToken, hashAuthToken } from '@job-alerts/shared';
-import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createAuthenticate } from './authenticate.ts';
 import { createAuthStore } from './store.ts';
@@ -11,14 +10,9 @@ describe('auth-magic-link', () => {
   const store = createAuthStore(db);
   const now = new Date('2026-12-05T10:00:00.000Z');
   const authenticate = createAuthenticate({ store, clock: () => now });
-  const app = Fastify();
-  app.get('/me', async (request) => ({ userId: await authenticate(request) }));
-  const whoIs = async (cookie?: string) => {
-    const response = await app.inject({ url: '/me', headers: cookie ? { cookie } : {} });
-    expect(response.statusCode).toBe(200);
-    return response.json().userId;
-  };
-
+  // authenticate reads only the cookie header.
+  const whoIs = (cookie?: string) =>
+    authenticate({ headers: { cookie } } as Parameters<typeof authenticate>[0]);
   let userId: string;
   beforeAll(async () => {
     const email = `session-${randomUUID()}@example.com`;
