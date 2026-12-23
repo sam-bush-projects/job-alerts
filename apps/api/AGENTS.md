@@ -16,9 +16,10 @@ pnpm --filter @job-alerts/api test
 - `src/env.ts`: validates the environment (`parseEnv`); errors name variables, never values.
 - `src/app.ts`: `buildApp({ logger, clock, unsubscribe, watches?, auth?, trustProxy? })` builds Fastify with the request log, the error and not-found handlers, and the routes. `GET /healthz` (the Kubernetes probes) answers `{"status":"ok"}` without the database or Redis, and is logged at `debug`. `trustProxy` (env `TRUST_PROXY`, comma-separated addresses or CIDR ranges) names the proxies whose `X-Forwarded-For` sets `request.ip`, which the per-IP sign-in limit counts; unset, `request.ip` is the socket address. Watch routes register only when `watches` is given, sign-in routes only when `auth` is.
 - `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
-- `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, HTML pages), `store.ts` (`createPauseWatch`, SQL).
+- `src/html.ts`: `page` and `escapeHtml`, for the HTML the link routes answer with.
+- `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, its pages), `store.ts` (`createPauseWatch`, SQL).
 - `src/watches/`: `routes.ts` (thin plugin: auth hook, JSON-only bodies, `GET/POST /watches`, `PATCH/DELETE /watches/:id`), `watches.ts` (`MAX_WATCHES_PER_USER`, `Authenticate`, `WatchStore`, `toWatch`), `store.ts` (`createWatchStore`, SQL scoped by user id).
-- `src/auth/` (spec `auth-magic-link`): `routes.ts` (`POST /auth/sign-in`, JSON only), `auth.ts` (`AuthStore`, `EnqueueSignInLink`, the hourly link limits), `store.ts` (`createAuthStore`; counts and inserts in one locked transaction, returns `null` over a limit; its errors drop Drizzle's message). `main.ts` doesn't register it yet.
+- `src/auth/` (spec `auth-magic-link`): `routes.ts` (`POST /auth/sign-in`, JSON only; `GET/POST /auth/verify/:token`, where only the POST uses the link and takes a form), `pages.ts` (the link's pages), `cookie.ts` (`sessionCookie`), `auth.ts` (`AuthStore`, `EnqueueSignInLink`, the hourly link limits and the per-IP flood limit of 60 a minute on all `/auth/*` routes), `store.ts` (`createAuthStore`; counts and inserts in one locked transaction, returns `null` over a limit; uses a link and starts its session in one transaction; its errors drop Drizzle's message). `main.ts` doesn't register it yet.
 - `src/main.ts`: reads env, creates the logger and database, starts the server, closes on SIGTERM/SIGINT. It registers only unsubscribe (not the watch routes) until `auth-magic-link` adds the rest.
 
 ## Conventions

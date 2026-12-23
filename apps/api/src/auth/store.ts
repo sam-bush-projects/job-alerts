@@ -1,4 +1,4 @@
-import { and, eq, schema, sql, type Db } from '@job-alerts/db';
+import { and, eq, isNull, schema, sql, type Db } from '@job-alerts/db';
 import {
   MAX_LINKS_PER_EMAIL,
   MAX_LINKS_PER_IP,
@@ -6,7 +6,7 @@ import {
   type AuthStore,
 } from './auth.ts';
 
-const { signInToken, user } = schema;
+const { session, signInToken, user } = schema;
 
 export function createAuthStore(db: Db): AuthStore {
   return {
@@ -42,6 +42,47 @@ export function createAuthStore(db: Db): AuthStore {
       } catch {
         // No cause: Drizzle's message quotes the parameters (email and IP), and errors are logged.
         throw new Error('auth store: could not create a sign-in token');
+      }
+    },
+
+    async findSignInToken(tokenHash) {
+      try {
+        const [row] = await db
+          .select({ usedAt: signInToken.usedAt, expiresAt: signInToken.expiresAt })
+          .from(signInToken)
+          .where(eq(signInToken.tokenHash, tokenHash));
+        return row ?? null;
+      } catch {
+        throw new Error('auth store: could not read a sign-in token');
+      }
+    },
+
+    async startSession({ signInTokenHash, sessionTokenHash, now, expiresAt }) {
+      try {
+        return await db.transaction(async (tx) => {
+          // The row lock makes a parallel post wait, then see usedAt set and update nothing.
+          const [used] = await tx
+            .update(signInToken)
+            .set({ usedAt: now })
+            .where(
+              and(
+                eq(signInToken.tokenHash, signInTokenHash),
+                isNull(signInToken.usedAt),
+                sql`${signInToken.expiresAt} > ${now.toISOString()}`,
+              ),
+            )
+            .returning({ userId: signInToken.userId });
+          if (!used) return false;
+          await tx.insert(session).values({
+            userId: used.userId,
+            tokenHash: sessionTokenHash,
+            createdAt: now,
+            expiresAt,
+          });
+          return true;
+        });
+      } catch {
+        throw new Error('auth store: could not start a session');
       }
     },
   };

@@ -4,6 +4,8 @@ import type { SendSignInLinkPayload } from '@job-alerts/shared';
 export const MAX_LINKS_PER_EMAIL = 5;
 export const MAX_LINKS_PER_IP = 20;
 export const SIGN_IN_LIMIT_WINDOW_MS = 60 * 60_000;
+/** Requests to all `/auth/*` routes together that one client IP may make in a minute. */
+export const MAX_AUTH_REQUESTS_PER_MINUTE = 60;
 
 export interface AuthStore {
   /**
@@ -17,6 +19,20 @@ export interface AuthStore {
     createdAt: Date;
     expiresAt: Date;
   }): Promise<{ id: string } | null>;
+
+  /** The token row with this hash, or null. */
+  findSignInToken(tokenHash: string): Promise<{ usedAt: Date | null; expiresAt: Date } | null>;
+
+  /**
+   * In one transaction: marks the unused, unexpired token row as used and creates a session for its
+   * user. False, with no session, when there is no such row, so parallel calls make one session.
+   */
+  startSession(input: {
+    signInTokenHash: string;
+    sessionTokenHash: string;
+    now: Date;
+    expiresAt: Date;
+  }): Promise<boolean>;
 }
 
 export type EnqueueSignInLink = (payload: SendSignInLinkPayload) => Promise<void>;

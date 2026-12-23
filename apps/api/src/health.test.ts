@@ -21,7 +21,11 @@ describe('kubernetes-deploy', () => {
       clock: () => new Date('2026-12-23T10:00:00.000Z'),
       unsubscribe: { secret: 'test-unsubscribe-secret-0123456789abcdef', pauseWatch: database },
       watches: { authenticate: database, store: {} as WatchStore },
-      auth: { store: { createSignInToken: database } as AuthStore, enqueueSignInLink: database },
+      auth: {
+        store: { createSignInToken: database } as unknown as AuthStore,
+        enqueueSignInLink: database,
+        appUrl: 'http://localhost:3001',
+      },
     });
 
     const response = await app.inject({ method: 'GET', url: '/healthz' });

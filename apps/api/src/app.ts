@@ -13,7 +13,7 @@ export type AppDeps = {
   clock: () => Date;
   unsubscribe: { secret: string; pauseWatch: PauseWatch };
   watches?: { authenticate: Authenticate; store: WatchStore };
-  auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink };
+  auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink; appUrl: string };
   /** Proxy addresses or CIDR ranges whose X-Forwarded-For sets `request.ip`. */
   trustProxy?: string;
 };
@@ -23,13 +23,13 @@ export function buildApp(deps: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
   const app = Fastify({
     loggerInstance: logger,
-    // Default request logs include req.url, which carries the unsubscribe token.
+    // Default request logs include req.url, which carries an unsubscribe or sign-in token.
     logController: new LogController({ disableRequestLogging: true }),
     routerOptions: { maxParamLength: 512 },
     ...(trustProxy === undefined ? {} : { trustProxy }),
   });
 
-  // The route pattern, never request.url: the URL carries the unsubscribe token.
+  // The route pattern, never request.url: the URL carries an unsubscribe or sign-in token.
   app.addHook('onResponse', async (request, reply) => {
     // The probes call /healthz every few seconds.
     const level = request.routeOptions.url === '/healthz' ? 'debug' : 'info';
@@ -78,7 +78,9 @@ export function buildApp(deps: AppDeps) {
         ? 'payload_too_large'
         : statusCode === 415
           ? 'unsupported_media_type'
-          : 'bad_request';
+          : statusCode === 429
+            ? 'too_many_requests'
+            : 'bad_request';
     return reply.code(statusCode).send(errorBody(code, 'The request could not be processed.'));
   });
 

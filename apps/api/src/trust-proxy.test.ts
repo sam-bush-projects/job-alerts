@@ -17,7 +17,11 @@ async function requestIp(TRUST_PROXY: string | undefined, remoteAddress: string)
     logger: pino({ enabled: false }),
     clock: () => new Date('2026-12-23T10:00:00.000Z'),
     unsubscribe: { secret: VALID.UNSUBSCRIBE_SECRET, pauseWatch: vi.fn() },
-    auth: { store: { createSignInToken } as AuthStore, enqueueSignInLink: vi.fn() },
+    auth: {
+      store: { createSignInToken } as unknown as AuthStore,
+      enqueueSignInLink: vi.fn(),
+      appUrl: 'http://localhost:3001',
+    },
     ...(trustProxy === undefined ? {} : { trustProxy }),
   });
   const response = await app.inject({
