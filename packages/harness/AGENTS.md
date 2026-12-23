@@ -30,7 +30,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
-- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2, AC-3, AC-6, AC-8 so far): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
+- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-6, AC-8, and the manifest half of AC-11, so far): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
 
 ## Conventions
 

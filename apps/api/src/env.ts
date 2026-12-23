@@ -9,6 +9,8 @@ const envSchema = z.object({
   // HOST/PORT, because unsubscribe links point here (watch-management Decision 7).
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HOST: z.string().min(1).default('127.0.0.1'),
+  // Comma-separated proxy addresses or CIDR ranges. Unset: request.ip is the socket address.
+  TRUST_PROXY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

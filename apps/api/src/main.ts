@@ -20,6 +20,7 @@ const app = buildApp({
   logger,
   clock: () => new Date(),
   unsubscribe: { secret: env.UNSUBSCRIBE_SECRET, pauseWatch: createPauseWatch(db) },
+  ...(env.TRUST_PROXY === undefined ? {} : { trustProxy: env.TRUST_PROXY }),
 });
 
 await app.listen({ host: env.HOST, port: env.PORT });
