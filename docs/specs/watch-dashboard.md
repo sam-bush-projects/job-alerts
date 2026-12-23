@@ -37,14 +37,14 @@ The browser calls the API on the same host as the page, with relative URLs, so t
 
 - In the cluster, the Ingress sends `/auth`, `/watches`, `/unsubscribe` and `/healthz` to the API and everything else to web. Web pages must not use those prefixes.
 - Under `pnpm dev`, web listens on port 3000 and a Next.js rewrite forwards the same prefixes to `http://localhost:3001`. Rewrites are fixed at build time, so the production build has none. For local sign-in, `APP_URL` is `http://localhost:3000`.
-- This replaces `watch-management` Decision 7 for the cluster: the Ingress, not `apps/web`, sends `/unsubscribe/*` to the API.
+- This replaces `watch-management` Decision 7 for the cluster: the Ingress, not `apps/web`, sends `/unsubscribe/*` to the API. Slice 6 updates that decision there.
 - The Ingress talks to the API directly, so the API still sees each visitor's IP. Its sign-in limits (`auth-magic-link` AC-4 and AC-21) count by IP, and a proxy in between would put every visitor in one bucket.
 
 Web holds no secrets and never reads the session cookie. Its pages are the same for everyone, and the browser loads the user's data from the API.
 
 ### Watch health
 
-`watchSchema` gains `health`, so `GET`, `POST` and `PATCH /watches` all return it. This extends the response shape in `watch-management`.
+`watchSchema` gains `health`, so `GET`, `POST` and `PATCH /watches` all return it. This extends the response shape in `watch-management`, and slice 1 updates that line there.
 
 ```ts
 health: {
@@ -84,10 +84,11 @@ health: {
 - State is shown in words, never by colour alone.
 - The list reloads every 60 seconds while the tab is visible, and when it becomes visible again.
 - **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated, and blank entries are dropped. An empty include list matches every job, and the form says so.
-- **Edit:** changes keywords only. The form says that a new URL needs a new watch.
+- **Edit:** changes keywords only, validated with `watchPatchSchema` before sending. The form says that a new URL needs a new watch.
 - **Pause and resume:** one button, no confirmation.
 - **Delete:** asks for confirmation in the page, because it also deletes the watch's history.
 - **Sign out:** posts to `/auth/sign-out`, drops all loaded data and opens `/sign-in`.
+- A reload never replaces a newer accepted change, and never resets a form that is open.
 - A change shows only after the API accepts it. If a request fails, the page says so next to the control and keeps what the user typed.
 
 ## Acceptance criteria
@@ -125,8 +126,8 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 
 ### Change a watch
 
-- **AC-16:** Given a watch, when its keywords are edited and saved, then exactly 1 `PATCH /watches/:id` is sent with `{ include, exclude }` and no `url`, and the list shows the keywords from the answer. Cancelling sends 0 requests and restores the old keywords.
-- **AC-17:** Given a working watch, when "Pause" is pressed, then exactly 1 `PATCH` is sent with `{ paused: true }`, and after a 200 the label is "Paused" and the button says "Resume". Pressing "Resume" sends `{ paused: false }`. While a request is open, the button is disabled.
+- **AC-16:** Given a watch, when its keywords are edited and saved, then exactly 1 `PATCH /watches/:id` is sent with `{ include, exclude }` and no `url`, and the list shows the keywords from the answer. Cancelling sends 0 requests and restores the old keywords. With more than 20 keywords in a list, saving sends 0 requests and shows an error on that field, as in AC-13. A reload while the form is open leaves the typed keywords alone.
+- **AC-17:** Given a working watch, when "Pause" is pressed, then exactly 1 `PATCH` is sent with `{ paused: true }`, and after a 200 the label is "Paused" and the button says "Resume". Given a `GET /watches` that started before the pause and answers after it, the label stays "Paused". Pressing "Resume" sends `{ paused: false }`. While a request is open, the button is disabled.
 - **AC-18:** Given a watch, when "Delete" is pressed, then 0 requests are sent and a confirmation names its URL, with focus inside it. Cancelling sends 0 requests and returns focus to "Delete". Confirming sends exactly 1 `DELETE /watches/:id`, and after a 204 the watch is gone from the list.
 - **AC-19:** Given the API answers 404 to an edit, pause or delete, because the watch was deleted in another tab, then the list reloads and the page says that the watch no longer exists. Given a 500, the watch is unchanged in the list and the page says that the change wasn't saved.
 
@@ -135,7 +136,7 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 Test file: `packages/harness/src/deploy.test.ts`, except AC-23
 
 - **AC-20:** Given the root `Dockerfile` and `images.yml`, when they are parsed, then there is a `web` stage that runs as a non-root uid and copies no `.env` file, and the workflow builds `web` on pull requests and pushes `ghcr.io/sam-bush-projects/job-alerts-web` only from `main`, tagged like the other two images.
-- **AC-21:** Given `deploy/k8s/web.yaml`, when it is parsed, then it holds a Deployment with 2 replicas, the same anti-affinity as the API, readiness and liveness probes on `GET /sign-in`, resource requests and limits, an image from `ghcr.io/sam-bush-projects/job-alerts-web`, and **no** reference to the `job-alerts` Secret, plus a Service and a PodDisruptionBudget with `minAvailable: 1`, and `kustomization.yaml` lists the file.
+- **AC-21:** Given `deploy/k8s/web.yaml`, when it is parsed, then it holds a Deployment with 2 replicas, the same anti-affinity as the API, readiness and liveness probes on `GET /sign-in`, resource requests and limits, an image from `ghcr.io/sam-bush-projects/job-alerts-web`, and **no** reference to the `job-alerts` Secret, plus a Service, and `kustomization.yaml` lists the file. `deploy/k8s/pdb.yaml` gains a PodDisruptionBudget for web with `minAvailable: 1`.
 - **AC-22:** Given the Ingress, when it is parsed, then `/auth`, `/watches`, `/unsubscribe` and `/healthz` go to the API Service, `/` goes to the web Service, both on the same host.
 - **AC-23:** Manual, by a human after deploying (`kubectl apply -k deploy/k8s`). Open `https://<ingress host>/` in a private window: it lands on `/sign-in`. Sign in through the emailed link: it lands on `/`. Add a watch: within 2 minutes its label is no longer "First check due". Run `curl https://<ingress host>/healthz`: it still answers `{"status":"ok"}`. Open the unsubscribe link of an old alert email: the API's page still appears.
 
@@ -157,7 +158,7 @@ Test file: `packages/harness/src/deploy.test.ts`, except AC-23
 | 5   | AC-16, AC-17, AC-18, AC-19, AC-25 | Change a watch: edit keywords, pause, resume and delete. One slice, because all three are buttons on the same row with the same failure handling (AC-19).                      | 380             |
 | 6   | AC-20, AC-21, AC-22, AC-23        | Run it in the cluster: the web image, its manifests and the Ingress paths.                                                                                                     | 260             |
 
-Size signs: slice 1 changes more than 4 source files because it creates the app. It is still one behaviour's path (shared schema, API, page).
+Size signs: slices 2 and 3 each join two things (signing in and out, status and reload) that are too small to ship alone. slice 1 changes more than 4 source files because it creates the app. It is still one behaviour's path (shared schema, API, page).
 
 ## Open questions
 
@@ -175,5 +176,5 @@ Each has the default this draft is written with. Approving the spec accepts the 
 - `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user.
 - `auth-magic-link` (approved): the `/auth/*` routes. Sign-out and the live `/watches` routes arrive with its slices 4 and 5 (PR #70). Slice 2's tests mock them, but trying the app by hand and slice 6 need that PR merged.
 - `watch-check` (implemented): writes the health columns this spec reads. No migration is needed.
-- `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends. Three tests in `packages/harness/src/deploy.test.ts` describe a cluster without web, so slice 6's `test-writer` updates them and the matching criteria's wording: AC-4 (the Ingress path `/` goes to the API), AC-5 (exactly 2 PodDisruptionBudgets) and AC-8 (the images are `api` and `worker`).
+- `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends. The tests for three `kubernetes-deploy` criteria in `packages/harness/src/deploy.test.ts` describe a cluster without web, so slice 6's `test-writer` updates them and the matching criteria's wording: AC-4 (the Ingress path `/` goes to the API), AC-5 (exactly 2 PodDisruptionBudgets) and AC-8 (the images are `api` and `worker`).
 - `test-pyramid` (implemented): the end-to-end tier. Slice 2 adds the `webServer` entry to `playwright.config.ts`.
