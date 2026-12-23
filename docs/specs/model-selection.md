@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -112,4 +112,4 @@ The estimate includes this spec, which ships in the same PR. The slice changes m
 
 ## Live procedure results
 
-Filled in on the slice's PR: date, command, result, link.
+- **AC-5, 2026-12-23: passed.** The [review run on PR #96](https://github.com/sam-bush-projects/job-alerts/actions/runs/51465004810/job/159039603319) logged `"model": "claude-opus-5-5"` and `--effort high`, and posted [its comment](https://github.com/sam-bush-projects/job-alerts/pull/96#issuecomment-8013221034). It took 11 of 30 turns, 73 seconds and $0.62 at API prices, against an average of $0.22 on Sonnet.

@@ -5,12 +5,10 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './agents.ts';
 import { checkModels } from './models.ts';
+import { section } from './specs.ts';
 
 const WORKFLOW = '.github/workflows/pr-review.yml';
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
-/** The text under `## <name>`, up to the next `## ` heading. */
-const section = (text: string, name: string): string =>
-  new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(text)?.[1] ?? '';
 
 const dirs: string[] = [];
 afterEach(() => {

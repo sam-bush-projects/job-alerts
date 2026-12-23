@@ -9,7 +9,8 @@ import { section, table } from './specs.ts';
 const DOC = 'docs/models.md';
 const AGENTS_DIR = '.claude/agents';
 const WORKFLOWS_DIR = '.github/workflows';
-const ACTION = 'anthropics/claude-code-action@';
+/** The action, or a sub-path of it such as `/base-action`. */
+const ACTION = /^anthropics\/claude-code-action[/@]/;
 /** Aliases only, so the table does not age with each release. */
 const MODELS = ['opus', 'sonnet', 'haiku'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -34,7 +35,7 @@ function claudeSteps(path: string): Settings[] {
   const workflow = parse(readFileSync(path, 'utf8')) as Workflow | null;
   return Object.values(workflow?.jobs ?? {})
     .flatMap((job) => job.steps ?? [])
-    .filter((step) => step.uses?.startsWith(ACTION))
+    .filter((step) => ACTION.test(step.uses ?? ''))
     .map((step) => {
       const args = step.with?.claude_args ?? '';
       return { model: flagValue(args, '--model'), effort: flagValue(args, '--effort') };
