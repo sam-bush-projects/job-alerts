@@ -8,7 +8,7 @@ Since: 2026-12-13
 | Template PR | Status  | Port | Notes                                                                           |
 | ----------- | ------- | ---- | ------------------------------------------------------------------------------- |
 | #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                  |
-| #21         | pending |      | Left out: the bootstrap prompt, and the parts this repo already had.            |
+| #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.            |
 | #23         | skipped |      | Template-only record: the setup-check AC-7 result.                              |
 | #24         | adapted | #54  |                                                                                 |
 | #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.               |
