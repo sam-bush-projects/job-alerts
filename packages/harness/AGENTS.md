@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`.
 
 ## Commands
 
@@ -31,6 +31,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
+- `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
+- `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents may not run it until the spec's slice 2 changes the rules.
+- `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-3, with a fake `gh`.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
 

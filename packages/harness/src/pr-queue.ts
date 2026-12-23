@@ -1,0 +1,230 @@
+// Agent queueing (`docs/specs/agent-queue.md`): `pnpm pr:queue <n> [--repo owner/name]` reads a PR
+// through `gh api` and, only if it meets every condition, turns on auto-merge for the head commit
+// it checked, which adds it to the merge queue. Everything is read before that one write.
+// Exit 0: queued. Exit 1: one `pr-queue: not queued:` line per failed condition. Exit 2: bad
+// arguments, a `gh` error, an unexpected response or unknown mergeability. Node built-ins only.
+import { resolveRepo, type SyncDeps, type SyncResult } from './template-sync.ts';
+
+const PAGE_SIZE = 100;
+/** Conclusions of a finished check run that do not block. */
+const PASSED = new Set(['success', 'neutral', 'skipped']);
+const MUTATION = `mutation($id: ID!, $oid: GitObjectID!) {
+  enablePullRequestAutoMerge(input: { pullRequestId: $id, expectedHeadOid: $oid }) {
+    pullRequest { number }
+  }
+}`;
+
+type Repo = { full_name: string; default_branch: string };
+export type Pull = {
+  node_id: string;
+  state: string;
+  draft: boolean;
+  mergeable: boolean | null;
+  head: { sha: string; repo: Repo | null };
+  base: { ref: string; repo: Repo };
+};
+export type Rule = {
+  type: string;
+  parameters?: {
+    required_approving_review_count?: number;
+    require_code_owner_review?: boolean;
+    require_last_push_approval?: boolean;
+    required_reviewers?: { minimum_approvals: number }[];
+    required_status_checks?: { context: string; integration_id?: number | null }[];
+    code_scanning_tools?: { tool: string }[];
+  };
+};
+export type CheckRun = {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  app: { id: number } | null;
+};
+export type Status = { context: string; state: string };
+export type PullState = { pr: Pull; rules: Rule[]; runs: CheckRun[]; statuses: Status[] };
+
+/** True if the rule makes a PR wait for an approving review. */
+function needsApproval({ type, parameters: p }: Rule): boolean {
+  if (type !== 'pull_request') return false;
+  return Boolean(
+    p?.required_approving_review_count ||
+    p?.require_code_owner_review ||
+    p?.require_last_push_approval ||
+    p?.required_reviewers?.some((reviewer) => reviewer.minimum_approvals > 0),
+  );
+}
+
+/** Checks and commit statuses that have not passed, and required ones that are missing. */
+function checkReasons({ rules, runs, statuses }: PullState): string[] {
+  // Only the newest run (highest id) of the same name and app counts.
+  const newest = new Map<string, CheckRun>();
+  for (const run of runs) {
+    const key = JSON.stringify([run.app?.id, run.name]);
+    if (run.id > (newest.get(key)?.id ?? -1)) newest.set(key, run);
+  }
+  const reasons: string[] = [];
+  for (const { name, status, conclusion } of newest.values()) {
+    if (status !== 'completed') reasons.push(`check "${name}" has not finished`);
+    else if (!PASSED.has(conclusion ?? '')) {
+      reasons.push(`check "${name}" finished as ${conclusion}`);
+    }
+  }
+  for (const { context, state } of statuses) {
+    if (state !== 'success') reasons.push(`commit status "${context}" is ${state}`);
+  }
+  const required = rules
+    .filter((rule) => rule.type === 'required_status_checks')
+    .flatMap((rule) => rule.parameters?.required_status_checks ?? []);
+  for (const { context, integration_id: app } of required) {
+    // With no app named, any app's check or a commit status will do.
+    const anyApp = app === null || app === undefined;
+    const ran = runs.some((run) => run.name === context && (anyApp || run.app?.id === app));
+    if (!ran && !(anyApp && statuses.some((s) => s.context === context))) {
+      reasons.push(`required check "${context}" is missing`);
+    }
+  }
+  // A code scanning tool reports as a check named after it.
+  const tools = rules
+    .filter((rule) => rule.type === 'code_scanning')
+    .flatMap((rule) => rule.parameters?.code_scanning_tools ?? []);
+  for (const { tool } of tools) {
+    if (!runs.some((run) => run.name === tool)) reasons.push(`check "${tool}" is missing`);
+  }
+  return reasons;
+}
+
+/** Why the PR may not be queued; empty when nothing known stands in the way. */
+export function notReadyReasons(state: PullState): string[] {
+  const { pr, rules } = state;
+  const reasons: string[] = [];
+  if (pr.state !== 'open') reasons.push('the PR is closed');
+  if (pr.draft) reasons.push('the PR is a draft');
+  // `head.repo` is null when the fork was deleted.
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name) reasons.push('the PR is from a fork');
+  if (pr.base.ref !== pr.base.repo.default_branch) {
+    reasons.push(`the PR targets ${pr.base.ref}, not the default branch`);
+  }
+  // Without a queue, the same call could merge the PR directly.
+  if (!rules.some((rule) => rule.type === 'merge_queue')) {
+    reasons.push('the default branch has no merge_queue rule');
+  }
+  if (rules.some(needsApproval)) {
+    reasons.push('the branch rules require an approving review, which pr:queue cannot count');
+  }
+  if (pr.state === 'open' && pr.mergeable === false) {
+    reasons.push('the PR has a conflict with its base');
+  }
+  return [...reasons, ...checkReasons(state)];
+}
+
+/** Throws unless the response has the shape the rule relies on. */
+function expectShape(ok: boolean, path: string): void {
+  if (!ok) throw new Error(`unexpected response from ${path}`);
+}
+
+async function read(gh: SyncDeps['gh'], path: string): Promise<unknown> {
+  return JSON.parse(await gh(['api', path]));
+}
+
+async function readPull(gh: SyncDeps['gh'], path: string): Promise<Pull> {
+  const pr = (await read(gh, path)) as Pull;
+  expectShape(
+    typeof pr.node_id === 'string' &&
+      typeof pr.state === 'string' &&
+      typeof pr.draft === 'boolean' &&
+      typeof pr.head.sha === 'string' &&
+      typeof pr.base.ref === 'string' &&
+      typeof pr.base.repo.full_name === 'string' &&
+      typeof pr.base.repo.default_branch === 'string',
+    path,
+  );
+  return pr;
+}
+
+/**
+ * Every item of a list, page by page until a short one. Not `gh --paginate`, which can stop early
+ * in cloud sessions. `field` is the list's key when the response is an object.
+ */
+async function list<T>(
+  gh: SyncDeps['gh'],
+  path: string,
+  isItem: (item: T) => boolean,
+  field?: string,
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; ; page++) {
+    const body = await read(gh, `${path}?per_page=${PAGE_SIZE}&page=${page}`);
+    const batch = field ? (body as Record<string, unknown>)[field] : body;
+    expectShape(Array.isArray(batch) && (batch as T[]).every(isItem), path);
+    items.push(...(batch as T[]));
+    if ((batch as T[]).length < PAGE_SIZE) return items;
+  }
+}
+
+/** The one write. No merge method: the queue sets it. */
+async function enqueue(gh: SyncDeps['gh'], number: string, pr: Pull): Promise<void> {
+  try {
+    const fields = [`query=${MUTATION}`, `id=${pr.node_id}`, `oid=${pr.head.sha}`];
+    const body = JSON.parse(await gh(['api', 'graphql', ...fields.flatMap((f) => ['-f', f])])) as {
+      data?: { enablePullRequestAutoMerge?: { pullRequest?: { number?: number } } };
+      errors?: { message: string }[];
+    };
+    // GraphQL can report errors in a response that exits 0.
+    if (body.errors?.length) throw new Error(body.errors[0]?.message);
+    const queued = body.data?.enablePullRequestAutoMerge?.pullRequest?.number;
+    expectShape(queued === Number(number), 'graphql');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`queueing #${number} failed, check the PR page: ${message}`, { cause: error });
+  }
+}
+
+async function queue(argv: string[], deps: SyncDeps): Promise<{ code: number; stdout: string }> {
+  const [number = '', flag, value, ...rest] = argv;
+  if (!/^[1-9]\d*$/.test(number) || rest.length || (flag !== undefined && flag !== '--repo')) {
+    throw new Error('usage: pr:queue <n> [--repo owner/name]');
+  }
+  if (flag && !value) throw new Error('--repo needs a value');
+  const repo = `repos/${resolveRepo(value, deps)}`;
+
+  const { gh } = deps;
+  const pr = await readPull(gh, `${repo}/pulls/${number}`);
+  const branch = pr.base.repo.default_branch.split('/').map(encodeURIComponent).join('/');
+  const commit = `${repo}/commits/${pr.head.sha}`;
+  const reasons = notReadyReasons({
+    pr,
+    rules: await list<Rule>(gh, `${repo}/rules/branches/${branch}`, (r) => !!r.type),
+    runs: await list<CheckRun>(
+      gh,
+      `${commit}/check-runs`,
+      (r) => typeof r.id === 'number' && !!r.name && !!r.status,
+      'check_runs',
+    ),
+    statuses: await list<Status>(
+      gh,
+      `${commit}/status`,
+      (s) => !!s.context && !!s.state,
+      'statuses',
+    ),
+  });
+  if (reasons.length) {
+    const lines = reasons.map((reason) => `pr-queue: not queued: ${reason}\n`);
+    return { code: 1, stdout: lines.join('') };
+  }
+  if (pr.mergeable !== true) {
+    throw new Error('GitHub has not worked out yet whether the PR conflicts; try again');
+  }
+  await enqueue(gh, number, pr);
+  return { code: 0, stdout: `pr-queue: queued #${number} at ${pr.head.sha.slice(0, 7)}\n` };
+}
+
+/** Runs the command. Any error is one `pr-queue:` line on stderr and exit 2. */
+export async function run(argv: string[], deps: SyncDeps): Promise<SyncResult> {
+  try {
+    return { ...(await queue(argv, deps)), stderr: '' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { code: 2, stdout: '', stderr: `pr-queue: ${message.replace(/\s+/g, ' ').trim()}\n` };
+  }
+}
