@@ -5,8 +5,9 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.ts';
 import type { AuthStore } from './auth.ts';
+import { createAuthenticate } from './authenticate.ts';
 
-function setup() {
+function setup(appUrl = `${APP_URL}//`) {
   const rows: {
     id: string;
     email: string;
@@ -43,6 +44,14 @@ function setup() {
       sessions.push({ email: row.email, tokenHash: sessionTokenHash, createdAt: at, expiresAt });
       return true;
     },
+    async findSession(tokenHash) {
+      const found = sessions.find((session) => session.tokenHash === tokenHash);
+      return found ? { userId: found.email, expiresAt: found.expiresAt } : null;
+    },
+    async endSession(tokenHash) {
+      const index = sessions.findIndex((session) => session.tokenHash === tokenHash);
+      if (index >= 0) sessions.splice(index, 1);
+    },
   };
   const app = buildApp({
     logger: pino({ enabled: false }),
@@ -51,8 +60,8 @@ function setup() {
     auth: {
       store,
       enqueueSignInLink: async (payload) => void jobs.push(payload),
-      // Trailing slashes are stripped from redirects and links.
-      appUrl: `${APP_URL}//`,
+      // The default has trailing slashes, which are stripped from redirects and links.
+      appUrl,
     },
   });
   const signIn = (payload: object, remoteAddress = '203.0.113.7') =>
@@ -76,7 +85,35 @@ function setup() {
     });
   const press = (token: string) => post(`/auth/verify/${token}`);
   const clock = () => new Date(now);
-  return { rows, sessions, jobs, signIn, wait, link, open, post, press, clock };
+  const signOut = (cookie?: string, type?: string, payload?: string) => {
+    const headers = { ...(cookie && { cookie }), ...(type && { 'content-type': type }) };
+    const body = payload === undefined ? {} : { payload };
+    return app.inject({ method: 'POST', url: '/auth/sign-out', headers, ...body });
+  };
+  // A signed-in browser's `cookie` header.
+  const session = async () => {
+    const response = await press(await link());
+    return String(response.headers['set-cookie']).split('; ')[0]!;
+  };
+  // Who the real `authenticate` says a `cookie` header belongs to.
+  app.get('/test/me', async (request) => {
+    return { userId: await createAuthenticate({ store, clock })(request) };
+  });
+  const whoIs = async (cookie: string) =>
+    (await app.inject({ url: '/test/me', headers: { cookie } })).json().userId;
+  const api = {
+    signIn,
+    signOut,
+    session,
+    whoIs,
+    link,
+    open,
+    post,
+    press,
+    wait,
+    clock,
+  };
+  return { rows, sessions, jobs, ...api };
 }
 
 const APP_URL = 'http://app.example.com';
@@ -247,5 +284,102 @@ describe('auth-magic-link', () => {
     expectPage(await open(token), 404);
     expectPage(await press(token), 404);
     expect(sessions).toEqual([]);
+  });
+
+  it('AC-14: signing out ends that session only and clears the cookie', async () => {
+    const { sessions, session, signOut, whoIs } = setup();
+    const cookie = await session();
+    const other = await session();
+    expect(await whoIs(cookie)).toBe('a@example.com');
+
+    const response = await signOut(cookie);
+
+    expect(response.statusCode).toBe(204);
+    const [cleared, ...attributes] = String(response.headers['set-cookie']).split('; ');
+    expect(cleared).toBe('ja_session=');
+    expect(attributes).toEqual(
+      expect.arrayContaining(['Max-Age=0', 'HttpOnly', 'SameSite=Lax', 'Path=/']),
+    );
+    expect(sessions).toHaveLength(1);
+    expect(await whoIs(cookie)).toBeNull();
+    expect(await whoIs(other)).toBe('a@example.com');
+  });
+
+  it.each([
+    ['no cookie', undefined],
+    ['an unknown cookie', `ja_session=${'A'.repeat(43)}`],
+    ['a malformed cookie', 'ja_session=%E0%A4%A'],
+  ])('AC-14: signing out with %s still gets 204', async (_label, cookie) => {
+    const { sessions, session, signOut } = setup();
+    await session();
+
+    const response = await signOut(cookie);
+
+    expect(response.statusCode).toBe(204);
+    expect(String(response.headers['set-cookie'])).toContain('Max-Age=0');
+    expect(sessions).toHaveLength(1);
+  });
+
+  it.each(['', '{}'])('AC-14: sign-out with JSON body "%s" ends the session', async (body) => {
+    const { sessions, session, signOut } = setup();
+    const response = await signOut(await session(), 'application/json', body);
+    expect(response.statusCode).toBe(204);
+    expect(String(response.headers['set-cookie'])).toContain('Max-Age=0');
+    expect(sessions).toEqual([]);
+  });
+
+  const formTypes = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+  it.each(formTypes)('AC-14: a cross-site %s post signs no one out', async (type) => {
+    const { sessions, session, signOut, whoIs } = setup();
+    const cookie = await session();
+    const response = await signOut(cookie, type, 'a=1');
+    expect(response.statusCode).toBe(415);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(sessions).toHaveLength(1);
+    expect(await whoIs(cookie)).toBe('a@example.com');
+  });
+
+  it.each([
+    ['https://app.example.com', true],
+    ['http://localhost:3001', false],
+  ])('AC-15: with APP_URL %s, Secure on the session cookie is %s', async (appUrl, secure) => {
+    const { link, press, signOut } = setup(appUrl);
+
+    const signedIn = await press(await link());
+    const signedOut = await signOut();
+
+    for (const response of [signedIn, signedOut]) {
+      const attributes = String(response.headers['set-cookie']).split('; ');
+      expect(attributes.includes('Secure')).toBe(secure);
+    }
+  });
+
+  it.each([
+    ['used', 0],
+    ['expired', 15 + 1 / 60],
+  ])('AC-20: opening a %s link gets 410 with no form and no cookie', async (state, minutes) => {
+    const { link, open, press, wait } = setup();
+    const token = await link();
+    if (state === 'used') await press(token);
+    wait(minutes);
+
+    const response = await open(token);
+
+    expectPage(response, 410);
+    expect(response.body).not.toMatch(/<form|<button/);
+    expect(response.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('every verify page sends referrer-policy: no-referrer', async () => {
+    const { link, open, press } = setup();
+    const token = await link();
+    const unknown = 'A'.repeat(43);
+
+    const pages = [await open(token), await open(unknown), await press(unknown)];
+    await press(token);
+    pages.push(await press(token));
+
+    expect(pages.map((page) => page.statusCode)).toEqual([200, 404, 404, 410]);
+    for (const page of pages) expect(page.headers['referrer-policy']).toBe('no-referrer');
   });
 });
