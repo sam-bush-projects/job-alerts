@@ -18,6 +18,7 @@ Since: 2026-12-13
 | #29         | adapted | #53  |                                                                                 |
 | #30         | adapted | #56  |                                                                                 |
 | #31         | adapted | #61  |                                                                                 |
+| #32         | adapted | #95  | Says who runs `pnpm install`; `open-pr` fetches `main` first.                   |
 | #34         | adapted | #61  |                                                                                 |
 | #35         | skipped |      | Template-only record: the vertical-slices AC-12 result.                         |
 | #36         | skipped |      | Template-only record: the pre-push-review AC-10 result.                         |
