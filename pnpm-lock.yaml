@@ -230,6 +230,9 @@ importers:
       '@job-alerts/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      bullmq:
+        specifier: ^6.7.12
+        version: 6.7.12(ioredis@6.1.0)(pg@8.23.1)
       fastify:
         specifier: ^5.12.8
         version: 5.12.9
