@@ -1,3 +1,4 @@
+import rateLimit from '@fastify/rate-limit';
 import {
   createAuthToken,
   hashAuthToken,
@@ -9,7 +10,7 @@ import {
 } from '@job-alerts/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { errorBody } from '../errors.ts';
-import type { AuthStore, EnqueueSignInLink } from './auth.ts';
+import { MAX_AUTH_REQUESTS_PER_MINUTE, type AuthStore, type EnqueueSignInLink } from './auth.ts';
 import { clearedSessionCookie, readSessionToken, sessionCookie } from './cookie.ts';
 import { renderConfirmPage, renderInvalidPage, renderSpentPage } from './pages.ts';
 
@@ -34,6 +35,9 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
   const homeUrl = `${options.appUrl.replace(/\/+$/, '')}/`;
 
   const secure = new URL(homeUrl).protocol === 'https:';
+
+  // A flood limit, counted per IP across every route here. Awaited so it covers the routes below.
+  await app.register(rateLimit, { max: MAX_AUTH_REQUESTS_PER_MINUTE, timeWindow: '1 minute' });
 
   /** The token in the params, its hash and the row with that hash; null when there is none. */
   const resolve = async (params: unknown) => {

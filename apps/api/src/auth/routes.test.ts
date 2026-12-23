@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createAuthToken, hashAuthToken } from '@job-alerts/shared';
 import type { LightMyRequestResponse } from 'fastify';
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import type { AuthStore } from './auth.ts';
 import { createAuthenticate } from './authenticate.ts';
@@ -102,6 +102,8 @@ function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
   const whoIs = async (cookie: string) =>
     (await app.inject({ url: '/test/me', headers: { cookie } })).json().userId;
   const api = {
+    app,
+    store,
     signIn,
     signOut,
     session,
@@ -113,7 +115,7 @@ function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
     wait,
     clock,
   };
-  return { app, store, rows, sessions, jobs, ...api };
+  return { rows, sessions, jobs, ...api };
 }
 
 const APP_URL = 'http://app.example.com';
@@ -125,6 +127,26 @@ function expectPage(response: LightMyRequestResponse, statusCode: number) {
   expect(response.headers['cache-control']).toBe('no-store');
   expect(response.body).toContain(`href="${APP_URL}/"`);
   expect(response.headers['set-cookie']).toBeUndefined();
+}
+
+/** setup() with Date frozen, after one client IP has made 60 requests spread over the auth routes. */
+async function flood() {
+  // The flood limit counts by Date.now; everything else keeps real timers.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const context = setup();
+  const { rows, signIn, open, press } = context;
+  // open() and press() send from inject's default address, so sign-in does too.
+  const ip = '127.0.0.1';
+  const statuses = [(await signIn({ email: 'a@example.com' }, ip)).statusCode];
+  const token = createAuthToken();
+  rows[0]!.tokenHash = await hashAuthToken(token);
+  for (let i = 1; i < 60; i++) {
+    const response = await (i % 2 ? open : press)('A'.repeat(43));
+    statuses.push(response.statusCode);
+  }
+  expect(statuses).toEqual([202, ...Array<number>(59).fill(404)]);
+  return { ...context, ip, token };
 }
 
 describe('auth-magic-link', () => {
@@ -453,5 +475,50 @@ describe('auth-magic-link', () => {
     const personal = ['@example.com', '%40example.com', '203.0.113.7', '127.0.0.1'];
     for (const secret of [...secrets, ...hashes, ...personal])
       expect(output.toLowerCase()).not.toContain(secret.toLowerCase());
+  });
+
+  it('AC-21: the 61st auth request in a minute from one IP gets 429 on any auth route', async () => {
+    const { app, store, rows, sessions, jobs, signIn, signOut, open, press, ip, token } =
+      await flood();
+    const calls = [
+      vi.spyOn(store, 'createSignInToken'),
+      vi.spyOn(store, 'findSignInToken'),
+      vi.spyOn(store, 'startSession'),
+      vi.spyOn(store, 'endSession'),
+    ];
+
+    const held = [
+      await signIn({ email: 'b@example.com' }, ip),
+      await open(token),
+      await press(token),
+      // A well-formed cookie, so an unheld sign-out would reach the store.
+      await signOut(`ja_session=${'A'.repeat(43)}`),
+    ];
+
+    for (const response of held) {
+      expect(response.statusCode).toBe(429);
+      expect(response.json()).toEqual({
+        error: { code: 'too_many_requests', message: expect.any(String) },
+      });
+      expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+      expect(response.headers['set-cookie']).toBeUndefined();
+    }
+    for (const call of calls) expect(call).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+    expect(jobs).toHaveLength(1);
+    expect(sessions).toEqual([]);
+    // Only the auth routes are limited.
+    expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+  });
+
+  it('AC-21: another IP is still served, and so is the first IP one minute later', async () => {
+    const { jobs, signIn, wait, ip } = await flood();
+    expect((await signIn({ email: 'b@example.com' }, ip)).statusCode).toBe(429);
+
+    expect((await signIn({ email: 'c@example.com' }, '198.51.100.9')).statusCode).toBe(202);
+    wait(1);
+    vi.advanceTimersByTime(60_000);
+    expect((await signIn({ email: 'b@example.com' }, ip)).statusCode).toBe(202);
+    expect(jobs).toHaveLength(3);
   });
 });

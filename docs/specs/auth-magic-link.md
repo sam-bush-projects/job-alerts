@@ -40,6 +40,7 @@ The watch routes in `watch-management` need to know who is calling, and nothing 
 - The user is found by `lower(email)` (the existing unique index) or created.
 - The API inserts a `sign_in_token` row with no hash yet, then queues one `send-sign-in-link` job with `{ signInTokenId }`. The raw token never passes through the API or Redis.
 - **Limits:** at most 5 links per email address and 20 per client IP in any rolling hour, counted from `sign_in_token` rows by `userId` and by `requestIp` (the client IP Fastify reports, stored on the row). Over a limit, the API answers the same 202 and queues nothing.
+- **Flood limit:** at most 60 requests per client IP (per /64 for IPv6) in a fixed one-minute window across all `/auth/*` routes, counted in each API process's memory. The window starts at the IP's first request. Over it, the answer is 429 and nothing reads the database. It only stops floods: the hourly limits above decide who gets an email.
 
 ### Send the link (worker)
 
@@ -113,6 +114,7 @@ Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetc
 
 - **AC-19:** Given the first attempt times out after Resend may have accepted it, when the job's second attempt runs, then it sends with idempotency key `sign-in/<rowId>/2`, the row's `tokenHash` matches the second email's token, and the SHA-256 of the first email's token no longer matches it. (Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts`.)
 - **AC-20:** Given a token that was already used or whose row is older than 15 minutes, when `GET /auth/verify/<token>` is called, then the answer is 410 HTML with no form and no cookie.
+- **AC-21:** Given 60 requests to `/auth/*` routes from one client IP in its current one-minute window, when that IP sends a 61st to any of them in that window, then the answer is 429 in the `{ error: { code, message } }` shape with code `too_many_requests` and a `retry-after` header, and the store and the queue aren't called. Another IP is still served, and so is the first IP one minute later.
 
 ## Slices
 
@@ -123,6 +125,7 @@ Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetc
 | 3   | AC-8, AC-9, AC-10, AC-11, AC-12 | Use the link: the confirm page, the one-time post that starts a session, used, expired and unknown links.                                          | 390             |
 | 4   | AC-13, AC-14, AC-15, AC-20      | Sessions: `authenticate`, sign-out, the `Secure` cookie, and no button on a link that can't work.                                                  | 300             |
 | 5   | AC-16, AC-17, AC-18             | Switch on: `main.ts` registers the sign-in and watch routes, the API env and queue, the log check, and the manual end-to-end run.                  | 250             |
+| 6   | AC-21                           | Flood limit on the sign-in routes. Ships in slice 3's PR, because CodeQL blocks that PR without it.                                                | 80              |
 
 ## Decisions
 
@@ -132,10 +135,11 @@ Resolved with the product owner on 2026-12-17 (the drafted defaults were accepte
 2. **The API queues one job type.** `send-sign-in-link` is the API's only Redis use. `watch-management` keeps scheduling in the database so pausing needs no Redis cleanup; a sign-in email has to go out within seconds, which a one-minute database poll can't do.
 3. **No CSRF token.** `SameSite=Lax` plus JSON-only bodies blocks cross-site writes in current browsers. The verify form's POST needs no cookie, so Lax doesn't affect it.
 4. **Tokens are stored hashed.** A database leak doesn't give working links or sessions. The worker makes the link token, so the raw value only exists in the worker's memory and the email.
+5. **`@fastify/rate-limit` for the flood limit** (AC-21). Sam chose it on 2026-12-23 over dismissing CodeQL's "Missing rate limiting" alert. It counts in memory, so each API replica allows its own 60, and a burst across the end of a window can briefly double that. That is enough to stop a flood and needs no Redis.
 
 ## Open questions
 
-None. Resolved on 2026-12-17 with the drafted defaults: no auth library, the API queues `send-sign-in-link`, a 15-minute single-use link and a 30-day session, open sign-up with the AC-4 rate limits, and old rows kept until v1.
+None open. The numbers in AC-21 (60 requests a minute) were drafted on 2026-12-23 and are Sam's to approve with slice 3's PR. The rest was resolved on 2026-12-17 with the drafted defaults: no auth library, the API queues `send-sign-in-link`, a 15-minute single-use link and a 30-day session, open sign-up with the AC-4 rate limits, and old rows kept until v1.
 
 ## Dependencies
 

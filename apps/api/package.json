@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^11.3.1",
     "@job-alerts/db": "workspace:*",
     "@job-alerts/shared": "workspace:*",
     "bullmq": "^6.7.12",
