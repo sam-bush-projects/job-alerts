@@ -100,6 +100,8 @@ The handler imports `matchPosting` from `@job-alerts/shared` and passes it to th
 
 Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents.
 
+`docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+
 1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
 3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
