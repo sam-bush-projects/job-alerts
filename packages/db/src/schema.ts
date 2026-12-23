@@ -116,3 +116,36 @@ export const alert = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+const userId = () =>
+  uuid()
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' });
+const expiresAt = () => timestamp({ withTimezone: true }).notNull();
+
+// One requested sign-in link. `tokenHash` is null until the worker makes the token.
+export const signInToken = pgTable(
+  'sign_in_token',
+  {
+    id: id(),
+    userId: userId(),
+    tokenHash: text().unique('sign_in_token_token_hash_unique'),
+    requestIp: text().notNull(),
+    createdAt: createdAt(),
+    expiresAt: expiresAt(),
+    usedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // The hourly request limits count by user and by client IP.
+    index('sign_in_token_user_id_created_at_idx').on(table.userId, table.createdAt),
+    index('sign_in_token_request_ip_created_at_idx').on(table.requestIp, table.createdAt),
+  ],
+);
+
+export const session = pgTable('session', {
+  id: id(),
+  userId: userId(),
+  tokenHash: text().notNull().unique('session_token_hash_unique'),
+  createdAt: createdAt(),
+  expiresAt: expiresAt(),
+});

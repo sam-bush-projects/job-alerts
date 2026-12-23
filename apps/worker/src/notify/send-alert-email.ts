@@ -1,4 +1,4 @@
-// Sends one rendered alert email through Resend's HTTP API (docs/specs/alert-email.md, AC-8..AC-12).
+// Sends one rendered email (alert or sign-in link) through Resend's HTTP API (docs/specs/alert-email.md, AC-8..AC-12).
 
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -26,16 +26,39 @@ export type SendAlertEmailResult =
 
 export type SendAlertEmail = (input: SendAlertEmailInput) => Promise<SendAlertEmailResult>;
 
+export type SendSignInEmail = (
+  input: Omit<SendAlertEmailInput, 'unsubscribeUrl'>,
+) => Promise<SendAlertEmailResult>;
+
+/** `createResendSender` plus the one-click unsubscribe headers. */
+export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAlertEmail {
+  const send = createResendSender(options);
+  return ({ unsubscribeUrl, ...input }) =>
+    send({
+      ...input,
+      headers: {
+        'List-Unsubscribe': `<${unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    });
+}
+
+/** Sign-in links have nothing to unsubscribe from, so they take no extra headers. */
+export const createSignInEmailSender: (options: AlertEmailSenderOptions) => SendSignInEmail =
+  createResendSender;
+
 /**
- * Returns `sendAlertEmail`, bound to one API key and sender. It never throws: a network error,
+ * Returns a send function, bound to one API key and sender. It never throws: a network error,
  * a timeout, HTTP 408, 429, 5xx or an in-progress 409 is temporary (`permanent: false`); any
  * other 4xx is permanent.
  */
-export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAlertEmail {
+function createResendSender(options: AlertEmailSenderOptions) {
   const { apiKey, from, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const redact = (message: string) => (apiKey ? message.replaceAll(apiKey, '[redacted]') : message);
 
-  return async function sendAlertEmail(input) {
+  return async function send(
+    input: Parameters<SendSignInEmail>[0] & { headers?: Record<string, string> },
+  ): Promise<SendAlertEmailResult> {
     const doFetch = options.fetch ?? globalThis.fetch;
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -56,10 +79,7 @@ export function createAlertEmailSender(options: AlertEmailSenderOptions): SendAl
           subject: input.email.subject,
           text: input.email.text,
           html: input.email.html,
-          headers: {
-            'List-Unsubscribe': `<${input.unsubscribeUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
+          headers: input.headers,
         }),
         signal: controller.signal,
       });

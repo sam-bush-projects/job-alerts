@@ -10,7 +10,6 @@ const NOT_SPECS = new Set(['README.md', '_template.md']);
 export const LEGACY_UNSLICED = [
   'agent-commits',
   'alert-email',
-  'auth-magic-link',
   'connected-tools',
   'fast-feedback',
   'guardrails',

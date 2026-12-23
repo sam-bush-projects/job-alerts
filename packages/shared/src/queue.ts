@@ -20,3 +20,10 @@ export const SCHEDULE_CHECKS_QUEUE = 'schedule-checks';
 export const scheduleChecksPayloadSchema = z.strictObject({});
 
 export type ScheduleChecksPayload = z.infer<typeof scheduleChecksPayloadSchema>;
+
+/** Queue that emails one sign-in link. The token never enters Redis. */
+export const SEND_SIGN_IN_LINK_QUEUE = 'send-sign-in-link';
+
+export const sendSignInLinkPayloadSchema = z.strictObject({ signInTokenId: z.uuid() });
+
+export type SendSignInLinkPayload = z.infer<typeof sendSignInLinkPayloadSchema>;

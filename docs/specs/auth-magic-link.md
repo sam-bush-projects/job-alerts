@@ -114,6 +114,16 @@ Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts` (mocked Resend `fetc
 - **AC-19:** Given the first attempt times out after Resend may have accepted it, when the job's second attempt runs, then it sends with idempotency key `sign-in/<rowId>/2`, the row's `tokenHash` matches the second email's token, and the SHA-256 of the first email's token no longer matches it. (Test file: `apps/worker/src/jobs/send-sign-in-link.test.ts`.)
 - **AC-20:** Given a token that was already used or whose row is older than 15 minutes, when `GET /auth/verify/<token>` is called, then the answer is 410 HTML with no form and no cookie.
 
+## Slices
+
+| #   | ACs                             | What ships                                                                                                                                         | Est. core lines |
+| --- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-3, AC-5                | Walking skeleton: both tables and the migration, `POST /auth/sign-in`, the `send-sign-in-link` job and its email. Not registered in `main.ts` yet. | 400             |
+| 2   | AC-2, AC-4, AC-6, AC-7, AC-19   | Request limits and sending failures: same-address lookup, hourly limits, skipped rows, retries with a new token.                                   | 340             |
+| 3   | AC-8, AC-9, AC-10, AC-11, AC-12 | Use the link: the confirm page, the one-time post that starts a session, used, expired and unknown links.                                          | 390             |
+| 4   | AC-13, AC-14, AC-15, AC-20      | Sessions: `authenticate`, sign-out, the `Secure` cookie, and no button on a link that can't work.                                                  | 300             |
+| 5   | AC-16, AC-17, AC-18             | Switch on: `main.ts` registers the sign-in and watch routes, the API env and queue, the log check, and the manual end-to-end run.                  | 250             |
+
 ## Decisions
 
 Resolved with the product owner on 2026-12-17 (the drafted defaults were accepted).
