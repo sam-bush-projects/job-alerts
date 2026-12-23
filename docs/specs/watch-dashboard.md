@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [web, api, shared, harness]
 ---
@@ -17,7 +17,7 @@ Users can only manage watches with `curl` or `pnpm watch:add`, and nobody can se
 - **`apps/web`:** a Next.js app with two pages, `/sign-in` and `/` (the dashboard).
 - **Watch health in the API:** every watch the API returns gains a `health` object.
 - **`watchState` in `packages/shared`:** the one rule that turns a watch into the state a user sees.
-- **Running it locally:** `pnpm dev` serves web on port 3000 and forwards API paths to port 3001.
+- **Running it locally:** `pnpm dev` starts the worker, the API (port 3001) and web (port 3000), and web forwards API paths to the API.
 - **Running it in the cluster:** a `web` image, Deployment and Service, and Ingress paths that put web and API on one host.
 
 **Out (and where it goes instead):**
@@ -97,7 +97,7 @@ Test files: `apps/web/src/dashboard/dashboard.test.tsx` (component tests in jsdo
 
 ### See your watches
 
-- **AC-1:** Given a watch row with every health column set, when `GET /watches` is called by its owner, then the watch has a `health` object with exactly the six fields above, dates as ISO strings, and the body doesn't contain the row's `lastError`. Given a new watch, `health` is `{ status: 'ok', consecutiveFailures: 0 }` with the other four fields null. (Test file: `apps/api/src/watches/store.int.test.ts`.)
+- **AC-1:** Given a watch row with every health column set, when its owner calls `GET /watches` or `PATCH /watches/:id`, then the watch in the answer has a `health` object with exactly the six fields above, dates as ISO strings, and the body doesn't contain the row's `lastError`. Given a new watch, `health` in the `POST /watches` answer is `{ status: 'ok', consecutiveFailures: 0 }` with the other four fields null. (Test file: `apps/api/src/watches/store.int.test.ts`.)
 - **AC-2:** Given the API returns 2 watches, when `/` opens, then the page lists 2 items, newest first, each with its URL as a link that has `rel="noopener noreferrer"`, and its include and exclude keywords.
 - **AC-3:** Given the API returns no watches, when `/` opens, then the page shows "You have no watches yet" and 0 list items. Given the API answers 500 or can't be reached, then the page shows "We couldn't load your watches" and a "Try again" button that sends exactly 1 more `GET /watches`, and doesn't show the empty message.
 
@@ -119,16 +119,16 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 
 ### Add a watch
 
-- **AC-12:** Given the add form, when a valid URL, include `engineer, designer` and exclude `intern` are submitted, then exactly 1 `POST /watches` is sent with `{ url, include: ['engineer', 'designer'], exclude: ['intern'] }`. On 201 the new watch is first in the list with the label "First check due", and the form is empty. Submitted with both keyword fields empty, the body has `include: []` and `exclude: []`. `engineer, ,` is sent as `['engineer']`.
+- **AC-12:** Given the add form, when a valid URL, include `engineer, designer` and exclude `intern` are submitted, then exactly 1 `POST /watches` is sent with `{ url, include: ['engineer', 'designer'], exclude: ['intern'] }`. On 201 the new watch is first in the list with the label "First check due", and the form is empty. Submitted with both keyword fields empty, the body has `include: []` and `exclude: []`. `engineer, ,` is sent as `['engineer']`. Given a `GET /watches` that started before the 201 and answers after it without the new watch, the new watch stays listed.
 - **AC-13:** Given a URL that isn't http(s), or more than 20 keywords in a list, when submitted, then 0 requests are sent, the bad field shows an error linked with `aria-describedby`, and focus moves to it.
 - **AC-14:** Given the API answers 409 `watch_limit_reached`, when the form is submitted, then the page says that the limit is 20 watches. Given a 500, it says that the watch wasn't added. Both keep what was typed.
 - **AC-15:** Given a signed-in user at a 390-pixel-wide screen, when they add a watch using only the keyboard, then it appears in the list and the page doesn't scroll sideways. (Test file: `e2e/watches.e2e.ts`.)
 
 ### Change a watch
 
-- **AC-16:** Given a watch, when its keywords are edited and saved, then exactly 1 `PATCH /watches/:id` is sent with `{ include, exclude }` and no `url`, and the list shows the keywords from the answer. Cancelling sends 0 requests and restores the old keywords. With more than 20 keywords in a list, saving sends 0 requests and shows an error on that field, as in AC-13. A reload while the form is open leaves the typed keywords alone.
+- **AC-16:** Given a watch, when its keywords are edited and saved, then exactly 1 `PATCH /watches/:id` is sent with `{ include, exclude }` and no `url`, and the list shows the keywords from the answer. Cancelling sends 0 requests and restores the old keywords. With more than 20 keywords in a list, saving sends 0 requests and shows an error on that field, as in AC-13. A `GET /watches` that started before the save and answers after it doesn't bring the old keywords back. A reload while the form is open leaves the typed keywords alone.
 - **AC-17:** Given a working watch, when "Pause" is pressed, then exactly 1 `PATCH` is sent with `{ paused: true }`, and after a 200 the label is "Paused" and the button says "Resume". Given a `GET /watches` that started before the pause and answers after it, the label stays "Paused". Pressing "Resume" sends `{ paused: false }`. While a request is open, the button is disabled.
-- **AC-18:** Given a watch, when "Delete" is pressed, then 0 requests are sent and a confirmation names its URL, with focus inside it. Cancelling sends 0 requests and returns focus to "Delete". Confirming sends exactly 1 `DELETE /watches/:id`, and after a 204 the watch is gone from the list.
+- **AC-18:** Given a watch, when "Delete" is pressed, then 0 requests are sent and a confirmation names its URL, with focus inside it. Cancelling sends 0 requests and returns focus to "Delete". Confirming sends exactly 1 `DELETE /watches/:id`, and after a 204 the watch is gone from the list, and a `GET /watches` that started before the delete and answers after it doesn't bring it back.
 - **AC-19:** Given the API answers 404 to an edit, pause or delete, because the watch was deleted in another tab, then the list reloads and the page says that the watch no longer exists. Given a 500, the watch is unchanged in the list and the page says that the change wasn't saved.
 
 ### Run it in the cluster
@@ -145,7 +145,7 @@ Test file: `packages/harness/src/deploy.test.ts`, except AC-23
 - **AC-24:** Given an open dashboard whose session has expired, when the 60-second reload answers 401, then the browser goes to `/sign-in` and the list isn't shown.
 - **AC-25:** Given an open dashboard whose session has expired, when an edit, pause or delete answers 401, then the browser goes to `/sign-in`.
 - **AC-26:** Given an open dashboard whose session has expired, when the add form answers 401, then the browser goes to `/sign-in`.
-- **AC-27:** Given the development config, when the Next.js rewrites are read, then `/auth`, `/watches`, `/unsubscribe` and `/healthz`, and every path below them, go to `http://localhost:3001`. Given the production config, there are 0 rewrites. `.env.example` sets `APP_URL` to `http://localhost:3000`. (Test file: `apps/web/src/config.test.ts`.)
+- **AC-27:** Given the development config, when the Next.js rewrites are read, then `/auth`, `/watches`, `/unsubscribe` and `/healthz`, and every path below them, go to `http://localhost:3001`. Given the production config, there are 0 rewrites. `.env.example` sets `APP_URL` to `http://localhost:3000`, and the root `dev` script starts `@job-alerts/worker`, `@job-alerts/api` and `@job-alerts/web`. (Test file: `apps/web/src/config.test.ts`.)
 
 ## Slices
 
@@ -158,22 +158,22 @@ Test file: `packages/harness/src/deploy.test.ts`, except AC-23
 | 5   | AC-16, AC-17, AC-18, AC-19, AC-25 | Change a watch: edit keywords, pause, resume and delete. One slice, because all three are buttons on the same row with the same failure handling (AC-19).                      | 380             |
 | 6   | AC-20, AC-21, AC-22, AC-23        | Run it in the cluster: the web image, its manifests and the Ingress paths.                                                                                                     | 260             |
 
-Size signs: slices 2 and 3 each join two things (signing in and out, status and reload) that are too small to ship alone. slice 1 changes more than 4 source files because it creates the app. It is still one behaviour's path (shared schema, API, page).
+Size signs: slices 2 and 3 each join two things (signing in and out, status and reload) that are too small to ship alone. Slice 1 changes more than 4 source files because it creates the app. It is still one behaviour's path (shared schema, API, page).
 
 ## Open questions
 
-Each has the default this draft is written with. Approving the spec accepts the defaults.
+None open. Sam approved the spec on 2026-12-23 with every default below, web in the cluster included. The gaps listed in PR #93 (AC-1 for all three routes, late reloads in AC-12, AC-16 and AC-18, what `pnpm dev` starts, the slice 1 test change) were closed at the same time.
 
-- [ ] 1. Where does web run? The plan says Vercel, which is what `kubernetes-deploy` left unchanged. Default: **your cluster, beside the API.** The session cookie needs both on one host. On Vercel, Vercel would have to forward every API call, the API would see Vercel's addresses instead of visitors', and the per-IP sign-in limits would be shared by everyone. Choosing Vercel replaces slice 6 and needs a new way to pass the visitor's IP. The plan's Hosting row changes in slice 6's PR.
-- [ ] 2. When does a watch count as delayed? Default: 90 minutes, three missed checks. Lower gives earlier warnings and more false ones.
-- [ ] 3. Should a broken watch say exactly why it failed? Default: no, one plain message for all causes. The stored `lastError` is developer text, and a good explanation needs a stored reason code and a migration. Many career pages aren't supported yet, so this message will be common.
-- [ ] 4. Is a 60-second reload right? Default: yes. It matches the scheduler, which runs every minute.
-- [ ] 5. Should the dashboard list the jobs it found? Default: not in the MVP. The plan's row names only last checked, last change and status.
-- [ ] 6. New dependencies in `apps/web`: `next`, `react`, `react-dom`, `tailwindcss`, shadcn/ui components, `@tanstack/react-query`, `react-hook-form` (all named in the plan or `apps/web/AGENTS.md`), and for tests `@testing-library/react`, `@testing-library/user-event` and `jsdom`. Default: add them, in the slice that first needs each.
+- [x] 1. Where does web run? The plan says Vercel, which is what `kubernetes-deploy` left unchanged. Default: **your cluster, beside the API.** The session cookie needs both on one host. On Vercel, Vercel would have to forward every API call, the API would see Vercel's addresses instead of visitors', and the per-IP sign-in limits would be shared by everyone. Choosing Vercel replaces slice 6 and needs a new way to pass the visitor's IP. The plan's Hosting row changes in slice 6's PR.
+- [x] 2. When does a watch count as delayed? Default: 90 minutes, three missed checks. Lower gives earlier warnings and more false ones.
+- [x] 3. Should a broken watch say exactly why it failed? Default: no, one plain message for all causes. The stored `lastError` is developer text, and a good explanation needs a stored reason code and a migration. Many career pages aren't supported yet, so this message will be common.
+- [x] 4. Is a 60-second reload right? Default: yes. It matches the scheduler, which runs every minute.
+- [x] 5. Should the dashboard list the jobs it found? Default: not in the MVP. The plan's row names only last checked, last change and status.
+- [x] 6. New dependencies in `apps/web`: `next`, `react`, `react-dom`, `tailwindcss`, shadcn/ui components, `@tanstack/react-query`, `react-hook-form` (all named in the plan or `apps/web/AGENTS.md`), and for tests `@testing-library/react`, `@testing-library/user-event` and `jsdom`. Default: add them, in the slice that first needs each.
 
 ## Dependencies
 
-- `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user.
+- `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user. Slice 1's `test-writer` also adds `health` to the watches in `packages/shared/src/watch.test.ts` and `apps/api/src/watches/routes.test.ts`, which describe the response without it.
 - `auth-magic-link` (approved): the `/auth/*` routes. Sign-out and the live `/watches` routes arrive with its slices 4 and 5 (PR #70). Slice 2's tests mock them, but trying the app by hand and slice 6 need that PR merged.
 - `watch-check` (implemented): writes the health columns this spec reads. No migration is needed.
 - `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends. The tests for three `kubernetes-deploy` criteria in `packages/harness/src/deploy.test.ts` describe a cluster without web, so slice 6's `test-writer` updates them and the matching criteria's wording: AC-4 (the Ingress path `/` goes to the API), AC-5 (exactly 2 PodDisruptionBudgets) and AC-8 (the images are `api` and `worker`).
