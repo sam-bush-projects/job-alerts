@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists, and `apps/web` doesn't exist yet. CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker Deployment only so far (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists, and `apps/web` doesn't exist yet. CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests so far, not the migration Job (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -32,6 +32,7 @@ pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fix
 pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
+pnpm template:sync                    # list template PRs not ported here yet (ledger: docs/template-sync.md; read-only, needs `gh` logged in)
 pnpm dev                              # worker in watch mode (web: planned)
 pnpm dev:api                          # the API in watch mode on port 3001 (unsubscribe routes only)
 docker build --target worker .        # build an image (also: --target api)

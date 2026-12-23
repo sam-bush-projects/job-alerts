@@ -72,6 +72,45 @@ const objectsIn = (value: unknown): object[] =>
     ? [value, ...Object.values(value).flatMap(objectsIn)]
     : [];
 
+/** Every label the selector asks for is on the pod, and it asks for at least one. */
+function selects(selector: unknown, template: unknown) {
+  const wanted = Object.entries((selector ?? {}) as object);
+  const labels = map(template, 'metadata.labels');
+  return wanted.length > 0 && wanted.every(([key, value]) => labels[key] === value);
+}
+
+function expectSpreadByNode(template: unknown) {
+  const anti = at(template, 'spec.affinity.podAntiAffinity');
+  const spreads = list(anti, 'preferredDuringSchedulingIgnoredDuringExecution').some((item) => {
+    const term = at(item, 'podAffinityTerm');
+    return (
+      at(term, 'topologyKey') === 'kubernetes.io/hostname' &&
+      selects(at(term, 'labelSelector.matchLabels'), template)
+    );
+  });
+  expect(spreads, 'preferred anti-affinity on hostname selects its own pods').toBe(true);
+}
+
+/** The manifest of one kind in api.yaml. */
+function apiManifest(kind: string) {
+  const found = yaml('deploy/k8s/api.yaml').filter((doc) => at(doc, 'kind') === kind);
+  expect(found, `api.yaml holds one ${kind}`).toHaveLength(1);
+  expect(at(found[0], 'metadata.namespace'), `${kind} namespace`).toBe('job-alerts');
+  return found[0];
+}
+
+function apiContainer() {
+  const containers = list(apiManifest('Deployment'), 'spec.template.spec.containers');
+  expect(containers).toHaveLength(1);
+  return containers[0];
+}
+
+const envValue = (container: unknown, name: string) =>
+  at(
+    list(container, 'env').find((item) => at(item, 'name') === name),
+    'value',
+  );
+
 describe('kubernetes-deploy', () => {
   it('AC-2: api and worker stages run node src/main.ts as uid 10001 and ship no env file', () => {
     const stages = dockerStages();
@@ -113,19 +152,7 @@ describe('kubernetes-deploy', () => {
       spec: { replicas: 2 },
     });
     const template = at(docs[0], 'spec.template');
-    const labels = map(template, 'metadata.labels');
-    const anti = at(template, 'spec.affinity.podAntiAffinity');
-    const preferred = list(anti, 'preferredDuringSchedulingIgnoredDuringExecution');
-    const spreads = preferred.some((preference) => {
-      const term = at(preference, 'podAffinityTerm');
-      const wanted = Object.entries(map(term, 'labelSelector.matchLabels'));
-      return (
-        at(term, 'topologyKey') === 'kubernetes.io/hostname' &&
-        wanted.length > 0 &&
-        wanted.every(([key, value]) => labels[key] === value)
-      );
-    });
-    expect(spreads, 'preferred anti-affinity on hostname selects the worker pods').toBe(true);
+    expectSpreadByNode(template);
     const [container, ...others] = list(template, 'spec.containers');
     expect(others).toEqual([]);
     const secrets = list(container, 'envFrom').map((source) => at(source, 'secretRef.name'));
@@ -157,8 +184,9 @@ describe('kubernetes-deploy', () => {
       expect(allowed.test(value), `${key} is a placeholder`).toBe(true);
       return key;
     });
-    // HOST and PORT are set in the API manifest, not in the Secret.
-    const expected = new Set(schema.filter((key) => key !== 'HOST' && key !== 'PORT'));
+    // HOST, PORT and TRUST_PROXY are set in the API manifest, not in the Secret.
+    const inManifest = ['HOST', 'PORT', 'TRUST_PROXY'];
+    const expected = new Set(schema.filter((key) => !inManifest.includes(key)));
     expect(keys.sort()).toEqual([...expected].sort());
     const manifests = readdirSync(join(REPO_ROOT, 'deploy'), { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.(ya?ml|json)$/.test(file))
@@ -216,5 +244,70 @@ describe('kubernetes-deploy', () => {
     const names = APPS.flatMap((app) => [`${app}:\${{ github.sha }}`, `${app}:main`]);
     const tags = names.map((name) => IMAGE + name);
     expect(inputs(publish, 'tags')).toEqual(tags.sort());
+  });
+
+  it('AC-4: api.yaml is a probed 2-replica Deployment behind a Service and an Ingress', () => {
+    expect(at(yaml('deploy/k8s/kustomization.yaml')[0], 'resources')).toContain('api.yaml');
+    const deployment = apiManifest('Deployment');
+    const labels = { 'app.kubernetes.io/name': 'job-alerts', 'app.kubernetes.io/component': 'api' };
+    expect(deployment).toMatchObject({
+      apiVersion: 'apps/v1',
+      metadata: { name: 'job-alerts-api', labels },
+      spec: { replicas: 2, template: { metadata: { labels } } },
+    });
+    const template = at(deployment, 'spec.template');
+    expectSpreadByNode(template);
+    const container = apiContainer();
+    expect(at(container, 'image')).toMatch(new RegExp(`^${IMAGE}api(?:[:@].+)?$`));
+    const secrets = list(container, 'envFrom').map((source) => at(source, 'secretRef.name'));
+    expect(secrets).toContain('job-alerts');
+    expect(envValue(container, 'HOST')).toBe('0.0.0.0');
+    expect(envValue(container, 'PORT')).toBe('3001');
+    // A probe or Service may name the port instead of numbering it.
+    const number = (port: unknown) =>
+      at(
+        list(container, 'ports').find((item) => at(item, 'name') === port),
+        'containerPort',
+      ) ?? port;
+    for (const probe of ['readinessProbe', 'livenessProbe']) {
+      expect(at(container, `${probe}.httpGet.path`), probe).toBe('/healthz');
+      expect(number(at(container, `${probe}.httpGet.port`)), probe).toBe(3001);
+    }
+    const service = apiManifest('Service');
+    expect(selects(at(service, 'spec.selector'), template), 'Service selects the pods').toBe(true);
+    const [port] = list(service, 'spec.ports');
+    expect(at(port, 'port')).toBe(80);
+    expect(number(at(port, 'targetPort'))).toBe(3001);
+    const rules = list(apiManifest('Ingress'), 'spec.rules');
+    expect(rules.map((rule) => at(rule, 'host'))).toEqual(['jobs.samuelbush.me']);
+    const [path] = list(rules[0], 'http.paths');
+    expect(at(path, 'path')).toBe('/');
+    expect(at(path, 'backend.service.name')).toBe(at(service, 'metadata.name'));
+    const backendPort = at(path, 'backend.service.port');
+    expect([80, at(port, 'name')]).toContain(at(backendPort, 'number') ?? at(backendPort, 'name'));
+  });
+
+  it('AC-5: the worker and API each have one PodDisruptionBudget with minAvailable 1', () => {
+    expect(at(yaml('deploy/k8s/kustomization.yaml')[0], 'resources')).toContain('pdb.yaml');
+    const docs = readdirSync(join(REPO_ROOT, 'deploy/k8s'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.ya?ml$/.test(file))
+      .flatMap((file) => yaml(join('deploy/k8s', file)));
+    const budgets = docs.filter((doc) => at(doc, 'kind') === 'PodDisruptionBudget');
+    expect(budgets).toHaveLength(2);
+    for (const app of APPS) {
+      const [deployment] = yaml(`deploy/k8s/${app}.yaml`);
+      const template = at(deployment, 'spec.template');
+      const own = budgets.filter((doc) => selects(at(doc, 'spec.selector.matchLabels'), template));
+      expect(own, `one budget selects the ${app} pods`).toHaveLength(1);
+      expect(own[0]).toMatchObject({
+        apiVersion: 'policy/v1',
+        metadata: { namespace: 'job-alerts' },
+        spec: { minAvailable: 1 },
+      });
+    }
+  });
+
+  it('AC-11: api.yaml trusts X-Forwarded-For from the private ranges only', () => {
+    expect(envValue(apiContainer(), 'TRUST_PROXY')).toBe('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16');
   });
 });
