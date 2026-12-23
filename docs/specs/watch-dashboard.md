@@ -17,6 +17,7 @@ Users can only manage watches with `curl` or `pnpm watch:add`, and nobody can se
 - **`apps/web`:** a Next.js app with two pages, `/sign-in` and `/` (the dashboard).
 - **Watch health in the API:** every watch the API returns gains a `health` object.
 - **`watchState` in `packages/shared`:** the one rule that turns a watch into the state a user sees.
+- **Running it locally:** `pnpm dev` serves web on port 3000 and forwards API paths to port 3001.
 - **Running it in the cluster:** a `web` image, Deployment and Service, and Ingress paths that put web and API on one host.
 
 **Out (and where it goes instead):**
@@ -79,7 +80,7 @@ health: {
 ### Dashboard
 
 - `/` loads `GET /watches`. A 401 from any request, including a reload or a change, opens `/sign-in`.
-- Each watch shows its URL as a link, its keywords, its state's label and help text, "Last checked", "Last new job" (`lastChangedAt`) and the job count from the last good read (`lastPostingCount`). `watch-check` keeps that count when a page turns empty or fails, so only `ok` shows "14 jobs"; every other state shows "14 jobs when last read". Times are relative ("12 minutes ago"), with the full local time in the `<time>` element's `title`. A null value shows "Never", or "Unknown" for the number of jobs.
+- Each watch shows its URL as a link, its keywords, its state's label and help text, "Last checked", "Last new job" (`lastChangedAt`) and the job count from the last good read (`lastPostingCount`). `watch-check` keeps that count when a page turns empty or fails, so only `ok` shows "14 jobs"; every other state shows "14 jobs when last read". Times are relative ("12 minutes ago"), with the full local time in the `<time>` element's `title`. A null time shows "Never" and a null job count shows "Unknown", whatever the state. One job is "1 job".
 - State is shown in words, never by colour alone.
 - The list reloads every 60 seconds while the tab is visible, and when it becomes visible again.
 - **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated, and blank entries are dropped. An empty include list matches every job, and the form says so.
@@ -105,7 +106,7 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 
 - **AC-4:** Given `/sign-in`, when a valid email is submitted, then exactly 1 `POST /auth/sign-in` is sent with `{ email }`, and on 202 the form is replaced by "Check your email". Given an invalid email, then 0 requests are sent and the field shows an error linked to it with `aria-describedby`.
 - **AC-5:** Given the API answers 429, when the form is submitted, then the page says to wait a minute and try again. Given a 500 or a network failure, it says that the link couldn't be sent. Both keep the typed address.
-- **AC-6:** Given `GET /watches` answers 401, when `/` opens, then the browser goes to `/sign-in` and no watch content is shown. Given an open dashboard whose session has expired, when a reload or a change (pause, for example) answers 401, then the browser goes to `/sign-in` too. (Test file: `e2e/sign-in.e2e.ts`.)
+- **AC-6:** Given `GET /watches` answers 401, when `/` opens, then the browser goes to `/sign-in` and no watch content is shown. (Test file: `e2e/sign-in.e2e.ts`.)
 - **AC-7:** Given a signed-in user with 1 watch, when they press "Sign out" and the API answers 204, then the browser goes to `/sign-in`. When `/` is then opened with the API still answering slowly, the earlier watch isn't shown. Given the API answers 500 to the sign-out, then the user stays on `/` and sees that signing out failed. (Test file: `e2e/sign-in.e2e.ts`.)
 
 ### Trust the status
@@ -134,20 +135,27 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 Test file: `packages/harness/src/deploy.test.ts`, except AC-23
 
 - **AC-20:** Given the root `Dockerfile` and `images.yml`, when they are parsed, then there is a `web` stage that runs as a non-root uid and copies no `.env` file, and the workflow builds `web` on pull requests and pushes `ghcr.io/sam-bush-projects/job-alerts-web` only from `main`, tagged like the other two images.
-- **AC-21:** Given `deploy/k8s/web.yaml`, when it is parsed, then it holds a Deployment with 2 replicas, the same anti-affinity as the API, readiness and liveness probes on `GET /sign-in`, resource requests and limits, and **no** reference to the `job-alerts` Secret, plus a Service and a PodDisruptionBudget with `minAvailable: 1`.
+- **AC-21:** Given `deploy/k8s/web.yaml`, when it is parsed, then it holds a Deployment with 2 replicas, the same anti-affinity as the API, readiness and liveness probes on `GET /sign-in`, resource requests and limits, an image from `ghcr.io/sam-bush-projects/job-alerts-web`, and **no** reference to the `job-alerts` Secret, plus a Service and a PodDisruptionBudget with `minAvailable: 1`, and `kustomization.yaml` lists the file.
 - **AC-22:** Given the Ingress, when it is parsed, then `/auth`, `/watches`, `/unsubscribe` and `/healthz` go to the API Service, `/` goes to the web Service, both on the same host.
 - **AC-23:** Manual, by a human after deploying (`kubectl apply -k deploy/k8s`). Open `https://<ingress host>/` in a private window: it lands on `/sign-in`. Sign in through the emailed link: it lands on `/`. Add a watch: within 2 minutes its label is no longer "First check due". Run `curl https://<ingress host>/healthz`: it still answers `{"status":"ok"}`. Open the unsubscribe link of an old alert email: the API's page still appears.
 
+### Added in review
+
+- **AC-24:** Given an open dashboard whose session has expired, when the 60-second reload answers 401, then the browser goes to `/sign-in` and the list isn't shown.
+- **AC-25:** Given an open dashboard whose session has expired, when an edit, pause or delete answers 401, then the browser goes to `/sign-in`.
+- **AC-26:** Given an open dashboard whose session has expired, when the add form answers 401, then the browser goes to `/sign-in`.
+- **AC-27:** Given the development config, when the Next.js rewrites are read, then `/auth`, `/watches`, `/unsubscribe` and `/healthz`, and every path below them, go to `http://localhost:3001`. Given the production config, there are 0 rewrites. `.env.example` sets `APP_URL` to `http://localhost:3000`. (Test file: `apps/web/src/config.test.ts`.)
+
 ## Slices
 
-| #   | ACs                        | What ships                                                                                                                                                | Est. core lines |
-| --- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-1, AC-2, AC-3           | Walking skeleton: health in the watch response, and `apps/web` with a dashboard that lists watches from the API. The app's setup is most of this slice.   | 400             |
-| 2   | AC-4, AC-5, AC-6, AC-7     | Sign in and out: the sign-in page, the redirect on 401 and the sign-out button.                                                                           | 300             |
-| 3   | AC-8, AC-9, AC-10, AC-11   | Trust the status: `watchState`, labels, times and the 60-second reload.                                                                                   | 280             |
-| 4   | AC-12, AC-13, AC-14, AC-15 | Add a watch.                                                                                                                                              | 300             |
-| 5   | AC-16, AC-17, AC-18, AC-19 | Change a watch: edit keywords, pause, resume and delete. One slice, because all three are buttons on the same row with the same failure handling (AC-19). | 380             |
-| 6   | AC-20, AC-21, AC-22, AC-23 | Run it in the cluster: the web image, its manifests and the Ingress paths.                                                                                | 260             |
+| #   | ACs                               | What ships                                                                                                                                                                     | Est. core lines |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| 1   | AC-1, AC-2, AC-3, AC-27           | Walking skeleton: health in the watch response, and `apps/web` with a dashboard that lists watches from the API, also under `pnpm dev`. The app's setup is most of this slice. | 400             |
+| 2   | AC-4, AC-5, AC-6, AC-7            | Sign in and out: the sign-in page, the redirect on 401 and the sign-out button.                                                                                                | 300             |
+| 3   | AC-8, AC-9, AC-10, AC-11, AC-24   | Trust the status: `watchState`, labels, times and the 60-second reload.                                                                                                        | 280             |
+| 4   | AC-12, AC-13, AC-14, AC-15, AC-26 | Add a watch.                                                                                                                                                                   | 300             |
+| 5   | AC-16, AC-17, AC-18, AC-19, AC-25 | Change a watch: edit keywords, pause, resume and delete. One slice, because all three are buttons on the same row with the same failure handling (AC-19).                      | 380             |
+| 6   | AC-20, AC-21, AC-22, AC-23        | Run it in the cluster: the web image, its manifests and the Ingress paths.                                                                                                     | 260             |
 
 Size signs: slice 1 changes more than 4 source files because it creates the app. It is still one behaviour's path (shared schema, API, page).
 
