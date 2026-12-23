@@ -1,6 +1,7 @@
 import Fastify, { LogController, type FastifyError } from 'fastify';
 import type { Logger } from 'pino';
 import type { AuthStore, EnqueueSignInLink } from './auth/auth.ts';
+import { createAuthenticate } from './auth/authenticate.ts';
 import { authRoutes } from './auth/routes.ts';
 import { errorBody } from './errors.ts';
 import { watchRoutes } from './watches/routes.ts';
@@ -15,6 +16,30 @@ export type AppDeps = {
   watches?: { authenticate: Authenticate; store: WatchStore };
   auth?: { store: AuthStore; enqueueSignInLink: EnqueueSignInLink; appUrl: string };
 };
+
+/** The full API, as main.ts runs it: the watch routes authenticate by the auth store's sessions. */
+export function buildApiApp({
+  auth,
+  watchStore,
+  ...deps
+}: Omit<AppDeps, 'auth' | 'watches'> & {
+  auth: NonNullable<AppDeps['auth']>;
+  watchStore: WatchStore;
+}) {
+  const authenticate = createAuthenticate({ store: auth.store, clock: deps.clock });
+  return buildApp({ ...deps, auth, watches: { authenticate, store: watchStore } });
+}
+
+/** Where an error was thrown, without its message, which may span lines and quote parameters. */
+function stackFrames({ message, stack = '' }: Error): string[] {
+  const start = stack.indexOf(message);
+  if (start < 0) return [];
+  return stack
+    .slice(start + message.length)
+    .split('\n')
+    .filter((line) => /^\s+at /.test(line))
+    .map((line) => line.trim());
+}
 
 export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps) {
   // A long param would get Fastify's own 414 at the default 100; let the params schema answer 404.
@@ -57,14 +82,14 @@ export function buildApp({ logger, clock, unsubscribe, watches, auth }: AppDeps)
       typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500
         ? err.statusCode
         : 500;
-    // Client errors log no message: a bad-JSON message can quote the request body.
-    const fields = {
-      code: err.code,
-      ...(statusCode < 500 ? {} : { message: err.message }),
-      route: request.routeOptions.url ?? 'unmatched',
-    };
-    if (statusCode < 500) request.log.warn(fields, 'request failed');
-    else request.log.error(fields, 'request failed');
+    const route = request.routeOptions.url ?? 'unmatched';
+    // No message, params or cause: a query error quotes emails and IPs, and a bad-JSON one the body.
+    if (statusCode < 500) request.log.warn({ code: err.code, route }, 'request failed');
+    else
+      request.log.error(
+        { errorName: err.name, code: err.code, route, stack: stackFrames(err) },
+        'request failed',
+      );
     if (statusCode === 500)
       return reply.code(500).send(errorBody('internal_error', 'Something went wrong.'));
     const code =

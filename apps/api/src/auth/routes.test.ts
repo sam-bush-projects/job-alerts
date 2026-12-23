@@ -7,7 +7,7 @@ import { buildApp } from '../app.ts';
 import type { AuthStore } from './auth.ts';
 import { createAuthenticate } from './authenticate.ts';
 
-function setup(appUrl = `${APP_URL}//`) {
+function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
   const rows: {
     id: string;
     email: string;
@@ -54,7 +54,7 @@ function setup(appUrl = `${APP_URL}//`) {
     },
   };
   const app = buildApp({
-    logger: pino({ enabled: false }),
+    logger,
     clock: () => new Date(now),
     unsubscribe: { secret: 'test-unsubscribe-secret-0123456789abcdef', pauseWatch: async () => {} },
     auth: {
@@ -113,7 +113,7 @@ function setup(appUrl = `${APP_URL}//`) {
     wait,
     clock,
   };
-  return { rows, sessions, jobs, ...api };
+  return { app, store, rows, sessions, jobs, ...api };
 }
 
 const APP_URL = 'http://app.example.com';
@@ -217,7 +217,7 @@ describe('auth-magic-link', () => {
   });
 
   it('AC-9: posting the form redirects to the app with a session cookie', async () => {
-    const { rows, sessions, link, press, post, clock } = setup();
+    const { app, rows, sessions, link, press, post, clock } = setup();
     const token = await link();
 
     const response = await press(token);
@@ -240,6 +240,14 @@ describe('auth-magic-link', () => {
     ]);
     // Only the verify routes take a form: a cross-site one still can't request a link.
     expect((await post('/auth/sign-in', 'email=a%40example.com')).statusCode).toBe(415);
+    const text = { 'content-type': 'text/plain' };
+    const plain = await app.inject({
+      method: 'POST',
+      url: '/auth/sign-in',
+      headers: text,
+      payload: '{}',
+    });
+    expect(plain.statusCode).toBe(415);
   });
 
   it('AC-10: posting a used link again gets 410, no cookie and no second session', async () => {
@@ -381,5 +389,69 @@ describe('auth-magic-link', () => {
 
     expect(pages.map((page) => page.statusCode)).toEqual([200, 404, 404, 410]);
     for (const page of pages) expect(page.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('AC-17: no token, cookie value, hash, email or IP reaches a trace-level log', async () => {
+    let output = '';
+    const sink = { write: (line: string) => void (output += line) };
+    const logger = pino({ level: 'trace' }, sink);
+    const { app, store, jobs, signIn, signOut, session, whoIs, link, open, press, wait } = setup(
+      undefined,
+      logger,
+    );
+    const email = 'a@example.com';
+    await signIn({ email: 'new@example.com' });
+    await signIn({ email: 'A@Example.com ' });
+    await signIn({ email: 'bad-address@@example.com' });
+    for (let i = 0; i < 21; i++) await signIn({ email: `u${i % 3}@example.com` });
+    wait(61);
+    const token = await link();
+    await open(token);
+    const cookie = String((await press(token)).headers['set-cookie']).split('; ')[0]!;
+    await whoIs(cookie);
+    await open(token);
+    await press(token);
+    const expired = await link();
+    wait(16);
+    await press(expired);
+    const unknown = 'B'.repeat(43);
+    await open(unknown);
+    await press(unknown);
+    await signOut(cookie);
+    await whoIs(cookie);
+    await signOut();
+    const other = await session();
+    // A query error quotes its parameters, in the message and on the object.
+    const failure = () =>
+      Object.assign(new Error(`Failed query: insert\nparams: ${email},203.0.113.7`), {
+        query: 'insert',
+        params: [email, '203.0.113.7'],
+        cause: new Error(`Key (email)=(${email}) from 203.0.113.7`),
+      });
+    const { createSignInToken } = store;
+    store.createSignInToken = async () => Promise.reject(failure());
+    const storeFailed = await signIn({ email });
+    store.createSignInToken = createSignInToken;
+    wait(61);
+    const queued = jobs.length;
+    jobs.push = () => {
+      throw failure();
+    };
+    const enqueueFailed = await signIn({ email });
+
+    expect([storeFailed.statusCode, enqueueFailed.statusCode]).toEqual([500, 500]);
+    expect(jobs).toHaveLength(queued);
+    await app.close();
+    const errors = output
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { level: number; route?: string })
+      .filter(({ level }) => level === 50);
+    expect(errors.map(({ route }) => route)).toEqual(['/auth/sign-in', '/auth/sign-in']);
+    const secrets = [token, expired, unknown, cookie.split('=')[1]!, other.split('=')[1]!];
+    const hashes = await Promise.all(secrets.map((secret) => hashAuthToken(secret)));
+    const personal = ['@example.com', '%40example.com', '203.0.113.7', '127.0.0.1'];
+    for (const secret of [...secrets, ...hashes, ...personal])
+      expect(output.toLowerCase()).not.toContain(secret.toLowerCase());
   });
 });

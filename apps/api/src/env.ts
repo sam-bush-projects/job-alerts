@@ -5,8 +5,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Same secret as the worker, which signs the links (docs/specs/watch-management.md).
   UNSUBSCRIBE_SECRET: z.string().min(32),
-  // The API reads no APP_URL. Until apps/web exists, the worker's APP_URL must reach this
-  // HOST/PORT, because unsubscribe links point here (watch-management Decision 7).
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  // Where sign-in redirects to; https makes the session cookie Secure. Until apps/web exists,
+  // it must reach this HOST/PORT, because emailed links point here (watch-management Decision 7).
+  APP_URL: z.url({ protocol: /^https?$/ }),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HOST: z.string().min(1).default('127.0.0.1'),
 });
@@ -15,7 +17,7 @@ export type Env = z.infer<typeof envSchema>;
 
 /**
  * Validate the API's environment. The error names each invalid variable and never
- * includes its value, because DATABASE_URL carries a password and UNSUBSCRIBE_SECRET
+ * includes its value, because the URLs carry passwords and UNSUBSCRIBE_SECRET
  * signs tokens.
  */
 export function parseEnv(source: Record<string, string | undefined>): Env {
