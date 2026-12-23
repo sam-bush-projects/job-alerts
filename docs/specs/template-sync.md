@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -90,4 +90,7 @@ The estimates leave out this spec (about 110 lines), which ships in slice 1's PR
 
 ## Live procedure results
 
-Filled in after merge: date, command, result, link.
+Run on 2026-12-23, after slice 2 merged (#69).
+
+- **AC-8, run 1:** `gh workflow run template-sync.yml -R sam-bush-projects/job-alerts` opened 17 issues, #73 to #89, one for each template PR that `pnpm template:sync` listed just before it ([run](https://github.com/sam-bush-projects/job-alerts/actions/runs/51413484177)).
+- **AC-8, run 2:** the same command printed `template-sync: up to date with sam-bush-projects/ai-bootstrap` and opened none ([run](https://github.com/sam-bush-projects/job-alerts/actions/runs/51413657073)).

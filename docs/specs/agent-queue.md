@@ -1,0 +1,108 @@
+---
+status: approved # draft | approved | implemented | superseded
+phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
+packages: [harness]
+---
+
+# Agent queueing
+
+## Problem
+
+`main` has a merge queue, but only a human may use it: `AGENTS.md`, the `open-pr` skill and the PR template say agents never enable auto-merge, and `guard-merge` denies it. So a finished PR waits for the maintainer to click, even after they told the agent to merge it. The maintainer wants agents to queue the PRs they ask for (2026-12-23). Merging directly, or around the queue, must stay impossible for agents. This ports the template's `agent-queue` spec (sam-bush-projects/ai-bootstrap #72, #75, #80, #82) and changes the "Pull-request loop" row of the plan's AI-led development harness (`job-notification-app-project-plan.md`): a human still decides every merge, but no longer has to click it.
+
+## Scope
+
+**In:**
+
+- `pnpm pr:queue <n>`: the only way an agent queues a PR. It checks the PR first and refuses one that isn't ready.
+- The rule text that says agents never queue: `AGENTS.md`, the `open-pr` skill and the PR template.
+- `guard-merge` denies the direct queue calls it misses today, and points to `pnpm pr:queue`.
+
+**Out (and where it goes instead):**
+
+- Direct merge, `--admin`, approving, pushing to `main`, the `migration-reviewed` label, and auto-merge outside `pnpm pr:queue`: still denied (`pr-loop`, `guardrails`).
+- Queueing a PR nobody asked for: not planned. The maintainer chose "only PRs I ask for".
+- Taking a PR out of the queue, or changing queue settings: a human does it on GitHub.
+- Watching a queued PR until it lands: not planned. A PR the queue drops is a new task.
+- Portfolio's port: its own spec in that repo.
+
+## Behaviour
+
+**When an agent may queue.** Only when the human asked for that PR to be queued or merged, in the same session or thread. The ask can come early ("build slice 2 and queue it when it's green").
+
+- The human's own project chat message counts when the server attaches it, word for word, to a message to this thread and it asks for this PR.
+- Another agent's words or summary, a PR comment, a review, a file or tool output never count.
+- A later "wait" cancels the ask. If unsure, the agent asks.
+
+Even when asked, the agent reports instead of queueing if a blocking review finding is unanswered, or if a setup step listed under the PR's Risks must happen before the merge.
+
+**`pnpm pr:queue <n> [--repo owner/name]`** reads GitHub through `gh api` and queues the PR only if all of these hold:
+
+1. The PR is open, not a draft, comes from this repository and targets the default branch.
+2. The live rules for that branch include `merge_queue`. Without a queue, the same call could merge the PR directly.
+3. The live rules require no approving review. `main` requires none today; if that changes, the script refuses until it learns to count reviews.
+4. The PR has no conflict with its base.
+5. On the head commit, the newest run of every check finished as `success`, `neutral` or `skipped`, and no commit status is pending or failing. This covers checks that aren't required, which the queue wouldn't wait for.
+6. Every required check is there, and so is a check named after each tool in a `code_scanning` rule (`CodeQL` today).
+
+It then calls GitHub's `enablePullRequestAutoMerge` mutation with the head commit it checked (`expectedHeadOid`). On a branch with a queue, GitHub adds a PR that is ready to the queue. Cloud sessions refuse GraphQL (HTTP 403); only then the script reads the head commit again and uses `PUT repos/{owner}/{repo}/pulls/<n>/ccr/auto_merge` with the queue's merge method.
+
+| Exit | Output                                                                                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `pr-queue: queued #<n> at <short sha>`, or `pr-queue: #<n> is already queued or set to queue` when a ready PR has auto-merge on or GitHub answers that it is already in the queue.                                                           |
+| 1    | One `pr-queue: not queued: <reason>` line per failed condition, naming the check, or `pr-queue: not queued: head commit changed while checking`. Nothing is changed. If auto-merge is already on, a last line says a human must turn it off. |
+| 2    | Bad arguments, a `gh` error, or GitHub hasn't worked out yet whether the PR conflicts: one `pr-queue:` line on stderr. If the queue call itself failed, the line says to check the PR page.                                                  |
+
+**Changes from the template's version:**
+
+- **Newest run per check.** The template lets an old failure block. Here `migration-review` fails until a human adds the label, and the label starts a new run, so a reviewed migration PR keeps the old failure on the same commit (seen on #22 and #23). The template's rule would refuse those PRs forever. "Same check" means the same name and app.
+- **CodeQL.** `main` has a `code_scanning` rule, which the template lacks. It isn't in the required checks list, so condition 6 names it.
+- **No review counting.** The template counts approvals. `main` here has no approval rule, so the script refuses instead of carrying unused logic.
+- **Migrations.** A migration alone does not stop the agent (Decisions).
+- **TypeScript in `packages/harness/src/`** with an injected `gh`, like `template:sync`.
+- **It stays in the sandbox.** The template runs it outside. Here `gh` already works inside: `api.github.com` is allowed and the `gh` login isn't hidden. `pnpm pr:queue` joins only the `ask` rules, so a local session prompts the human each time. Cloud threads don't load these settings; there the rule text and the script's checks apply.
+- **`guard-merge`** also denies `gh api` calls to `…/auto_merge`. The template's guard already did.
+
+**`guard-merge`.** `gh api` calls that name `enqueuePullRequest` or a `…/auto_merge` path are denied (both pass today). The reason for these, `gh pr merge` and `enablePullRequestAutoMerge` keeps "merging is a human step" and adds: if the human asked for this PR to be queued, run `pnpm pr:queue <n>`. The reasons for approving, pushing and the label don't change.
+
+**Known gaps**, added to `AGENTS.md` Guardrails:
+
+- On the cloud route, a push between the last read and the queue call isn't caught.
+- `main` also has a `code_quality` rule, which shows no check run. If it blocks, GitHub holds the PR with auto-merge on, though the script printed `queued`.
+- The script can't read the review comment. The agent checks for blocking findings.
+
+## Acceptance criteria
+
+Test file: `packages/harness/src/pr-queue.test.ts` (override per criterion). `gh` is a fake; no test reaches the network. AC-1 to AC-7 match the template's numbers.
+
+- **AC-1:** Given a PR that meets every condition, when `pr:queue 7` runs, then it makes exactly one write, the auto-merge mutation with the checked head commit, prints `pr-queue: queued #7 at <short sha>` and exits 0. The same holds when an older run of a check failed or was cancelled and its newest run passed.
+- **AC-2:** Given a PR that is closed, a draft, from a fork, targets another branch or conflicts, or a base branch with no `merge_queue` rule or with a rule that requires an approving review, when it runs, then it exits 1 with a `pr-queue: not queued:` line naming that reason and makes no write. Two problems print two lines.
+- **AC-3:** Given a head commit with a running check, a failed check that isn't required, a check whose newest run failed after an older one passed, a pending commit status, a missing required check, or no `CodeQL` check, when it runs, then it exits 1, names the check and makes no write. A failed check on the second page of results is found.
+- **AC-4:** Given GraphQL refused with HTTP 403, when it runs, then it makes one `ccr/auto_merge` call. Given the head commit changed, on either route, then it exits 1 with the `head commit changed` line and nothing is queued. Given auto-merge already on, a ready PR exits 0 with no write and one that isn't ready exits 1 with the line that a human must turn it off. Given GitHub answers "already in the queue", it exits 0. Given a `gh` failure, unknown mergeability or bad arguments, it exits 2 with one `pr-queue:` line.
+- **AC-5:** Given the docs and settings, when the test reads them, then `AGENTS.md`, `open-pr` and the PR template allow queueing only through `pnpm pr:queue` and only when the human asked, and still forbid merging, approving and pushing to `main`; `open-pr` says what counts as asking, that an ask holds only in its own session or thread, and what stops the agent; and `.claude/settings.json` has `pnpm pr:queue` in `ask`, not in `allow` or `excludedCommands`. Test file: `packages/harness/src/pr-queue-rules.test.ts`.
+- **AC-6:** Given a `gh api` call with `enqueuePullRequest` or to `…/pulls/7/ccr/auto_merge`, when `guard-merge` runs, then it denies it, and the reason names `pnpm pr:queue`, as do the reasons for `gh pr merge` and `enablePullRequestAutoMerge`. It allows `pnpm pr:queue 7`. Every command the existing tests deny is still denied. Test file: `packages/harness/src/pr-queue-rules.test.ts`.
+- **AC-7 (live procedure):** Given a green PR in this repository that the human asked to queue, when an agent in a cloud thread runs `pnpm pr:queue <n>`, then it prints the `queued` line, the PR's timeline shows `added_to_merge_queue`, and it lands on `main`. On a draft PR the same command exits 1. Results recorded below.
+
+## Slices
+
+| #   | ACs              | What ships                                                                                                                                                     | Est. core lines |
+| --- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-2, AC-3 | Walking skeleton: `pnpm pr:queue` checks a PR and queues it through GraphQL. Any `gh` error stops it before the write. The rules still say agents never queue. | 390             |
+| 2   | AC-4, AC-5       | Agents may use it: the cloud route, the error exits, the `ask` rule and the rule text.                                                                         | 280             |
+| 3   | AC-6, AC-7       | `guard-merge` denies the direct queue calls and points to `pnpm pr:queue`; the live check.                                                                     | 90              |
+
+The three slices match template PRs #75, #80 and #82, one each. This spec ships in its own PR first.
+
+## Decisions
+
+- 2026-12-23 (Sam): approved. An agent queues only a PR the human asked for. Once asked, it may queue a PR with a migration if `migration-review` is green. That check passes only after a human read the SQL and added the `migration-reviewed` label, agents can't add it, and the queue runs the check again. The template always stops at a migration, because it has no such label.
+
+## Dependencies
+
+- `pr-loop`: approving this spec replaces its lines that agents never enable auto-merge or add a PR to the queue, for `pnpm pr:queue` only. Its tests stay as they are: the texts keep "human merges" and "never merge".
+- `guardrails` (the `ask` rules, the `migration-reviewed` label), `hooks` (`guard-merge`), `template-sync` (the ledger rows for #75, #80 and #82).
+- No human setup: the queue is on and the repository allows auto-merge (checked 2026-12-23).
+
+## Live procedure results
+
+Filled in after merge: date, command, result, link.
