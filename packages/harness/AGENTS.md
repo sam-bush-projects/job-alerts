@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`.
 
 ## Commands
 
@@ -28,6 +28,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/` and `test-fixtures/golden-slice/` (one project root per case; its README lists them).
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
+- `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 
 ## Conventions

@@ -29,9 +29,10 @@ None
 
 ## Risks
 
-<!-- Unresolved risks, skipped checks, follow-ups. Or "None". -->
+<!-- The slice size from `pnpm slice:size`; if it is over target or shows a size sign, why the slice is one concern. Then unresolved risks, skipped checks and follow-ups, or "None". -->
 
-None
+- Slice size: <n> core lines
+- None
 
 ## Reviewer checklist
 
