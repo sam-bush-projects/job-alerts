@@ -75,6 +75,8 @@ describe('monorepo-bootstrap', () => {
       `${r.table_name}.${r.column_name}`;
     expect(rows.map(key).sort()).toEqual([
       'alert.created_at',
+      'session.created_at',
+      'sign_in_token.created_at',
       'user.created_at',
       'watch.created_at',
       'watch.updated_at',

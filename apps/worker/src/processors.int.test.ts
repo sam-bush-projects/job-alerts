@@ -6,6 +6,7 @@ import { createDb, eq, schema } from '@job-alerts/db';
 import {
   SCHEDULE_CHECKS_QUEUE,
   SEND_ALERTS_QUEUE,
+  SEND_SIGN_IN_LINK_QUEUE,
   WATCH_CHECK_QUEUE,
   type SendAlertsPayload,
   type WatchCheckPayload,
@@ -16,7 +17,7 @@ import { createPageFetcher } from './fetch/fetch-page.ts';
 import { createEnqueueSendAlerts } from './jobs/enqueue-send-alerts.ts';
 import { createEnqueueWatchCheck } from './jobs/enqueue-watch-check.ts';
 import { createDeliverAlerts } from './notify/deliver-alerts.ts';
-import { createAlertEmailSender } from './notify/send-alert-email.ts';
+import { createAlertEmailSender, createSignInEmailSender } from './notify/send-alert-email.ts';
 import { createRegistry } from './processors.ts';
 import { redisConnectionOptions } from './redis.ts';
 import { startWorkers } from './runtime.ts';
@@ -105,9 +106,15 @@ describe('watch-check', () => {
         appUrl: 'https://app.example.com',
         unsubscribeSecret: 'test-unsubscribe-secret-of-32-characters',
       }),
+      sendSignInEmail: createSignInEmailSender({
+        apiKey: 'test-key',
+        from: 'Job Alerts <alerts@example.com>',
+        fetch: resend,
+      }),
+      appUrl: 'https://app.example.com',
     });
     expect(Object.keys(registry).sort()).toEqual(
-      [SCHEDULE_CHECKS_QUEUE, SEND_ALERTS_QUEUE, WATCH_CHECK_QUEUE].sort(),
+      [SCHEDULE_CHECKS_QUEUE, SEND_ALERTS_QUEUE, SEND_SIGN_IN_LINK_QUEUE, WATCH_CHECK_QUEUE].sort(),
     );
 
     const runtime = await startWorkers({

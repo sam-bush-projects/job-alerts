@@ -15,7 +15,7 @@ import { createEnqueueSendAlerts } from './jobs/enqueue-send-alerts.ts';
 import { createEnqueueWatchCheck } from './jobs/enqueue-watch-check.ts';
 import { registerScheduleChecks } from './jobs/schedule-checks.ts';
 import { createDeliverAlerts } from './notify/deliver-alerts.ts';
-import { createAlertEmailSender } from './notify/send-alert-email.ts';
+import { createAlertEmailSender, createSignInEmailSender } from './notify/send-alert-email.ts';
 import { createRegistry } from './processors.ts';
 import { redisConnectionOptions } from './redis.ts';
 import { registerShutdown, startWorkers } from './runtime.ts';
@@ -40,18 +40,18 @@ for (const queue of queues) {
   queue.on('error', (error) => logger.error({ err: error, queue: queue.name }, 'queue error'));
 }
 
+const resend = { apiKey: env.RESEND_API_KEY, from: env.ALERT_FROM_EMAIL };
 const registry = createRegistry({
   fetchPage: createPageFetcher({ botInfoUrl: env.BOT_INFO_URL }).fetchPage,
   enqueueSendAlerts: createEnqueueSendAlerts(sendAlertsQueue),
   enqueueWatchCheck: createEnqueueWatchCheck(watchCheckQueue),
   deliverAlerts: createDeliverAlerts({
-    sendAlertEmail: createAlertEmailSender({
-      apiKey: env.RESEND_API_KEY,
-      from: env.ALERT_FROM_EMAIL,
-    }),
+    sendAlertEmail: createAlertEmailSender(resend),
     appUrl: env.APP_URL,
     unsubscribeSecret: env.UNSUBSCRIBE_SECRET,
   }),
+  sendSignInEmail: createSignInEmailSender(resend),
+  appUrl: env.APP_URL,
 });
 
 const runtime = await startWorkers({
