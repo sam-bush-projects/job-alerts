@@ -1,0 +1,43 @@
+# Template sync
+
+Which pull requests merged into the template have been ported here (spec: `docs/specs/template-sync.md`). `pnpm template:sync` lists the ones with no row.
+
+Upstream: sam-bush-projects/ai-bootstrap
+Since: 2026-12-13
+
+| Template PR | Status  | Port | Notes                                                                   |
+| ----------- | ------- | ---- | ----------------------------------------------------------------------- |
+| #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                          |
+| #23         | skipped |      | Template-only record: the setup-check AC-7 result.                      |
+| #24         | adapted | #54  |                                                                         |
+| #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.       |
+| #27         | adapted | #55  |                                                                         |
+| #28         | adapted | #52  |                                                                         |
+| #29         | adapted | #53  |                                                                         |
+| #30         | adapted | #56  |                                                                         |
+| #31         | adapted | #61  |                                                                         |
+| #34         | adapted | #61  |                                                                         |
+| #35         | skipped |      | Template-only record: the vertical-slices AC-12 result.                 |
+| #36         | skipped |      | Template-only record: the pre-push-review AC-10 result.                 |
+| #37         | skipped |      | Template-only docs: fixes to its learning-loop and example specs.       |
+| #38         | adapted | #49  |                                                                         |
+| #39         | skipped |      | Template-only record: the agent-commits AC-5 result.                    |
+| #40         | skipped |      | Template-only: the agent-setup spec for bootstrapping new repos.        |
+| #41         | skipped |      | Spec only (`merge-main-before-push`): ported with its first code slice. |
+| #43         | adapted | #56  |                                                                         |
+| #44         | skipped |      | Template-only: `bootstrap.md` for bootstrapping new repos.              |
+| #45         | skipped |      | Template-only record: the agent-setup live results.                     |
+| #46         | adapted | #62  |                                                                         |
+| #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.     |
+| #48         | pending |      | `template-sync` slice 1.                                                |
+| #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.       |
+| #53         | adapted | #62  |                                                                         |
+| #56         | pending |      | `template-sync` slice 2.                                                |
+| #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.         |
+| #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.       |
+| #59         | skipped |      | Template-only docs: the bootstrap prompt.                               |
+| #60         | skipped |      | Spec only (`commit-conventions`): ported with its first code slice.     |
+| #62         | skipped |      | Spec only (`usage-handoff`): ported with its first code slice.          |
+| #65         | skipped |      | This repo already has a merge queue.                                    |
+| #66         | pending |      | `template-sync` slice 3.                                                |
+| #68         | skipped |      | This repo already has a merge queue.                                    |
