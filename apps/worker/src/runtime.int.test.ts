@@ -34,7 +34,7 @@ describe('monorepo-bootstrap', () => {
   });
 
   async function setup(
-    process: (payload: { n: number }) => Promise<void>,
+    process: (payload: { n: number }, deps: Deps, context: { attempt: number }) => Promise<void>,
     concurrency = 1,
     shutdownTimeoutMs?: number,
   ) {
@@ -133,4 +133,19 @@ describe('monorepo-bootstrap', () => {
 
     expect(elapsed).toBeLessThan(2500);
   }, 20_000);
+
+  describe('auth-magic-link', () => {
+    it('AC-19: a processor sees attempt 1, then 2 after a failure', async () => {
+      const attempts: number[] = [];
+      const { queue, events } = await setup(async (_payload, _deps, context) => {
+        attempts.push(context?.attempt);
+        if (attempts.length === 1) throw new Error('first attempt fails');
+      });
+
+      const job = await queue.add('run', { n: 1 }, { attempts: 2 });
+      await job.waitUntilFinished(events, 8000);
+
+      expect(attempts).toEqual([1, 2]);
+    });
+  });
 });

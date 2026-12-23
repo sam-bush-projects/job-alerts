@@ -1,5 +1,9 @@
-import { createAuthToken, hashAuthToken, type SendSignInLinkPayload } from '@job-alerts/shared';
-import { UnrecoverableError } from 'bullmq';
+import {
+  createAuthToken,
+  hashAuthToken,
+  signInTokenState,
+  type SendSignInLinkPayload,
+} from '@job-alerts/shared';
 import { renderSignInEmail } from '../notify/render-sign-in-email.ts';
 import type { SendSignInEmail } from '../notify/send-alert-email.ts';
 import type { Logger } from '../registry.ts';
@@ -14,15 +18,23 @@ export interface SendSignInLinkDeps {
   logger: Logger;
 }
 
-/** A failed send throws, without Resend's message: it can quote the address. */
+/**
+ * A temporary send failure throws, so the job retries with a new token; a permanent one only
+ * warns. Neither carries Resend's message: it can quote the address.
+ */
 export async function processSendSignInLink(
   { signInTokenId }: SendSignInLinkPayload,
-  { store, sendSignInEmail, appUrl, randomBytes, logger }: SendSignInLinkDeps,
-  attempt = 1,
+  { store, sendSignInEmail, appUrl, randomBytes, clock, logger }: SendSignInLinkDeps,
+  attempt: number,
 ): Promise<void> {
   const row = await store.loadSignInToken(signInTokenId);
   if (!row) {
     logger.info({ signInTokenId }, 'send-sign-in-link: row not found, nothing sent');
+    return;
+  }
+  const state = signInTokenState(row, clock());
+  if (state !== 'valid') {
+    logger.info({ signInTokenId, state }, 'send-sign-in-link: link not usable, nothing sent');
     return;
   }
 
@@ -36,6 +48,9 @@ export async function processSendSignInLink(
   });
 
   if (result.ok) return;
-  if (result.permanent) throw new UnrecoverableError('send-sign-in-link: permanent email failure');
+  if (result.permanent) {
+    logger.warn({ signInTokenId }, 'send-sign-in-link: permanent email failure, not retrying');
+    return;
+  }
   throw new Error('send-sign-in-link: temporary email failure');
 }

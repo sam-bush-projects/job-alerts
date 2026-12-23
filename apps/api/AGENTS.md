@@ -18,7 +18,7 @@ pnpm --filter @job-alerts/api test
 - `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
 - `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, HTML pages), `store.ts` (`createPauseWatch`, SQL).
 - `src/watches/`: `routes.ts` (thin plugin: auth hook, JSON-only bodies, `GET/POST /watches`, `PATCH/DELETE /watches/:id`), `watches.ts` (`MAX_WATCHES_PER_USER`, `Authenticate`, `WatchStore`, `toWatch`), `store.ts` (`createWatchStore`, SQL scoped by user id).
-- `src/auth/` (spec `auth-magic-link`): `routes.ts` (`POST /auth/sign-in`, JSON only), `auth.ts` (`AuthStore`, `EnqueueSignInLink`), `store.ts` (`createAuthStore`; its errors drop Drizzle's message). `main.ts` doesn't register it yet.
+- `src/auth/` (spec `auth-magic-link`): `routes.ts` (`POST /auth/sign-in`, JSON only), `auth.ts` (`AuthStore`, `EnqueueSignInLink`, the hourly link limits), `store.ts` (`createAuthStore`; counts and inserts in one locked transaction, returns `null` over a limit; its errors drop Drizzle's message). `main.ts` doesn't register it yet.
 - `src/main.ts`: reads env, creates the logger and database, starts the server, closes on SIGTERM/SIGINT. It registers only unsubscribe (not the watch routes) until `auth-magic-link` adds the rest.
 
 ## Conventions

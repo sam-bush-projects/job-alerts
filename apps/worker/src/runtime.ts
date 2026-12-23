@@ -32,7 +32,8 @@ export async function startWorkers({
           // Retrying cannot fix a bad payload.
           throw new UnrecoverableError(`Invalid payload for queue ${queue}`);
         }
-        await entry.process(parsed.data as never, deps);
+        // Not attemptsMade + 1: this also rises when a stalled job is started again.
+        await entry.process(parsed.data as never, deps, { attempt: job.attemptsStarted });
       },
       { connection, concurrency },
     );
