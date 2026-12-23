@@ -32,7 +32,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run`, with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`).
 - `template-sync.test.ts`: the `template-sync` spec's AC-1, AC-3, AC-4 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
-- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-6, AC-8, and the manifest half of AC-11, so far): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
+- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
 
 ## Conventions
 
