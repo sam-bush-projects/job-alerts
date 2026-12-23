@@ -42,6 +42,7 @@ const app = buildApiApp({
     appUrl: env.APP_URL,
   },
   watchStore: createWatchStore(db),
+  ...(env.TRUST_PROXY === undefined ? {} : { trustProxy: env.TRUST_PROXY }),
 });
 
 await app.listen({ host: env.HOST, port: env.PORT });

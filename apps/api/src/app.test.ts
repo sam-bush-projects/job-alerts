@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createAuthToken, hashAuthToken, type Watch } from '@job-alerts/shared';
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApiApp } from './app.ts';
 import type { AuthStore } from './auth/auth.ts';
 import type { WatchStore } from './watches/watches.ts';
@@ -87,5 +87,36 @@ describe('auth-magic-link', () => {
     const response = await app.inject({ url: '/watches', headers });
 
     expect(response.statusCode).toBe(401);
+  });
+
+  it('AC-16: buildApiApp passes trustProxy through, so the sign-in limit counts the forwarded address', async () => {
+    const createSignInToken = vi.fn<AuthStore['createSignInToken']>(async () => null);
+    const app = buildApiApp({
+      logger: pino({ enabled: false }),
+      clock: () => NOW,
+      unsubscribe: {
+        secret: 'test-unsubscribe-secret-0123456789abcdef',
+        pauseWatch: async () => {},
+      },
+      auth: {
+        store: { createSignInToken } as unknown as AuthStore,
+        enqueueSignInLink: async () => {},
+        appUrl: 'http://app.example.com',
+      },
+      watchStore: {} as WatchStore,
+      trustProxy: '10.0.0.0/8',
+    });
+
+    await app.inject({
+      method: 'POST',
+      url: '/auth/sign-in',
+      remoteAddress: '10.1.2.3',
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+      payload: { email: 'a@example.com' },
+    });
+
+    expect(createSignInToken).toHaveBeenCalledWith(
+      expect.objectContaining({ requestIp: '203.0.113.7' }),
+    );
   });
 });

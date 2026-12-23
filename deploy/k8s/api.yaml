@@ -1,0 +1,105 @@
+# The HTTP API: sign-in, watches and unsubscribe links. It never fetches career pages or sends email.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-alerts-api
+  namespace: job-alerts
+  labels:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: job-alerts
+        app.kubernetes.io/component: api
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: job-alerts
+                    app.kubernetes.io/component: api
+      containers:
+        - name: api
+          image: ghcr.io/sam-bush-projects/job-alerts-api:main
+          # `main` moves, so a restart must pull it again.
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: job-alerts
+          env:
+            - name: HOST
+              value: 0.0.0.0
+            - name: PORT
+              value: '3001'
+            # Proxies whose X-Forwarded-For is believed, so limits count visitors (README.md).
+            - name: TRUST_PROXY
+              value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+          ports:
+            - name: http
+              containerPort: 3001
+          # /healthz touches no database, so an outage doesn't restart the pods.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-alerts-api
+  namespace: job-alerts
+spec:
+  selector:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# No ingressClassName, so the cluster's default controller serves it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: job-alerts-api
+  namespace: job-alerts
+  # TLS with cert-manager: add your issuer here and uncomment `tls` below.
+  # annotations:
+  #   cert-manager.io/cluster-issuer: <your-issuer>
+spec:
+  # tls:
+  #   - hosts: [jobs.samuelbush.me]
+  #     secretName: job-alerts-api-tls
+  rules:
+    - host: jobs.samuelbush.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: job-alerts-api
+                port:
+                  name: http

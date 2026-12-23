@@ -14,7 +14,7 @@ pnpm --filter @job-alerts/api test
 ## Map
 
 - `src/env.ts`: validates the environment (`parseEnv`); errors name variables, never values.
-- `src/app.ts`: `buildApiApp({ logger, clock, unsubscribe, auth, watchStore })` is what `main.ts` runs: the watch routes authenticate by session. It calls `buildApp({ logger, clock, unsubscribe, watches?, auth? })`, which builds Fastify with the request log, the error and not-found handlers, and the routes. Watch routes register only when `watches` is given, sign-in routes only when `auth` is. A 500 logs the error's name, code, route and stack frames, never its message.
+- `src/app.ts`: `buildApiApp({ logger, clock, unsubscribe, auth, watchStore, trustProxy? })` is what `main.ts` runs: the watch routes authenticate by session. It calls `buildApp({ logger, clock, unsubscribe, watches?, auth?, trustProxy? })`, which builds Fastify with the request log, the error and not-found handlers, and the routes. `GET /healthz` (the Kubernetes probes) answers `{"status":"ok"}` without the database or Redis, and is logged at `debug`. `trustProxy` (env `TRUST_PROXY`, comma-separated addresses or CIDR ranges) names the proxies whose `X-Forwarded-For` sets `request.ip`, which the per-IP sign-in limit counts; unset, `request.ip` is the socket address. Watch routes register only when `watches` is given, sign-in routes only when `auth` is. A 500 logs the error's name, code, route and stack frames, never its message.
 - `src/errors.ts`: `errorBody(code, message)`, the one JSON error shape.
 - `src/html.ts`: `page` and `escapeHtml`, for the HTML the link routes answer with.
 - `src/unsubscribe/`: `routes.ts` (thin plugin), `unsubscribe.ts` (token check, its pages), `store.ts` (`createPauseWatch`, SQL).
