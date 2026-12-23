@@ -81,7 +81,7 @@ function parseArgs(argv: string[]): { open: boolean; repo?: string; ledger: stri
 }
 
 /** This project's repository: `--repo`, then `GITHUB_REPOSITORY`, then the `origin` remote. */
-function resolveRepo(flag: string | undefined, { cwd, env }: SyncDeps): string {
+export function resolveRepo(flag: string | undefined, { cwd, env }: SyncDeps): string {
   let repo = flag ?? env.GITHUB_REPOSITORY;
   if (!repo) {
     try {
