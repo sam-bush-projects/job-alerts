@@ -136,7 +136,7 @@ A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker ru
 
 ```text
 apps/
-  web/                 # Next.js dashboard (sign-in, and lists watches so far)
+  web/                 # Next.js dashboard (sign-in, and lists watches with their status so far)
   api/                 # Fastify API
   worker/              # BullMQ worker: fetch, extract, diff, match, email
 packages/
