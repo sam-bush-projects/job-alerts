@@ -123,6 +123,8 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions, one task each.
 - One session per task or slice: write a spec, build one slice, run one retro.
 - A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the approved plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main` (a stacked slice: the previous slice's branch), reads it and builds. The plan is not approved again.
 - Hand off when the slice's PR is open (`open-pr` finishes first), after the context has been summarized, or when it passes half the window. Finish the current step first.
+- No session polls, watches or sleeps on CI: report the PR link and CI state, then stop (`open-pr` step 4).
+- A cloud thread woken by its PR's events may fix, queue and report on that PR only. After a local session ends, a red check is a new session's task.
 
 ## Limits
 
@@ -181,7 +183,7 @@ Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with 
 - `write-spec`: a feature needs a spec. Produces a `draft` from `_template.md`; a human approves it.
 - `implement-spec`: an approved spec is ready to build. Runs the four subagents for one slice per session, opens its PR, and asks before the next slice.
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
-- `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, queues its own PR once its checks pass, or hands it to a human when step 6 stops it.
+- `open-pr`: finished spec work needs a pull request. Opens it from the template, reports its CI state without waiting, handles the reviewer's comment, queues its own PR once its checks pass, or hands it to a human when step 6 stops it.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.
 - `port-template`: a `template-sync` issue is open. Ports one template PR per PR, adapted to this repo, or records why not, in the ledger `docs/template-sync.md`.
 - `retro`: the weekly retro. Collects the week's PR data, finds the root cause of each human fix, writes the lessons into rules, skills and tests.

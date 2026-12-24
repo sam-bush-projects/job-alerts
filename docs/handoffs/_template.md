@@ -20,7 +20,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice <n> of docs/specs/<slug>.md`, in a new session. Add `from branch <branch>` when the work isn't on `main` yet.
+Start line: `Build slice <n> of docs/specs/<slug>.md`, in a new session. Add `from branch <branch>` when the work isn't on `main` yet. If work is uncommitted, add `continue in <worktree path or patch file>`.
 
 Read: <what to read>.
 
