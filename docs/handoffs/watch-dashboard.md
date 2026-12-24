@@ -15,6 +15,7 @@ Approved 2026-12-23 by Sam, before handoffs existed. Slices 1 to 3 were built fr
 - `api-client.ts`: change and delete a watch, `PATCH` and `DELETE /watches/:id`.
 - Edit form, pause and resume, and delete with an in-page confirmation, on each list item.
 - Reuse `applyToList`, `parseKeywords`, `keywordsError` and `Field`, and `useMutation` so that the 401 rule in `providers.tsx` applies.
+- Leftovers from slice 4: a stale "Added <url>." goes when that watch is deleted; a 401 on a change sends no extra `GET /watches`. Left for its own PR, because of the cap: `urlError` in `add-watch-form.tsx` treats any custom schema issue as a username or password.
 
 **Slice 6** (AC-20 to AC-23), estimated 260 lines. Tests in `packages/harness/src/deploy.test.ts`.
 
@@ -32,21 +33,20 @@ Approved 2026-12-23 by Sam, before handoffs existed. Slices 1 to 3 were built fr
 | 1   | merged      | claude/project-thread-qxr4wu | #100 |
 | 2   | merged      | claude/project-thread-qxr4wu | #104 |
 | 3   | merged      | claude/project-thread-qxr4wu | #106 |
-| 4   | in review   | claude/project-thread-qxr4wu |      |
-| 5   | not started |                              |      |
+| 4   | merged      | claude/project-thread-qxr4wu | #109 |
+| 5   | in review   | claude/project-thread-arz7y1 |      |
 | 6   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/watch-dashboard.md`, in a new session, once slice 4's PR has merged.
+Start line: `Build slice 6 of docs/specs/watch-dashboard.md`, in a new session, once slice 5's PR has merged.
 
-Read: the spec (Dashboard section, AC-16 to AC-19 and AC-25), this file, `apps/web/AGENTS.md` and `apps/web/src/dashboard/`.
+Read: the spec (One host for web and API, AC-20 to AC-23, and Dependencies for the `kubernetes-deploy` wording), this file, `docs/specs/kubernetes-deploy.md`, `deploy/k8s/` and `packages/harness/src/deploy.test.ts`.
 
 Lessons:
 
-- Tests count towards the size and take about two thirds of a slice. Ask the `test-writer` for tables and reused helpers.
-- The dashboard has one `role="status"` element, and tests rely on that. Send new messages through it.
-- A busy button gets `aria-disabled` and ignores presses. `disabled` makes Chromium drop the keyboard focus.
-- Include and Exclude are the first two `dd`s of a list item: an AC-2 test reads them by position.
+- Tests count towards the size and take about half of a slice. Ask the `test-writer` for tables and reused helpers.
+- Moving existing code to a new file counts twice. Slice 5 kept `WatchItem` in `dashboard.tsx` to stay under the cap.
+- The web image needs no secret and no API address: the browser calls the API with relative URLs.

@@ -18,10 +18,14 @@ export function Providers({ children }: { children: ReactNode }) {
     // The one rule for a 401 on any query or mutation: drop the loaded data and sign in again.
     const onError = (error: Error, failed?: Query<unknown, unknown, unknown>) => {
       if (!isSignedOut(error)) return;
-      // The failed query is emptied, not removed: the page still on screen would ask for a
-      // removed one again, over and over, until /sign-in has opened.
-      failed?.setState({ data: undefined, errorUpdateCount: 0 });
-      client.removeQueries({ predicate: (query) => query !== failed });
+      // A query the page still shows is emptied, not removed: the page would ask for a removed
+      // one again, over and over, until /sign-in has opened.
+      const shown = (query: Query) => query === failed || query.getObserversCount() > 0;
+      // A reload still open would bring the data back.
+      void client.cancelQueries({ predicate: (query) => query !== failed });
+      for (const query of client.getQueryCache().findAll({ predicate: shown }))
+        query.setState({ data: undefined, errorUpdateCount: 0 });
+      client.removeQueries({ predicate: (query) => !shown(query) });
       client.getMutationCache().clear();
       router.replace('/sign-in');
     };
