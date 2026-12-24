@@ -28,7 +28,7 @@ Since: 2026-12-13
 | #39         | skipped |      | Template-only record: the agent-commits AC-5 result.                              |
 | #40         | skipped |      | Template-only: the agent-setup spec for bootstrapping new repos.                  |
 | #41         | skipped |      | Spec only (`merge-main-before-push`): ported with its first code slice.           |
-| #42         | pending |      | `merge-main-before-push` slice 1; stacked slices get `main` through their parent. |
+| #42         | adapted | #110 | `merge-main-before-push` slice 1; stacked slices get `main` through their parent. |
 | #43         | adapted | #56  |                                                                                   |
 | #44         | skipped |      | Template-only: `bootstrap.md` for bootstrapping new repos.                        |
 | #45         | skipped |      | Template-only record: the agent-setup live results.                               |

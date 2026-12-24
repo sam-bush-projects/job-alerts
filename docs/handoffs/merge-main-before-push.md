@@ -37,9 +37,9 @@ Approved 2026-12-24 by Sam. Answers: as in the spec's Decisions.
 
 ## Slices
 
-| #   | State     | Branch                       | PR  |
-| --- | --------- | ---------------------------- | --- |
-| 1   | in review | claude/project-thread-g99kr3 |     |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | in review | claude/project-thread-g99kr3 | #110 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
