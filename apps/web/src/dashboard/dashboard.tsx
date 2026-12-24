@@ -2,23 +2,35 @@
 
 import type { Watch } from '@job-alerts/shared';
 import { useQuery } from '@tanstack/react-query';
-import { listWatches } from '../api-client.ts';
+import { isSignedOut, listWatches } from '../api-client.ts';
+import { Button } from '../components/ui/button.tsx';
 
 export function Dashboard() {
-  const { data, isPending, refetch } = useQuery({ queryKey: ['watches'], queryFn: listWatches });
+  const { data, error, errorUpdateCount, isFetching, refetch } = useQuery({
+    queryKey: ['watches'],
+    queryFn: listWatches,
+  });
+  const loading = <p role="status">Loading your watches…</p>;
 
-  if (isPending) return <p role="status">Loading your watches…</p>;
+  // A 401 is on its way to /sign-in (see providers.tsx), so it shows neither an error nor data.
+  if (isSignedOut(error)) return loading;
+  // The count, not `error`: a retry clears the error, and the button must stay to keep its focus.
   if (!data)
-    return (
+    return errorUpdateCount === 0 ? (
+      loading
+    ) : (
       <div role="alert">
         <p>We couldn’t load your watches.</p>
-        <button
-          type="button"
-          className="mt-2 rounded border px-4 py-2"
-          onClick={() => void refetch()}
+        <Button
+          variant="outline"
+          className="mt-2"
+          aria-disabled={isFetching}
+          onClick={() => {
+            if (!isFetching) void refetch();
+          }}
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   if (data.length === 0) return <p>You have no watches yet.</p>;

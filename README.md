@@ -136,7 +136,7 @@ A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker ru
 
 ```text
 apps/
-  web/                 # Next.js dashboard (lists watches so far)
+  web/                 # Next.js dashboard (sign-in, and lists watches so far)
   api/                 # Fastify API
   worker/              # BullMQ worker: fetch, extract, diff, match, email
 packages/
@@ -357,7 +357,7 @@ These are on purpose. Don't work around them; if one blocks real work, raise it 
 
 ## Local development
 
-Day-to-day commands, once [Getting started](#getting-started) is done. The dashboard has no sign-in page yet, so until you open an emailed sign-in link it can only say that it couldn't load your watches. [AGENTS.md](AGENTS.md) lists every command.
+Day-to-day commands, once [Getting started](#getting-started) is done. The dashboard opens `/sign-in` until you have opened an emailed sign-in link. [AGENTS.md](AGENTS.md) lists every command.
 
 ```bash
 docker compose up -d --wait         # start Postgres and Redis

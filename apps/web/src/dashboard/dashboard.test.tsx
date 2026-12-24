@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../app/providers.tsx';
 import { Dashboard } from './dashboard.tsx';
 
+// `Providers` reads the router, which exists only inside a running Next.js app.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
 const watch = (n: number, url: string, include: string[], exclude: string[]): Watch => ({
   id: `0198a1b2-c3d4-7e5f-8a9b-00000000000${n}`,
   url,
@@ -109,5 +112,28 @@ describe('watch-dashboard', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
+  });
+
+  it('AC-3: "Try again" keeps keyboard focus while the retry runs and after it fails', async () => {
+    const retry = Promise.withResolvers<Response>();
+    const fetchMock = stubApi(async () => new Response(null, { status: 500 }));
+    open();
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' });
+    fetchMock.mockImplementation(() => retry.promise);
+    button.focus();
+
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'));
+    await userEvent.keyboard('{Enter}');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/load your watches/)).toBeDefined();
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+
+    retry.resolve(new Response(null, { status: 500 }));
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).not.toBe('true'));
+    expect(screen.getByRole('button', { name: 'Try again' })).toBe(button);
+    expect(document.activeElement).toBe(button);
   });
 });
