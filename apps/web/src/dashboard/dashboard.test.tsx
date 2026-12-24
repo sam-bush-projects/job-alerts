@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Watch } from '@job-alerts/shared';
 import { onlineManager } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../app/providers.tsx';
@@ -28,9 +28,10 @@ const watch = (n: number, url: string, include: string[], exclude: string[]): Wa
   },
 });
 
-/** The app's requests use relative URLs; anything but a GET of /watches fails the test. */
-function stubApi(respond: () => Promise<Response>) {
+/** The app's requests use relative URLs; anything but GET (or, with `post`, POST) /watches fails. */
+function stubApi(respond: () => Promise<Response>, post?: () => Promise<Response>) {
   const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+    if (post && input === '/watches' && init?.method === 'POST') return post();
     expect([input, init?.method ?? 'GET']).toEqual(['/watches', 'GET']);
     return respond();
   });
@@ -100,11 +101,17 @@ async function openAtNow(watches: Watch[]) {
     toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
   });
   vi.setSystemTime(NOW);
-  const api = { answer: async () => Response.json(watches) };
-  const fetchMock = stubApi(() => api.answer());
+  const api = {
+    answer: async () => Response.json(watches),
+    post: async () => Response.json(added(), { status: 201 }),
+  };
+  const fetchMock = stubApi(
+    () => api.answer(),
+    () => api.post(),
+  );
   open();
   await tick();
-  return { api, fetchMock, items: screen.getAllByRole('listitem') };
+  return { api, fetchMock, items: screen.queryAllByRole('listitem') };
 }
 
 /** The text under a term such as "Last checked" in one watch's item. */
@@ -115,6 +122,38 @@ function setVisibility(state: DocumentVisibilityState) {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
   document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 }
+
+const NEW_URL = 'https://example.com/new';
+const added = () => checked(9, { lastCheckedAt: null }, { url: NEW_URL, createdAt: ago(0) });
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+const addButton = () => screen.getByRole('button', { name: 'Add watch' });
+const FIELDS = ['Careers page URL', 'Include keywords', 'Exclude keywords'] as const;
+const typed = () => FIELDS.map((label) => field(label).value);
+
+/** Fills the add form, presses "Add watch" and lets the answer arrive. */
+async function add(url = NEW_URL, include = '', exclude = '') {
+  for (const [index, value] of [url, include, exclude].entries()) {
+    fireEvent.change(field(FIELDS[index]!), { target: { value } });
+  }
+  addButton().focus();
+  fireEvent.click(addButton());
+  await tick();
+}
+
+const posts = (fetchMock: ReturnType<typeof stubApi>) =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'POST')
+    .map(([, init]) => ({
+      type: new Headers(init!.headers).get('content-type'),
+      body: JSON.parse(String(init!.body)) as unknown,
+    }));
+
+const links = () => screen.queryAllByRole('link').map((link) => link.textContent);
+
+const describedBy = (input: HTMLElement) =>
+  (input.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent);
 
 describe('watch-dashboard', () => {
   afterEach(() => {
@@ -342,5 +381,191 @@ describe('watch-dashboard', () => {
     expect(router.replace).toHaveBeenCalledWith('/sign-in');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it.each([
+    ['both lists', 'engineer, designer', 'intern', ['engineer', 'designer'], ['intern']],
+    ['no keywords', '', '', [], []],
+    ['blank entries', 'engineer, ,', ' , ', ['engineer'], []],
+  ])('AC-12: with %s, sends 1 POST and lists the new watch first', async (...row) => {
+    const [, include, exclude, sentInclude, sentExclude] = row;
+    const { fetchMock } = await openAtNow([checked(1)]);
+
+    await add(NEW_URL, include, exclude);
+
+    expect(posts(fetchMock)).toEqual([
+      {
+        type: 'application/json',
+        body: { url: NEW_URL, include: sentInclude, exclude: sentExclude },
+      },
+    ]);
+    expect(links()).toEqual([NEW_URL, checked(1).url]);
+    expect(screen.getAllByRole('listitem')[0]!.textContent).toContain('First check due');
+    expect(typed()).toEqual(['', '', '']);
+    expect(screen.getByRole('status').textContent).toBe(`Added ${NEW_URL}.`);
+    expect(document.activeElement).toBe(addButton());
+  });
+
+  it('AC-12: adds the first watch to an empty list, keeping focus on the submitting field', async () => {
+    await openAtNow([]);
+    fireEvent.change(field('Careers page URL'), { target: { value: NEW_URL } });
+    field('Careers page URL').focus();
+
+    fireEvent.submit(field('Careers page URL').form!);
+    await tick();
+
+    expect(links()).toEqual([NEW_URL]);
+    expect(screen.queryByText(/You have no watches yet/)).toBeNull();
+    expect(document.activeElement).toBe(field('Careers page URL'));
+  });
+
+  it('AC-12: a GET that started before the 201 does not remove the new watch', async () => {
+    const { api } = await openAtNow([checked(1)]);
+    const late = Promise.withResolvers<Response>();
+    api.answer = () => late.promise;
+    await tick(MINUTE);
+    api.answer = async () => Response.json([added(), checked(1)]);
+
+    await add();
+    late.resolve(Response.json([checked(1)]));
+    await tick();
+
+    expect(links()).toEqual([NEW_URL, checked(1).url]);
+  });
+
+  it('AC-12: lists the watch once when a reload brought it before the 201', async () => {
+    const { api } = await openAtNow([checked(1)]);
+    const post = Promise.withResolvers<Response>();
+    api.post = () => post.promise;
+    await add(NEW_URL, 'engineer');
+    api.answer = async () => Response.json([added(), checked(1)]);
+    await tick(MINUTE);
+    // The reload leaves the form alone.
+    expect(typed()).toEqual([NEW_URL, 'engineer', '']);
+
+    post.resolve(Response.json(added(), { status: 201 }));
+    await tick();
+
+    expect(links()).toEqual([NEW_URL, checked(1).url]);
+  });
+
+  it('AC-12: keeps the out-of-date notice when the last reload had failed', async () => {
+    const { api } = await openAtNow([checked(1)]);
+    api.answer = async () => new Response(null, { status: 500 });
+    await tick(MINUTE);
+
+    await add();
+
+    expect(links()).toEqual([NEW_URL, checked(1).url]);
+    expect(screen.getByRole('status').textContent).toMatch(/may be out of date/);
+  });
+
+  it('AC-12: keeps the load time, so an add does not make another watch look delayed', async () => {
+    const { api } = await openAtNow([checked(1, { lastCheckedAt: ago(89 * MINUTE) })]);
+    // The reload a minute in never lands, so the list is still the one loaded at NOW.
+    api.answer = () => new Promise<Response>(() => {});
+    await tick(MINUTE + 5 * SECOND);
+
+    await add();
+
+    expect(screen.getAllByRole('listitem')[1]!.textContent).toContain('Working');
+  });
+
+  const URL_RULE = 'Enter a web address that starts with http:// or https://.';
+  const KEYWORD_RULE = 'Each keyword needs a letter or digit, and at most 50 characters.';
+  const tooMany = Array.from({ length: 21 }, (_, n) => `k${n}`).join(',');
+
+  it.each([
+    [0, 'ftp://example.com/jobs', URL_RULE],
+    [0, 'example.com/jobs', URL_RULE],
+    [0, 'https://sam:pw@example.com/jobs', 'Leave out the username and password.'],
+    [0, `https://example.com/${'a'.repeat(2048)}`, 'This address is too long.'],
+    [1, tooMany, 'Use at most 20 keywords.'],
+    [2, tooMany, 'Use at most 20 keywords.'],
+    [1, '+++', KEYWORD_RULE],
+    [2, 'a'.repeat(51), KEYWORD_RULE],
+  ])('AC-13: field %i with bad value %s sends nothing and takes focus', async (at, value, text) => {
+    const { fetchMock } = await openAtNow([checked(1)]);
+    const values: [string, string, string] = [NEW_URL, '', ''];
+    values[at] = value;
+
+    await add(...values);
+
+    const bad = field(FIELDS[at]!);
+    expect(posts(fetchMock)).toEqual([]);
+    expect(bad.getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(bad)).toContain(text);
+    expect(document.activeElement).toBe(bad);
+  });
+
+  it('AC-13: shows every bad field its error and focuses the first', async () => {
+    await openAtNow([checked(1)]);
+
+    await add('nope', tooMany, '+++');
+
+    expect(describedBy(field('Careers page URL'))).toContain(URL_RULE);
+    expect(describedBy(field('Include keywords'))).toEqual(
+      expect.arrayContaining([
+        'Separate keywords with commas. Leave empty to match every job.',
+        'Use at most 20 keywords.',
+      ]),
+    );
+    expect(describedBy(field('Exclude keywords'))).toEqual(
+      expect.arrayContaining(['Jobs with any of these are left out.', KEYWORD_RULE]),
+    );
+    expect(document.activeElement).toBe(field('Careers page URL'));
+  });
+
+  const failed = 'The watch wasn’t added. Try again.';
+  it.each([
+    [
+      'answers 409',
+      async () => Response.json({ error: { code: 'watch_limit_reached' } }, { status: 409 }),
+      'You can have at most 20 watches.',
+    ],
+    ['answers 500', async () => new Response(null, { status: 500 }), failed],
+    ['cannot be reached', async () => Promise.reject(new TypeError('fetch failed')), failed],
+  ])('AC-14: when the API %s, says so and keeps the text', async (_case, respond, text) => {
+    const { api, fetchMock } = await openAtNow([checked(1)]);
+    api.post = respond;
+
+    await add(NEW_URL, 'engineer', 'intern');
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(typed()).toEqual([NEW_URL, 'engineer', 'intern']);
+    expect(links()).toEqual([checked(1).url]);
+
+    // The next submit clears the alert, and a second press while it is open sends nothing.
+    api.post = () => new Promise<Response>(() => {});
+    fireEvent.click(addButton());
+    await tick();
+    fireEvent.click(addButton());
+    await tick();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(posts(fetchMock)).toHaveLength(2);
+    expect(addButton().getAttribute('aria-disabled')).toBe('true');
+    expect(addButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('AC-14: when only the answer is lost, reloads at once and shows the watch once', async () => {
+    const { api } = await openAtNow([checked(1)]);
+    api.post = async () => Promise.reject(new TypeError('fetch failed'));
+    api.answer = async () => Response.json([added(), checked(1)]);
+
+    await add();
+
+    expect(screen.getByRole('alert').textContent).toBe(failed);
+    expect(links()).toEqual([NEW_URL, checked(1).url]);
+  });
+
+  it('AC-26: an add that answers 401 opens /sign-in', async () => {
+    const { api } = await openAtNow([checked(1)]);
+    api.post = async () => new Response(null, { status: 401 });
+
+    await add();
+
+    expect(router.replace).toHaveBeenCalledWith('/sign-in');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
