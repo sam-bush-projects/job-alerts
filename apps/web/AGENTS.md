@@ -15,9 +15,11 @@ pnpm test:e2e                            # Playwright (from root)
 ## Map
 
 - `next.config.ts`: a function of Next's phase. Only development rewrites `/auth`, `/watches`, `/unsubscribe` and `/healthz` to the API on port 3001, so pages must not use those prefixes.
-- `src/app/`: `layout.tsx`, `page.tsx` (`/`), `providers.tsx` (the TanStack Query client and its defaults), `globals.css` (Tailwind).
+- `src/app/`: `layout.tsx`, `page.tsx` (`/`), `sign-in/page.tsx` (`/sign-in`), `providers.tsx` (the TanStack Query client, its defaults and the one 401 rule: drop the loaded data and open `/sign-in`), `globals.css` (Tailwind and the theme tokens).
 - `src/api-client.ts`: requests to the API by relative URL, parsed with the shared schemas. `ApiError` carries the status.
-- `src/dashboard/dashboard.tsx`: the watch list with its loading, error and empty states (spec: `docs/specs/watch-dashboard.md`).
+- `src/dashboard/dashboard.tsx`: the watch list with its loading, error and empty states (spec: `docs/specs/watch-dashboard.md`). `sign-out-button.tsx` beside it.
+- `src/sign-in/sign-in-form.tsx`: the email form and its "Check your email" state.
+- `src/components/ui/`: shadcn/ui components, trimmed to the variants in use.
 
 ## Conventions
 

@@ -24,6 +24,8 @@ pnpm exec playwright install chromium                          # once per machin
 pnpm test:e2e                                                  # Playwright
 ```
 
+Playwright builds the web app and serves it on port 3100, so a running `pnpm dev` isn't used. The build has no API rewrites: a test mocks each request with `page.route`.
+
 ## Integration tests
 
 1. `cp .env.example .env` (once), then `docker compose up -d --wait`.
