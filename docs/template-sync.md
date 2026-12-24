@@ -7,7 +7,7 @@ Since: 2026-12-13
 
 | Template PR | Status  | Port | Notes                                                                           |
 | ----------- | ------- | ---- | ------------------------------------------------------------------------------- |
-| #19         | pending |      | Left out: the bootstrap prompt, README and the `setup-check` draft spec.        |
+| #19         | adapted | #105 | Left out: the bootstrap prompt, README and the `setup-check` draft spec.        |
 | #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                  |
 | #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.            |
 | #23         | skipped |      | Template-only record: the setup-check AC-7 result.                              |
