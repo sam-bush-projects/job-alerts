@@ -22,7 +22,8 @@
       "Edit(.claude/hooks/**)",
       "Edit(.claude/agents/**)",
       "Edit(.github/workflows/**)",
-      "Edit(packages/db/migrations/**)"
+      "Edit(packages/db/migrations/**)",
+      "Bash(pnpm pr:queue:*)"
     ],
     "deny": [
       "Read(**/.env)",

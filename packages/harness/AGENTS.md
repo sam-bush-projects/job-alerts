@@ -34,8 +34,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `models.ts`: `checkModels`: the Agents table in `docs/models.md` against the agent files' `model` and `effort`, and `--model` and `--effort` in Claude workflows.
 - `models.test.ts`: the `model-selection` spec's AC-1 to AC-4 (AC-5 is a live procedure).
 - `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
-- `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents may not run it until the spec's slice 2 changes the rules.
-- `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-3, with a fake `gh`.
+- `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it only when the human asked for that PR.
+- `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4, with a fake `gh`.
+- `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5: the rule texts in `AGENTS.md`, `open-pr` and the PR template, and the `ask` rule in `.claude/settings.json`.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
 
