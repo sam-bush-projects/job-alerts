@@ -59,6 +59,7 @@ Since: 2026-12-13
 | #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.               |
 | #80         | adapted | #99  | `agent-queue` slice 2.                                                            |
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                         |
+| #82         | adapted | #118 | `agent-queue` slice 4. Also closes the flag-before-name gap.                      |
 | #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                           |
 | #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
 | #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |

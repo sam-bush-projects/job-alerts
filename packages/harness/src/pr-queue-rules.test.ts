@@ -1,4 +1,5 @@
-/** Spec: docs/specs/agent-queue.md (AC-5): the rule texts and settings. */
+/** Spec: docs/specs/agent-queue.md (AC-5, AC-6): rule texts, settings and `guard-merge`. */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,25 @@ const has = (text: string, ...phrases: RegExp[]) => {
 const agents = read('AGENTS.md');
 const skill = read('.claude/skills/open-pr/SKILL.md');
 const step6 = flat(/^6\. [\s\S]*?(?=^7\. )/m.exec(skill)?.[0] ?? '');
+
+/** Runs the hook as Claude Code does. An empty reason means the command is allowed. */
+function guardMerge(command: string) {
+  const res = spawnSync('node', [join(REPO_ROOT, '.claude/hooks/guard-merge.ts')], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  expect(res.status, res.stderr).toBe(0);
+  if (!res.stdout.trim()) return { decision: 'allow', reason: '' };
+  const { hookSpecificOutput: out } = JSON.parse(res.stdout) as {
+    hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string };
+  };
+  return { decision: out.permissionDecision, reason: out.permissionDecisionReason };
+}
+
+const PULL = 'repos/o/r/pulls/7';
+const mutation = (name: string) =>
+  `gh api graphql -f query='mutation { ${name}(input: {pullRequestId: "x"}) { clientMutationId } }'`;
 
 describe('agent-queue', () => {
   it('AC-5: AGENTS.md Boundaries allow queueing its own PR, any other only when asked', () => {
@@ -112,10 +132,18 @@ describe('agent-queue', () => {
         '`packages/harness/`',
         '`packages/retro/src/core-lines.ts`',
         '`package.json`',
+        '`eslint.config.js`',
+        '`vitest.config.ts`',
+        '`vitest.workspace-projects.ts`',
+        '`tsconfig.json`',
+        '`tsconfig.base.json`',
       ]) {
         expect(line).toContain(path);
       }
-      has(line, /`check`, `pr:queue` and `slice:size` scripts/);
+      has(
+        line,
+        /`check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue` and `slice:size` scripts/,
+      );
       has(line, /Limits, Guardrails, Boundaries (and|or) Pull requests rules in `AGENTS.md`/);
     }
   });
@@ -210,14 +238,84 @@ describe('agent-queue', () => {
       permissions: { ask: string[]; allow: string[] };
       sandbox: { excludedCommands: string[] };
     };
-    expect(permissions.ask).toContain('Bash(pnpm pr:queue:*)');
+    const commands = [
+      'pnpm pr:queue',
+      'pnpm run pr:queue',
+      'node packages/harness/src/bin/pr-queue.ts',
+    ];
+    for (const command of commands) expect(permissions.ask).toContain(`Bash(${command}:*)`);
     /** True if a permission rule or excluded-command pattern matches the command. */
     const covers = (rule: string) => {
       if (rule === 'Bash') return true;
       const pattern = (/^Bash\((.*)\)$/.exec(rule)?.[1] ?? rule).replace(/:\*$/, '*');
       const literal = pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
-      return new RegExp(`^${literal.join('.*')}$`).test('pnpm pr:queue 7');
+      const regex = new RegExp(`^${literal.join('.*')}$`);
+      return commands.some((command) => regex.test(`${command} 7`));
     };
     expect([...permissions.allow, ...sandbox.excludedCommands].filter(covers)).toEqual([]);
+  });
+
+  it.each([
+    mutation('enqueuePullRequest'),
+    mutation('enablePullRequestAutoMerge'),
+    mutation('dequeuePullRequest'),
+    mutation('disablePullRequestAutoMerge'),
+    'gh api -X PUT repos/o/r/pulls/$N/merge',
+    `gh api -X PUT ${PULL}/ccr/auto_merge -f merge_method=squash`,
+    `gh api ${PULL}/ccr/auto_merge -f merge_method=squash`,
+    `gh api --method DELETE ${PULL}/ccr/auto_merge`,
+    `gh api ${PULL}/ccr/auto_merge`,
+    'gh pr merge 7 --squash',
+    'gh pr --squash 3 merge',
+    'gh pr -s 3 merge',
+    'gh --squash 3 pr merge',
+    // Denied today: reading flags as `gh` does must not let these through.
+    'gh pr --squash merge 3',
+    'gh --admin pr merge 3',
+  ])('AC-6: guard-merge denies `%s` and points to pnpm pr:queue', (command) => {
+    const { decision, reason } = guardMerge(command);
+    expect(decision).toBe('deny');
+    has(
+      reason,
+      /merging is a human step/i,
+      /to queue a PR these rules allow, run `pnpm pr:queue <n>`/i,
+    );
+  });
+
+  const never = /Agents never merge, enable auto-merge, approve a PR, push to main or force-push/;
+  const label = /adding the migration-reviewed label is a human step/;
+  it.each<[string, RegExp]>([
+    ['gh pr review 3 --approve', never],
+    ['gh pr --approve 3 review', never],
+    ['gh pr -a 3 review', never],
+    ['gh --approve 3 pr review', never],
+    ['git push origin main', never],
+    ['gh pr edit 3 --add-label migration-reviewed', label],
+    ['gh pr --draft 3 edit --add-label migration-reviewed', label],
+    ['gh pr --add-label migration-reviewed edit 3', label],
+    ['gh --draft 3 issue edit 3 --add-label migration-reviewed', label],
+    ['gh label --force 3 create migration-reviewed', label],
+  ])('AC-6: guard-merge denies `%s` without naming pnpm pr:queue', (command, expected) => {
+    const { decision, reason } = guardMerge(command);
+    expect(decision).toBe('deny');
+    expect(reason).toMatch(expected);
+    expect(reason).not.toContain('pr:queue');
+  });
+
+  it.each([
+    'pnpm pr:queue 7',
+    'pnpm pr:queue 7 --repo o/r',
+    'git commit -m "docs: never gh pr --squash 3 merge"',
+    `gh pr comment 7 --body "enqueuePullRequest and ${PULL}/ccr/auto_merge are denied"`,
+    'grep -rn "enqueuePullRequest" .claude/hooks',
+    'gh pr --repo o/r view 7 --json title',
+    'gh pr -R o/r checks --watch 7',
+    'gh pr list --state merged',
+    'gh pr --draft create --title x --body merge',
+    'gh pr review --comment 7 --body "approve after CI"',
+    'gh pr edit 7 --remove-label migration-reviewed',
+    `gh api ${PULL}`,
+  ])('AC-6: guard-merge allows `%s`', (command) => {
+    expect(guardMerge(command)).toEqual({ decision: 'allow', reason: '' });
   });
 });

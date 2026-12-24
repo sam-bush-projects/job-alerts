@@ -174,6 +174,9 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** No queue call was made, so the PR page has nothing to show. */
+class NotSentError extends Error {}
+
 /** Turns on auto-merge. Throws unless the call is known to have worked. */
 async function turnOnAutoMerge(
   gh: SyncDeps['gh'],
@@ -192,7 +195,8 @@ async function turnOnAutoMerge(
     // This route takes no head commit, so read it again first.
     const now = await readPull(gh, path).catch(() => null);
     if (now?.head.sha !== pr.head.sha) throw refused;
-    if (!method) throw new Error('the merge_queue rule names no merge method', { cause: refused });
+    if (!method)
+      throw new NotSentError('the merge_queue rule names no merge method', { cause: refused });
     const field = `merge_method=${method.toLowerCase()}`;
     await gh(['api', '-X', 'PUT', `${path}/ccr/auto_merge`, '-f', field]);
     return;
@@ -222,6 +226,7 @@ async function enqueue(
   try {
     await turnOnAutoMerge(gh, path, pr, method);
   } catch (error) {
+    if (error instanceof NotSentError) throw error;
     const message = errorText(error);
     if (/already.*queue/is.test(message)) return alreadyQueued(number);
     // After a 5xx the call may have worked, so "not queued" could be false.

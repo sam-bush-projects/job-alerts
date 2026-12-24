@@ -405,6 +405,14 @@ describe('agent-queue', () => {
     expect(r.stderr).toContain(cause);
   });
 
+  it('AC-4: a queue rule with no merge method gives only that reason after a 403', async () => {
+    const r = await queue((d) => void (d.rules.at(-1)!.parameters = {}), { graphql: refused403 });
+    expectError(r, 'graphql');
+    expect(r.stderr).toMatch(/merge method/);
+    // Nothing was sent, so there is nothing to check on the PR page.
+    expect(r.stderr).not.toContain('check the PR page');
+  });
+
   it.each(['', '0', 'abc', '7 8', '7 --repo', '7 --repo x'])(
     'AC-4: rejects the arguments "%s" without calling gh',
     async (args) => {

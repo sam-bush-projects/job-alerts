@@ -42,7 +42,7 @@ Approved 2026-12-24 by Sam. Answers: as in the spec's Decisions. It covers slice
 
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
-| 1   | in review   | claude/project-thread-42sske | #117 |
+| 1   | merged      | claude/project-thread-42sske | #117 |
 | 2   | not started |                              |      |
 | 3   | not started |                              |      |
 
