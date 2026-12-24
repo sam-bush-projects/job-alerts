@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import type { Watch } from '@job-alerts/shared';
+import { onlineManager } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../app/providers.tsx';
 import { Dashboard } from './dashboard.tsx';
@@ -42,6 +44,7 @@ const open = () =>
 describe('watch-dashboard', () => {
   afterEach(() => {
     cleanup();
+    onlineManager.setOnline(true);
     vi.unstubAllGlobals();
   });
 
@@ -60,7 +63,9 @@ describe('watch-dashboard', () => {
       expect(link.getAttribute('href')).toBe(url);
       expect(link.textContent).toBe(url);
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-      for (const keyword of [...include, ...exclude]) expect(item.textContent).toContain(keyword);
+      const [included, excluded] = within(item).getAllByRole('definition');
+      expect(included!.textContent).toBe(include.join(', '));
+      expect(excluded!.textContent).toBe(exclude.join(', '));
     }
   });
 
@@ -85,12 +90,24 @@ describe('watch-dashboard', () => {
     expect(await screen.findByText(failure)).toBeDefined();
     expect(screen.queryByText(/You have no watches yet/)).toBeNull();
     const before = fetchMock.mock.calls.length;
-    screen.getByRole('button', { name: 'Try again' }).click();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(fetchMock).toHaveBeenCalledTimes(before + 1);
     expect(await screen.findByText(failure)).toBeDefined();
     expect(screen.queryByText(/You have no watches yet/)).toBeNull();
+  });
+
+  it('AC-3: "Try again" still answers while the browser is offline', async () => {
+    const fetchMock = stubApi(async () => Promise.reject(new TypeError('fetch failed')));
+    open();
+    await screen.findByText(/load your watches/);
+    onlineManager.setOnline(false);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
   });
 });

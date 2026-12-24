@@ -9,7 +9,13 @@ export function Providers({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
+          // 'always': offline, a request fails and says so instead of waiting for a connection.
+          queries: {
+            networkMode: 'always',
+            retry: false,
+            refetchOnWindowFocus: false,
+            refetchOnReconnect: false,
+          },
         },
       }),
   );
