@@ -64,7 +64,7 @@ Today an agent could merge on its own. It uses the owner's `gh` login, and the `
 - `gh pr merge` with any flags, including `--auto` and `--admin`, and flags placed before `merge` (`gh pr --repo x/y merge 5`).
 - `gh api` calls to a merge endpoint (`…/pulls/<n>/merge`, `…/merges`) and the GraphQL `mergePullRequest` and `enablePullRequestAutoMerge` mutations.
 - `gh pr review --approve`.
-- `gh api` calls that name `enqueuePullRequest`, and any method (`DELETE` too) on a `…/pulls/<n>/ccr/auto_merge` path (`agent-queue`).
+- `gh api` calls that name `enqueuePullRequest`, `dequeuePullRequest` or `disablePullRequestAutoMerge`, and any method (`DELETE` too) on a `…/pulls/<n>/ccr/auto_merge` path (`agent-queue`).
 - Each `gh` denial also when a flag `gh` doesn't know sits before the command name and takes the next word (`gh pr --squash 3 merge`, `gh pr -s 3 merge`, `gh --squash 3 pr merge`).
 - `git push` to `main` (by name, as `HEAD:main`, or as a refspec to `refs/heads/main`), and any `git push` with `--force`, `-f`, `--force-with-lease` or `--mirror`.
 - `git push --delete` of `main`, and `git push --all` (it pushes `main` too).

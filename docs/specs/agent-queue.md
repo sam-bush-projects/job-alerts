@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -71,7 +71,7 @@ It then calls GitHub's `enablePullRequestAutoMerge` mutation with the head commi
 - **It stays in the sandbox.** The template runs it outside. Here `gh` already works inside: `api.github.com` is allowed and the `gh` login isn't hidden. `pnpm pr:queue` joins only the `ask` rules, so a local session prompts the human each time. Cloud threads don't load these settings; there the rule text and the script's checks apply.
 - **`guard-merge`** also denies `gh api` calls to `…/auto_merge`. The template's guard already did.
 
-**`guard-merge`.** `gh api` calls that name `enqueuePullRequest`, and any method on a `…/pulls/<n>/ccr/auto_merge` path, are denied. `DELETE` too: taking a PR out of the queue is a human step. `gh` skips the word after a flag it doesn't know (`-x`, or `--word` without `=`) when it looks for the command name, so `gh pr --squash 3 merge`, `gh pr -s 3 merge` and `gh --squash 3 pr merge` merge. The guard checks both that reading and the plain one, for merging, approving and the label, so nothing it denied before passes. Merging, auto-merge and queueing get one reason: "merging is a human step; see AGENTS.md Pull requests. To queue a PR these rules allow, run `pnpm pr:queue <n>`. Never merge or queue a PR any other way." The reasons for approving, pushing and the label don't change. A query read from a file (`-F query=@file`, `--input`) is still not recognised.
+**`guard-merge`.** `gh api` calls that name `enqueuePullRequest`, and any method on a `…/pulls/<n>/ccr/auto_merge` path, are denied. `DELETE` and the `dequeuePullRequest` and `disablePullRequestAutoMerge` mutations too: taking a PR out of the queue is a human step. `gh` skips the word after a flag it doesn't know (`-x`, or `--word` without `=`) when it looks for the command name, so `gh pr --squash 3 merge`, `gh pr -s 3 merge` and `gh --squash 3 pr merge` merge. The guard checks both that reading and the plain one, for merging, approving and the label, so nothing it denied before passes. Merging, auto-merge and queueing get one reason: "merging is a human step; see AGENTS.md Pull requests. To queue a PR these rules allow, run `pnpm pr:queue <n>`. Never merge or queue a PR any other way." The reasons for approving, pushing and the label don't change. A query read from a file (`-F query=@file`, `--input`) is still not recognised.
 
 **Known gaps**, added to `AGENTS.md` Guardrails:
 
@@ -120,4 +120,5 @@ Slices 1, 2 and 4 match template PRs #75, #80 and #82. Slice 3 was added on 2026
 
 ## Live procedure results
 
-Filled in after merge: date, command, result, link.
+- AC-7, queueing: done 2026-12-24, in a cloud thread, at Sam's request. `pnpm pr:queue 99` → `pr-queue: queued #99 at 15d9984`, exit 0. The timeline shows `added_to_merge_queue` at 04:08 UTC, and it landed on `main` at 04:09 UTC as `71cfa42` (https://github.com/sam-bush-projects/job-alerts/pull/99).
+- AC-7, draft PR: done 2026-12-24, in a cloud thread. `pnpm pr:queue 118` on slice 4's own draft PR → exit 1, with `pr-queue: not queued: the PR is a draft` and one line for each unfinished or missing check. Auto-merge stayed off (https://github.com/sam-bush-projects/job-alerts/pull/118).

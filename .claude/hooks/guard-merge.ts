@@ -249,6 +249,10 @@ function fieldReadsFile(args: string[]): boolean {
 const API_FIELD_FLAG = /^(?:-[fF]|--field|--raw-field|--input)(?:=|$)|^-[fF]./s;
 const API_INPUT_FLAG = /^--input(?:=|$)/;
 
+/** GraphQL mutations that merge a PR, queue it or take it out of the queue. */
+const QUEUE_MUTATION =
+  /mergePullRequest|(?:enable|disable)PullRequestAutoMerge|(?:en|de)queuePullRequest/;
+
 /** `-x` or `--word` without `=`: `gh` takes the next word as its value when it doesn't know the flag. */
 const BARE_FLAG = /^(?:-[^-=]|--[^=]+)$/;
 
@@ -297,7 +301,7 @@ function ghReasonFor(pos: string[], args: string[]): string | undefined {
     if (
       paths.some(
         (p) =>
-          /\/pulls\/\d+\/merge\b/.test(p) ||
+          /\/pulls\/[^/]+\/merge\b/.test(p) ||
           /\/merges\b/.test(p) ||
           /\/pulls\/[^/]+\/ccr\/auto_merge\b/.test(p),
       )
@@ -319,8 +323,7 @@ function ghReasonFor(pos: string[], args: string[]): string | undefined {
       )
         return LABEL_DENY_REASON;
     }
-    if (args.some((a) => /mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest/.test(a)))
-      return MERGE_DENY_REASON;
+    if (args.some((a) => QUEUE_MUTATION.test(a))) return MERGE_DENY_REASON;
   }
   return undefined;
 }

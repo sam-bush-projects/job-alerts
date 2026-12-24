@@ -94,7 +94,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`context-budget`](context-budget.md)                 | Foundations | harness                   | approved (slice 1 of 3 done)                                                   |
 | [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro            | approved                                                                       |
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |
-| [`agent-queue`](agent-queue.md)                       | Foundations | harness                   | approved (slice 4 pending)                                                     |
+| [`agent-queue`](agent-queue.md)                       | Foundations | harness                   | implemented                                                                    |
 | [`model-selection`](model-selection.md)               | Foundations | harness                   | implemented                                                                    |
 | [`session-per-slice`](session-per-slice.md)           | Foundations | harness                   | approved (AC-6 pending after merge)                                            |
 | [`template-sync`](template-sync.md)                   | Foundations | harness                   | implemented                                                                    |

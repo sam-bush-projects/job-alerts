@@ -258,6 +258,9 @@ describe('agent-queue', () => {
   it.each([
     mutation('enqueuePullRequest'),
     mutation('enablePullRequestAutoMerge'),
+    mutation('dequeuePullRequest'),
+    mutation('disablePullRequestAutoMerge'),
+    'gh api -X PUT repos/o/r/pulls/$N/merge',
     `gh api -X PUT ${PULL}/ccr/auto_merge -f merge_method=squash`,
     `gh api ${PULL}/ccr/auto_merge -f merge_method=squash`,
     `gh api --method DELETE ${PULL}/ccr/auto_merge`,
