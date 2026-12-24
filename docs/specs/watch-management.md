@@ -58,6 +58,7 @@ A new watch is therefore checked within about a minute, with no separate trigger
 - `url` must be http(s), at most 2048 characters, without a username or password. The keyword rules are `watchKeywordsSchema`. The worker still refuses private addresses when it fetches.
 - Every query is scoped to the signed-in user. Another user's watch answers 404, the same as one that doesn't exist.
 - The user comes from an injected `authenticate(request)`, which `auth-magic-link` will implement. Until it exists, the API's `main.ts` registers only the unsubscribe routes (the same approach as `watch-check` Decision 5).
+- **Flood limit:** at most 120 requests per client IP (per /64 for IPv6) in a fixed one-minute window across all `/watches` routes, counted in each API process's memory. The window starts at the IP's first request. It is checked before the session, so over it the answer is 429 and nothing reads the database. Its count is separate from the one on `/auth/*`.
 - Errors are `{ error: { code, message } }`.
 - Deleting a watch also deletes its postings and alerts (existing cascades).
 
@@ -100,6 +101,7 @@ Test file: `apps/api/src/watches/routes.test.ts` (Fastify `inject`), except AC-1
 - **AC-15:** Given a watch, when it is patched with `paused: true`, then `pausedAt` is set. Patched again with `paused: true`, `pausedAt` keeps its first value. Patched with `paused: false`, `pausedAt` is null and `baselinedAt` is unchanged.
 - **AC-16:** Given a watch with postings and alerts, when it is deleted, then the answer is 204 and no watch, posting or alert rows remain for it.
 - **AC-17:** Given a patch that contains `url`, when sent, then the answer is 400 and the watch is unchanged.
+- **AC-24:** Given 120 requests to `/watches` routes from one client IP in its current one-minute window, signed in or not, when that IP sends a 121st to any of them in that window, then the answer is 429 in the error shape with code `too_many_requests` and a `retry-after` header, and neither `authenticate` nor the store is called. Another IP is still served, and so is the first IP one minute later.
 
 ### Unsubscribe
 
@@ -117,11 +119,22 @@ Test file: `apps/api/src/unsubscribe/routes.test.ts`
 
 ## Delivery
 
-Three pull requests, each useful alone: (1) scheduling and `watch:add`, which is all M1 needs; (2) `apps/api` with unsubscribe; (3) the watch routes.
+Three pull requests, each useful alone: (1) scheduling and `watch:add`, which is all M1 needs; (2) `apps/api` with unsubscribe; (3) the watch routes. They merged before specs had slices, so slices 1 to 5 below only group their criteria. Slice 6 came later, in its own pull request.
+
+## Slices
+
+| #   | ACs                               | What ships                                                                 | Est. core lines |
+| --- | --------------------------------- | -------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-2, AC-3, AC-4, AC-5      | Walking skeleton: the scheduler queues a check for each due watch.         | 300             |
+| 2   | AC-6, AC-7, AC-8, AC-9, AC-23     | Requeue after a crash, `pnpm watch:add` and the first real alert (manual). | 300             |
+| 3   | AC-18, AC-19, AC-20, AC-21, AC-22 | `apps/api` with the unsubscribe routes.                                    | 400             |
+| 4   | AC-10, AC-11, AC-12, AC-13        | Create and list watches, signed in only.                                   | 300             |
+| 5   | AC-14, AC-15, AC-16, AC-17        | Edit, pause and delete, scoped to the user.                                | 300             |
+| 6   | AC-24                             | Flood limit on the watch routes.                                           | 100             |
 
 ## Decisions
 
-Resolved with the product owner on 2026-12-13 (the drafted defaults were accepted).
+Decisions 1 to 7 were resolved with the product owner on 2026-12-13 (the drafted defaults were accepted).
 
 1. **Every page is checked every 30 minutes.** It's one constant; v1 makes it a per-watch setting (AC-2).
 2. **A watch's URL can't be edited.** A new URL needs a new baseline, so the user deletes the watch and adds another (AC-17).
@@ -130,6 +143,8 @@ Resolved with the product owner on 2026-12-13 (the drafted defaults were accepte
 5. **Jobs posted while a watch was paused count as new on resume**, so matching ones arrive in one email. Alerts left unsent at the pause go out too.
 6. **One scheduling job reads the database**, not one BullMQ repeatable job per watch as the plan's stack table says. Per-watch schedules would need Redis and Postgres kept in step on every create, pause and delete.
 7. **`APP_URL` points at the API until the web app exists.** Once `apps/web` exists, it forwards `/unsubscribe/*` to the API.
+
+8. **`@fastify/rate-limit` for the flood limit** (AC-24), as on the sign-in routes (`auth-magic-link` Decision 5). Sam approved it and the 120 on 2026-12-24, to fix CodeQL's "Missing rate limiting" alert. It counts in memory, so each API replica allows its own 120, and a burst across the end of a window can briefly double that. 120 is twice the sign-in limit, to leave room for the dashboard's requests.
 
 ## Open questions
 

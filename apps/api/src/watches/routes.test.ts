@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { NewWatch, Watch, WatchPatch } from '@job-alerts/shared';
 import pino from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildApp } from '../app.ts';
+import type { AuthStore } from '../auth/auth.ts';
+import { authRoutes } from '../auth/routes.ts';
 import { MAX_WATCHES_PER_USER, type Authenticate, type WatchStore } from './watches.ts';
 
 const T1 = new Date('2026-12-01T10:00:00.000Z');
@@ -90,6 +92,43 @@ function expectErrorShape(body: string, code: string) {
   const parsed = JSON.parse(body) as { error: { code: unknown; message: unknown } };
   expect(parsed.error.code).toBe(code);
   expect(typeof parsed.error.message).toBe('string');
+}
+
+/**
+ * setup() with Date frozen, after one client IP has made 120 requests spread over the watch routes,
+ * signed in and not. The first opens the window; the other 119 come 30 seconds later.
+ */
+async function flood(ip = '203.0.113.7') {
+  // The flood limit counts by Date.now; everything else keeps real timers.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const context = setup();
+  // Only to show that /auth/* keeps its own count. Sign-out without a cookie calls no store.
+  context.app.register(authRoutes, {
+    store: {} as AuthStore,
+    enqueueSignInLink: async () => {},
+    appUrl: 'http://app.example.com',
+    clock: () => T1,
+  });
+  const id = randomUUID();
+  const routes = [
+    { method: 'GET', url: '/watches' },
+    { method: 'POST', url: '/watches', payload: VALID },
+    { method: 'PATCH', url: `/watches/${id}`, payload: { paused: true } },
+    { method: 'DELETE', url: `/watches/${id}` },
+  ] as const;
+  const send = (route: (typeof routes)[number], remoteAddress = ip, headers = {}) =>
+    context.app.inject({ ...route, remoteAddress, headers });
+
+  const statuses: number[] = [];
+  for (let i = 0; i < 120; i++) {
+    if (i === 1) vi.advanceTimersByTime(30_000);
+    // Four signed in, then four not, so every route is sent both ways.
+    const headers = i % 8 < 4 ? asAlice : {};
+    statuses.push((await send(routes[i % 4]!, ip, headers)).statusCode);
+  }
+  expect(statuses).not.toContain(429);
+  return { ...context, ip, routes, send };
 }
 
 describe('watch-management', () => {
@@ -334,5 +373,53 @@ describe('watch-management', () => {
     const output = chunks.join('');
     expect(output.length).toBeGreaterThan(0);
     expect(output).not.toContain(secret);
+  });
+
+  it('AC-24: the 121st watch request in a minute from one IP gets 429 on any watch route', async () => {
+    const { app, ip, routes, send, authCalls, storeCalls } = await flood();
+    const authBefore = authCalls.length;
+    const storeBefore = storeCalls.length;
+
+    for (const headers of [asAlice, {}]) {
+      for (const route of routes) {
+        const response = await send(route, ip, headers);
+        expect(response.statusCode, `${route.method} ${route.url}`).toBe(429);
+        expectErrorShape(response.body, 'too_many_requests');
+        expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+      }
+    }
+
+    expect(authCalls).toHaveLength(authBefore);
+    expect(storeCalls).toHaveLength(storeBefore);
+    const probe = await app.inject({ method: 'GET', url: '/healthz', remoteAddress: ip });
+    expect(probe.statusCode).toBe(200);
+    const signOut = await app.inject({
+      method: 'POST',
+      url: '/auth/sign-out',
+      remoteAddress: ip,
+    });
+    expect(signOut.statusCode).toBeLessThan(400);
+  });
+
+  it('AC-24: another IP is still served, and so is the first IP one minute after its first request', async () => {
+    const { ip, routes, send } = await flood();
+    const list = () => send(routes[0], ip, asAlice);
+    expect((await list()).statusCode).toBe(429);
+
+    expect((await send(routes[0], '198.51.100.9', asAlice)).statusCode).toBe(200);
+    // 30 seconds have passed since the window opened.
+    vi.advanceTimersByTime(29_999);
+    expect((await list()).statusCode).toBe(429);
+    vi.advanceTimersByTime(1);
+    expect((await list()).statusCode).toBe(200);
+  });
+
+  it('AC-24: IPv6 addresses in one /64 share the limit, and another /64 is still served', async () => {
+    const { routes, send } = await flood('2001:db8:1:2::1');
+
+    const neighbour = await send(routes[0], '2001:db8:1:2:ffff:ffff:ffff:ffff', asAlice);
+    expect(neighbour.statusCode).toBe(429);
+    const other = await send(routes[0], '2001:db8:1:3::1', asAlice);
+    expect(other.statusCode).toBe(200);
   });
 });
