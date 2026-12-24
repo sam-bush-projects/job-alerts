@@ -1,11 +1,49 @@
-// Handoff rules (docs/specs/session-per-slice.md): each `docs/handoffs/<slug>.md` names an existing
-// spec and has its three sections. `session-per-slice.test.ts` runs the check in `pnpm check`.
+// Handoff rules (docs/specs/session-per-slice.md): each `docs/handoffs/<slug>.md` names the spec
+// `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's.
+// `session-per-slice.test.ts` runs the check in `pnpm check`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { parseFrontmatter } from './frontmatter.ts';
-import { section } from './specs.ts';
+import { section, table } from './specs.ts';
 
 const SECTIONS = ['Plan', 'Slices', 'Next session'];
+const STATES = ['not started', 'in progress', 'in review', 'merged'];
+/** A spec file, so not `README.md` or `_template.md`. */
+const SPEC_PATH = /^docs\/specs\/[a-z0-9-]+\.md$/;
+
+type Rows = Record<string, string>[];
+
+/** The problem with a handoff's `spec:`, or undefined. Only the first one is reported. */
+function specProblem(root: string, file: string, spec: string): string | undefined {
+  if (spec === '') return 'frontmatter `spec:` is missing or empty';
+  if (!SPEC_PATH.test(spec)) return `spec: ${spec} is not a docs/specs/<name>.md file`;
+  if (!existsSync(join(root, spec))) return `spec file ${spec} does not exist`;
+  if (posix.basename(spec) !== file) return `file name differs from its spec's, ${spec}`;
+  return undefined;
+}
+
+const numbers = (rows: Rows) =>
+  rows
+    .map((row) => row['#'] ?? '')
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    .join(', ');
+
+/** One problem per row rule that the handoff's slice table breaks. */
+function rowProblems(rows: Rows): string[] {
+  const problems: string[] = [];
+  for (const row of rows) {
+    const state = row['State'] ?? '';
+    if (!STATES.includes(state)) {
+      problems.push(`slice ${row['#']}: unknown state "${state}"`);
+    } else if ((state === 'in review' || state === 'merged') && !row['Branch']) {
+      problems.push(`slice ${row['#']}: \`${state}\` with no branch`);
+    }
+  }
+  if (rows.filter((row) => row['State'] === 'in progress').length > 1) {
+    problems.push('more than one slice is `in progress`');
+  }
+  return problems;
+}
 
 /**
  * One `handoffs: docs/handoffs/<file>: <problem>` message per problem in the handoffs of the
@@ -27,11 +65,23 @@ export function checkHandoffs(root: string): string[] {
       fail('frontmatter is missing or is not flat `key: value` lines');
       continue;
     }
-    if (spec === '') fail('frontmatter `spec:` is missing or empty');
-    else if (!existsSync(join(root, spec))) fail(`spec file ${spec} does not exist`);
+    const problem = specProblem(root, file, spec);
+    if (problem) fail(problem);
     for (const name of SECTIONS) {
       if (section(text, name).trim() === '') fail(`missing section "${name}"`);
     }
+    // A missing Slices section is already reported, so it has no table to check.
+    if (section(text, 'Slices').trim() === '') continue;
+    const rows = table(section(text, 'Slices'));
+    if (!problem) {
+      const planned = table(section(readFileSync(join(root, spec), 'utf8'), 'Slices'));
+      if (planned.length > 0 && numbers(rows) !== numbers(planned)) {
+        fail(
+          `slice numbers (${numbers(rows) || 'none'}) differ from ${spec} (${numbers(planned)})`,
+        );
+      }
+    }
+    rowProblems(rows).forEach(fail);
   }
   return errors;
 }

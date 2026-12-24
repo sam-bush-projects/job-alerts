@@ -37,6 +37,7 @@ Since: 2026-12-13
 | #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
 | #52         | adapted | #107 | `session-per-slice` slice 1.                                                    |
 | #53         | adapted | #62  |                                                                                 |
+| #55         | pending |      | `session-per-slice` slice 2.                                                    |
 | #56         | adapted | #69  | `template-sync` slice 2.                                                        |
 | #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.                 |
 | #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |

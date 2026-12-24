@@ -37,8 +37,8 @@ Today an agent could merge on its own. It uses the owner's `gh` login, and the `
 
 1. Check that the work has an approved spec, every AC has a passing test, and `pnpm check` passes.
 2. Branch from an up-to-date `main` (`feat/<spec>` or `fix/<topic>`), commit, push, and open the PR from the template with `gh pr create`.
-3. Wait for CI with `gh pr checks --watch`. Fix failures and push again. If CI is still red after 2 rounds of fixes, stop and ask a human.
-4. Read the reviewer agent's comment. Fix blocking findings and push again; the reviewer re-runs. The same 2-round limit applies as in `AGENTS.md`.
+3. Don't wait for CI: report the PR link and the CI state at that moment, then stop. A cloud thread that a GitHub event wakes may fix a red check on its own PR; after a local session, a red check is a new session's task (`session-per-slice`). Mark the PR draft while fixing. If CI is still red after 2 rounds of fixes, stop and ask a human.
+4. Read the reviewer agent's comment when it is there. Mark the PR draft, fix blocking findings and push again, then mark it ready; the reviewer re-runs. The same 2-round limit applies as in `AGENTS.md`.
 5. Stop: report the PR link, CI status and any open findings, and hand the merge to a human. Never merge, enable auto-merge or approve.
 
 **CI** (`.github/workflows/ci.yml`; all jobs run on every pull request and every push to `main`):
@@ -81,7 +81,7 @@ It allows `gh pr create`, `gh pr view`, `gh pr checks`, `gh pr comment`, `gh pr 
 Test file: `packages/harness/src/pr-loop.test.ts` unless stated. AC-9 is checked by the procedure below; record the result in the PR.
 
 - **AC-1:** Given `.github/pull_request_template.md`, then it has sections for what changed and why, the spec link, the AC → test table, the commands run with their results, migrations, risks, and a line saying a human merges.
-- **AC-2:** Given `.claude/skills/open-pr/SKILL.md`, then it loads like the other skills (`loadSkills`). It names `gh pr create`, `gh pr checks --watch`, the 2-round limit and the hand-off to a human, and says never to merge, enable auto-merge or approve. Every `pnpm` command and path it names exists (the skills AC-3 rule).
+- **AC-2:** Given `.claude/skills/open-pr/SKILL.md`, then it loads like the other skills (`loadSkills`). It names `gh pr create`, the 2-round limit and the hand-off to a human, has no step that watches CI (changed 2026-12-24 by `session-per-slice`), and says never to merge, enable auto-merge or approve. Every `pnpm` command and path it names exists (the skills AC-3 rule).
 - **AC-3:** Given `.github/workflows/ci.yml`, then it has the jobs `check`, `e2e` and `integration` with the commands and service images in the table, each with a `timeout-minutes`. Every `uses:` names an action pinned to a version tag or commit.
 - **AC-4:** Given `.github/workflows/pr-review.yml`, then:
   - it runs on `pull_request` for opened, synchronize and ready_for_review, and skips drafts;

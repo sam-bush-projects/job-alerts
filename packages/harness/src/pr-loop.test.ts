@@ -211,8 +211,7 @@ describe('pr-loop', () => {
     expect(frontmatter['name']).toBe('open-pr');
     expect(frontmatter['description']?.trim().length).toBeGreaterThan(0);
     expect(body).toContain('gh pr create');
-    expect(body).toContain('gh pr checks');
-    expect(body).toContain('--watch');
+    expect(body).not.toContain('--watch'); // no session waits on CI (session-per-slice AC-5)
     expect(body).toContain('2 rounds');
     expect(body).toMatch(/human/i);
     expect(body).toMatch(/never[^\n]*merge/i);
