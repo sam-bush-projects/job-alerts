@@ -18,6 +18,7 @@ Since: 2026-12-13
 | #29         | adapted | #53  |                                                                                 |
 | #30         | adapted | #56  |                                                                                 |
 | #31         | adapted | #61  |                                                                                 |
+| #32         | adapted | #95  | Says who runs `pnpm install`; `open-pr` fetches `main` first.                   |
 | #34         | adapted | #61  |                                                                                 |
 | #35         | skipped |      | Template-only record: the vertical-slices AC-12 result.                         |
 | #36         | skipped |      | Template-only record: the pre-push-review AC-10 result.                         |
@@ -46,6 +47,8 @@ Since: 2026-12-13
 | #68         | skipped |      | This repo already has a merge queue.                                            |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |
+| #73         | adapted | #96  | `model-selection` slice 1. No `subagents` or `pr-loop` notes needed.            |
+| #75         | adapted | #94  | `agent-queue` slice 1.                                                          |
 | #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
 | #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                       |

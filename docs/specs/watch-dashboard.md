@@ -173,8 +173,8 @@ None open. Sam approved the spec on 2026-12-23 with every default below, web in 
 
 ## Dependencies
 
-- `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user. Slice 1's `test-writer` also adds `health` to the watches in `packages/shared/src/watch.test.ts` and `apps/api/src/watches/routes.test.ts`, which describe the response without it.
-- `auth-magic-link` (approved): the `/auth/*` routes. Sign-out and the live `/watches` routes arrive with its slices 4 and 5 (PR #70). Slice 2's tests mock them, but trying the app by hand and slice 6 need that PR merged.
+- `watch-management` (approved, routes merged): the `/watches` API. Slices 1, 3, 4 and 5 can be built and tested against `main` today, because their tests mock the API or inject the user. Slice 1's `test-writer` also adds `health` to the watches in `packages/shared/src/watch.test.ts`, `apps/api/src/watches/routes.test.ts` and `apps/api/src/app.test.ts`, which describe the response without it.
+- `auth-magic-link` (approved): the `/auth/*` routes. Its slices 4 and 5 (PR #70, merged) brought sign-out and the live `/watches` routes.
 - `watch-check` (implemented): writes the health columns this spec reads. No migration is needed.
 - `kubernetes-deploy` (approved): the Dockerfile, image workflow, Ingress and harness tests that slice 6 extends. The tests for three `kubernetes-deploy` criteria in `packages/harness/src/deploy.test.ts` describe a cluster without web, so slice 6's `test-writer` updates them and the matching criteria's wording: AC-4 (the Ingress path `/` goes to the API), AC-5 (exactly 2 PodDisruptionBudgets) and AC-8 (the images are `api` and `worker`).
 - `test-pyramid` (implemented): the end-to-end tier. Slice 2 adds the `webServer` entry to `playwright.config.ts`.

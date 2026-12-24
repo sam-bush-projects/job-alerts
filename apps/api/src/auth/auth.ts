@@ -33,6 +33,12 @@ export interface AuthStore {
     now: Date;
     expiresAt: Date;
   }): Promise<boolean>;
+
+  /** The session with this hash, expired or not, or null. */
+  findSession(tokenHash: string): Promise<{ userId: string; expiresAt: Date } | null>;
+
+  /** Deletes the session with this hash, if there is one. */
+  endSession(tokenHash: string): Promise<void>;
 }
 
 export type EnqueueSignInLink = (payload: SendSignInLinkPayload) => Promise<void>;

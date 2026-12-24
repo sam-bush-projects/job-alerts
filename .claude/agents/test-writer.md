@@ -3,6 +3,7 @@ name: test-writer
 description: Writes failing Vitest/Playwright tests (and fixtures) from an approved spec's acceptance criteria, one AC-n test per criterion, before any implementation. Edits only test files and test-fixtures. Use after planner, before implementer.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 maxTurns: 60
 ---
 

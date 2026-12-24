@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists. `apps/web` lists watches (`watch-dashboard` slice 1), so until then its page can only say it couldn't load them. CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests, the migration Job and the deploy runbook; applying them is a human step, and the manual deploy checks haven't been run yet (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` or the API (`docs/specs/watch-management.md`). `apps/api` serves magic-link sign-in (`/auth/*`, `docs/specs/auth-magic-link.md`), the watch routes (`/watches`, signed in only) and unsubscribe. `apps/web` lists the signed-in user's watches; its sign-in page comes next (`docs/specs/watch-dashboard.md`). CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests, the migration Job and the deploy runbook; applying them is a human step, and the manual deploy checks haven't been run yet (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -34,7 +34,7 @@ pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retr
 pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm template:sync [--open]           # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
 pnpm dev                              # worker, API (port 3001) and web (port 3000) in watch mode
-pnpm dev:api                          # only the API, on port 3001 (unsubscribe routes only)
+pnpm dev:api                          # only the API, on port 3001 (sign-in, watches, unsubscribe)
 docker build --target worker .        # build an image (also: --target api)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
@@ -87,6 +87,7 @@ The handler imports `matchPosting` from `@job-alerts/shared` and passes it to th
 
 - **Specs first:** follow `docs/specs/README.md`. Start a spec from `_template.md`, and implement only specs with `status: approved`. Name each test after its criterion (`it('AC-3: …')`).
 - **One worktree per session:** each Claude session works in its own git worktree under `.claude/worktrees/` (start with `claude --worktree`, or have the session enter one), never in the shared checkout. Parallel sessions in one checkout share uncommitted files and the current branch, so one session's branch switch or commit can carry another's work. A new worktree has no `node_modules`: run `pnpm install` in it first.
+  - Start every task from the latest `main`, before any other work: `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then get `pnpm install` run (by the human if you are sandboxed, see below). A stale checkout misses merged hooks and rules, and once it is updated its old `node_modules` no longer matches `package.json`, so the pre-commit check tries to reinstall and fails in the sandbox.
   - The sandbox can't run `pnpm install` there (pnpm's store lock is read-only), and it can't fast-forward a worktree when the change touches `.claude/` (read-only to Bash). Ask the human to run `pnpm install` or `git merge --ff-only origin/main` in the worktree from their own terminal. Don't try workarounds.
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
 - **Keep changes small and focused.** Leave unrelated fixes out.
@@ -99,6 +100,8 @@ The handler imports `matchPosting` from `@job-alerts/shared` and passes it to th
 ## Subagents
 
 Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents.
+
+`docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
 1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
@@ -207,7 +210,7 @@ Don't claim success before validation is complete.
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- A human approves the draft spec, and later the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge. Every migration needs human review.
+- A human approves the draft spec, and later queues the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
@@ -216,8 +219,8 @@ Explain what behaviour changed and why. Include test evidence and any migration 
 
 The loop: when a slice is finished and reviewed, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges. Agents never merge, enable auto-merge or approve; the `guard-merge` hook blocks it. See `docs/specs/pr-loop.md`.
 
-- `.github/CODEOWNERS` requests review from the maintainers (sbush92, hutchibw, waifupillowz) on every PR. Reviews are requested, not required. GitHub skips the author, so agent PRs go to the other two (spec: `docs/specs/review-assignment.md`).
-- `main` uses a GitHub merge queue: a human adds an approved PR to the queue, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
+- No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
+- `main` uses a GitHub merge queue: a human adds a PR to the queue once its checks pass, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
 - Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, so the human sees them before merging (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
 - A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.

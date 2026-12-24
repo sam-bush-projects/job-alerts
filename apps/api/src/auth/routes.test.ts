@@ -5,8 +5,9 @@ import pino from 'pino';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import type { AuthStore } from './auth.ts';
+import { createAuthenticate } from './authenticate.ts';
 
-function setup() {
+function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
   const rows: {
     id: string;
     email: string;
@@ -43,16 +44,24 @@ function setup() {
       sessions.push({ email: row.email, tokenHash: sessionTokenHash, createdAt: at, expiresAt });
       return true;
     },
+    async findSession(tokenHash) {
+      const found = sessions.find((session) => session.tokenHash === tokenHash);
+      return found ? { userId: found.email, expiresAt: found.expiresAt } : null;
+    },
+    async endSession(tokenHash) {
+      const index = sessions.findIndex((session) => session.tokenHash === tokenHash);
+      if (index >= 0) sessions.splice(index, 1);
+    },
   };
   const app = buildApp({
-    logger: pino({ enabled: false }),
+    logger,
     clock: () => new Date(now),
     unsubscribe: { secret: 'test-unsubscribe-secret-0123456789abcdef', pauseWatch: async () => {} },
     auth: {
       store,
       enqueueSignInLink: async (payload) => void jobs.push(payload),
-      // Trailing slashes are stripped from redirects and links.
-      appUrl: `${APP_URL}//`,
+      // The default has trailing slashes, which are stripped from redirects and links.
+      appUrl,
     },
   });
   const signIn = (payload: object, remoteAddress = '203.0.113.7') =>
@@ -76,7 +85,37 @@ function setup() {
     });
   const press = (token: string) => post(`/auth/verify/${token}`);
   const clock = () => new Date(now);
-  return { app, store, rows, sessions, jobs, signIn, wait, link, open, post, press, clock };
+  const signOut = (cookie?: string, type?: string, payload?: string) => {
+    const headers = { ...(cookie && { cookie }), ...(type && { 'content-type': type }) };
+    const body = payload === undefined ? {} : { payload };
+    return app.inject({ method: 'POST', url: '/auth/sign-out', headers, ...body });
+  };
+  // A signed-in browser's `cookie` header.
+  const session = async () => {
+    const response = await press(await link());
+    return String(response.headers['set-cookie']).split('; ')[0]!;
+  };
+  // Who the real `authenticate` says a `cookie` header belongs to.
+  app.get('/test/me', async (request) => {
+    return { userId: await createAuthenticate({ store, clock })(request) };
+  });
+  const whoIs = async (cookie: string) =>
+    (await app.inject({ url: '/test/me', headers: { cookie } })).json().userId;
+  const api = {
+    app,
+    store,
+    signIn,
+    signOut,
+    session,
+    whoIs,
+    link,
+    open,
+    post,
+    press,
+    wait,
+    clock,
+  };
+  return { rows, sessions, jobs, ...api };
 }
 
 const APP_URL = 'http://app.example.com';
@@ -200,7 +239,7 @@ describe('auth-magic-link', () => {
   });
 
   it('AC-9: posting the form redirects to the app with a session cookie', async () => {
-    const { rows, sessions, link, press, post, clock } = setup();
+    const { app, rows, sessions, link, press, post, clock } = setup();
     const token = await link();
 
     const response = await press(token);
@@ -223,6 +262,14 @@ describe('auth-magic-link', () => {
     ]);
     // Only the verify routes take a form: a cross-site one still can't request a link.
     expect((await post('/auth/sign-in', 'email=a%40example.com')).statusCode).toBe(415);
+    const text = { 'content-type': 'text/plain' };
+    const plain = await app.inject({
+      method: 'POST',
+      url: '/auth/sign-in',
+      headers: text,
+      payload: '{}',
+    });
+    expect(plain.statusCode).toBe(415);
   });
 
   it('AC-10: posting a used link again gets 410, no cookie and no second session', async () => {
@@ -269,18 +316,183 @@ describe('auth-magic-link', () => {
     expect(sessions).toEqual([]);
   });
 
+  it('AC-14: signing out ends that session only and clears the cookie', async () => {
+    const { sessions, session, signOut, whoIs } = setup();
+    const cookie = await session();
+    const other = await session();
+    expect(await whoIs(cookie)).toBe('a@example.com');
+
+    const response = await signOut(cookie);
+
+    expect(response.statusCode).toBe(204);
+    const [cleared, ...attributes] = String(response.headers['set-cookie']).split('; ');
+    expect(cleared).toBe('ja_session=');
+    expect(attributes).toEqual(
+      expect.arrayContaining(['Max-Age=0', 'HttpOnly', 'SameSite=Lax', 'Path=/']),
+    );
+    expect(sessions).toHaveLength(1);
+    expect(await whoIs(cookie)).toBeNull();
+    expect(await whoIs(other)).toBe('a@example.com');
+  });
+
+  it.each([
+    ['no cookie', undefined],
+    ['an unknown cookie', `ja_session=${'A'.repeat(43)}`],
+    ['a malformed cookie', 'ja_session=%E0%A4%A'],
+  ])('AC-14: signing out with %s still gets 204', async (_label, cookie) => {
+    const { sessions, session, signOut } = setup();
+    await session();
+
+    const response = await signOut(cookie);
+
+    expect(response.statusCode).toBe(204);
+    expect(String(response.headers['set-cookie'])).toContain('Max-Age=0');
+    expect(sessions).toHaveLength(1);
+  });
+
+  it.each(['', '{}'])('AC-14: sign-out with JSON body "%s" ends the session', async (body) => {
+    const { sessions, session, signOut } = setup();
+    const response = await signOut(await session(), 'application/json', body);
+    expect(response.statusCode).toBe(204);
+    expect(String(response.headers['set-cookie'])).toContain('Max-Age=0');
+    expect(sessions).toEqual([]);
+  });
+
+  const formTypes = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+  it.each(formTypes)('AC-14: a cross-site %s post signs no one out', async (type) => {
+    const { sessions, session, signOut, whoIs } = setup();
+    const cookie = await session();
+    const response = await signOut(cookie, type, 'a=1');
+    expect(response.statusCode).toBe(415);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(sessions).toHaveLength(1);
+    expect(await whoIs(cookie)).toBe('a@example.com');
+  });
+
+  it.each([
+    ['https://app.example.com', true],
+    ['http://localhost:3001', false],
+  ])('AC-15: with APP_URL %s, Secure on the session cookie is %s', async (appUrl, secure) => {
+    const { link, press, signOut } = setup(appUrl);
+
+    const signedIn = await press(await link());
+    const signedOut = await signOut();
+
+    for (const response of [signedIn, signedOut]) {
+      const attributes = String(response.headers['set-cookie']).split('; ');
+      expect(attributes.includes('Secure')).toBe(secure);
+    }
+  });
+
+  it.each([
+    ['used', 0],
+    ['expired', 15 + 1 / 60],
+  ])('AC-20: opening a %s link gets 410 with no form and no cookie', async (state, minutes) => {
+    const { link, open, press, wait } = setup();
+    const token = await link();
+    if (state === 'used') await press(token);
+    wait(minutes);
+
+    const response = await open(token);
+
+    expectPage(response, 410);
+    expect(response.body).not.toMatch(/<form|<button/);
+    expect(response.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('every verify page sends referrer-policy: no-referrer', async () => {
+    const { link, open, press } = setup();
+    const token = await link();
+    const unknown = 'A'.repeat(43);
+
+    const pages = [await open(token), await open(unknown), await press(unknown)];
+    await press(token);
+    pages.push(await press(token));
+
+    expect(pages.map((page) => page.statusCode)).toEqual([200, 404, 404, 410]);
+    for (const page of pages) expect(page.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('AC-17: no token, cookie value, hash, email or IP reaches a trace-level log', async () => {
+    let output = '';
+    const sink = { write: (line: string) => void (output += line) };
+    const logger = pino({ level: 'trace' }, sink);
+    const { app, store, jobs, signIn, signOut, session, whoIs, link, open, press, wait } = setup(
+      undefined,
+      logger,
+    );
+    const email = 'a@example.com';
+    await signIn({ email: 'new@example.com' });
+    await signIn({ email: 'A@Example.com ' });
+    await signIn({ email: 'bad-address@@example.com' });
+    for (let i = 0; i < 21; i++) await signIn({ email: `u${i % 3}@example.com` });
+    wait(61);
+    const token = await link();
+    await open(token);
+    const cookie = String((await press(token)).headers['set-cookie']).split('; ')[0]!;
+    await whoIs(cookie);
+    await open(token);
+    await press(token);
+    const expired = await link();
+    wait(16);
+    await press(expired);
+    const unknown = 'B'.repeat(43);
+    await open(unknown);
+    await press(unknown);
+    await signOut(cookie);
+    await whoIs(cookie);
+    await signOut();
+    const other = await session();
+    // A query error quotes its parameters, in the message and on the object.
+    const failure = () =>
+      Object.assign(new Error(`Failed query: insert\nparams: ${email},203.0.113.7`), {
+        query: 'insert',
+        params: [email, '203.0.113.7'],
+        cause: new Error(`Key (email)=(${email}) from 203.0.113.7`),
+      });
+    const { createSignInToken } = store;
+    store.createSignInToken = async () => Promise.reject(failure());
+    const storeFailed = await signIn({ email });
+    store.createSignInToken = createSignInToken;
+    wait(61);
+    const queued = jobs.length;
+    jobs.push = () => {
+      throw failure();
+    };
+    const enqueueFailed = await signIn({ email });
+
+    expect([storeFailed.statusCode, enqueueFailed.statusCode]).toEqual([500, 500]);
+    expect(jobs).toHaveLength(queued);
+    await app.close();
+    const errors = output
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { level: number; route?: string })
+      .filter(({ level }) => level === 50);
+    expect(errors.map(({ route }) => route)).toEqual(['/auth/sign-in', '/auth/sign-in']);
+    const secrets = [token, expired, unknown, cookie.split('=')[1]!, other.split('=')[1]!];
+    const hashes = await Promise.all(secrets.map((secret) => hashAuthToken(secret)));
+    const personal = ['@example.com', '%40example.com', '203.0.113.7', '127.0.0.1'];
+    for (const secret of [...secrets, ...hashes, ...personal])
+      expect(output.toLowerCase()).not.toContain(secret.toLowerCase());
+  });
+
   it('AC-21: the 61st auth request in a minute from one IP gets 429 on any auth route', async () => {
-    const { app, store, rows, sessions, jobs, signIn, open, press, ip, token } = await flood();
+    const { app, store, rows, sessions, jobs, signIn, signOut, open, press, ip, token } =
+      await flood();
     const calls = [
       vi.spyOn(store, 'createSignInToken'),
       vi.spyOn(store, 'findSignInToken'),
       vi.spyOn(store, 'startSession'),
+      vi.spyOn(store, 'endSession'),
     ];
 
     const held = [
       await signIn({ email: 'b@example.com' }, ip),
       await open(token),
       await press(token),
+      // A well-formed cookie, so an unheld sign-out would reach the store.
+      await signOut(`ja_session=${'A'.repeat(43)}`),
     ];
 
     for (const response of held) {

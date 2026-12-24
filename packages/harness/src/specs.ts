@@ -21,7 +21,6 @@ export const LEGACY_UNSLICED = [
   'pr-loop',
   'pre-push-review',
   'retro-collect-accuracy',
-  'review-assignment',
   'skills',
   'subagents',
   'test-pyramid',
@@ -36,7 +35,7 @@ function cells(line: string): string[] {
 }
 
 /** The text under a `## <name>` heading, up to the next `#` or `##` heading. */
-function section(text: string, name: string): string {
+export function section(text: string, name: string): string {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((l) => new RegExp(`^##\\s+${name}\\s*$`).test(l));
   if (start === -1) return '';
@@ -46,7 +45,7 @@ function section(text: string, name: string): string {
 }
 
 /** The first table in a section, as rows keyed by header cell. */
-function table(text: string): Record<string, string>[] {
+export function table(text: string): Record<string, string>[] {
   let header: string[] | undefined;
   const rows: Record<string, string>[] = [];
   for (const line of text.split('\n')) {

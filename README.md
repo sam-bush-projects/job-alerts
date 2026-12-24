@@ -357,7 +357,7 @@ These are on purpose. Don't work around them; if one blocks real work, raise it 
 
 ## Local development
 
-Day-to-day commands, once [Getting started](#getting-started) is done. Until sign-in works, the dashboard can only say that it couldn't load your watches. [AGENTS.md](AGENTS.md) lists every command.
+Day-to-day commands, once [Getting started](#getting-started) is done. The dashboard has no sign-in page yet, so until you open an emailed sign-in link it can only say that it couldn't load your watches. [AGENTS.md](AGENTS.md) lists every command.
 
 ```bash
 docker compose up -d --wait         # start Postgres and Redis

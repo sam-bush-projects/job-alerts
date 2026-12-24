@@ -1,4 +1,4 @@
-# The HTTP API: unsubscribe links today. It never fetches career pages or sends email.
+# The HTTP API: sign-in, watches and unsubscribe links. It never fetches career pages or sends email.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
