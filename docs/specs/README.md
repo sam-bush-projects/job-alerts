@@ -94,6 +94,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |
 | [`agent-queue`](agent-queue.md)                       | Foundations | harness                   | approved (slice 4 pending)                                                     |
 | [`model-selection`](model-selection.md)               | Foundations | harness                   | implemented                                                                    |
+| [`session-per-slice`](session-per-slice.md)           | Foundations | harness                   | draft                                                                          |
 | [`template-sync`](template-sync.md)                   | Foundations | harness                   | implemented                                                                    |
 | [`review-assignment`](review-assignment.md)           | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker        | implemented                                                                    |
