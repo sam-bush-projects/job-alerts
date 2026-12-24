@@ -47,6 +47,7 @@ function makeRepo(): string {
   writeFileSync(join(dir, 'a.txt'), 'one\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'first');
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   return dir;
 }
 
@@ -271,5 +272,50 @@ describe('pre-push-review', () => {
       JOB_ALERTS_REVIEW_GATE: 'off',
     });
     expect(main.stdout).toContain('"permissionDecision":"deny"');
+  });
+});
+
+describe('merge-main-before-push', () => {
+  const BEHIND = /^review-gate: denied: feature is behind origin\/main/;
+  const PUSH = 'git push origin feature';
+
+  /** `origin/main` has a commit that `feature` lacks; `feature` has its own and is reviewed. */
+  function behindRepo(): string {
+    const repo = makeRepo();
+    git(repo, 'switch', '-q', '-c', 'upstream');
+    writeFileSync(join(repo, 'main.txt'), 'from main\n');
+    git(repo, 'add', 'main.txt');
+    git(repo, 'commit', '-q', '-m', 'on main');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(repo, 'switch', '-q', 'feature');
+    writeFileSync(join(repo, 'a.txt'), 'two\n');
+    git(repo, 'commit', '-q', '-am', 'on feature');
+    record(repo, { last_assistant_message: PASSING });
+    return repo;
+  }
+
+  it('AC-1: denies pushing a reviewed branch that is behind origin/main and names the merge', () => {
+    const reason = gate(behindRepo(), PUSH);
+    expect(reason).toMatch(BEHIND);
+    expect(reason).toContain('git merge --no-edit origin/main');
+  });
+
+  it('AC-2: after merging origin/main the old review no longer covers it, and a new one lets it push', () => {
+    const repo = behindRepo();
+    expect(gate(repo, PUSH)).toMatch(BEHIND);
+    git(repo, 'merge', '-q', '--no-edit', 'origin/main');
+    expect(gate(repo, PUSH)).toMatch(/^review-gate: denied: no passing in-session review/);
+    record(repo, { last_assistant_message: PASSING });
+    expect(gate(repo, PUSH)).toBeUndefined();
+  });
+
+  it('AC-3: a missing origin/main denies as a git error, and a behind branch can still be deleted', () => {
+    const repo = makeRepo();
+    record(repo, { last_assistant_message: PASSING });
+    git(repo, 'update-ref', '-d', 'refs/remotes/origin/main');
+    const reason = gate(repo, PUSH);
+    expect(reason).toMatch(/^review-gate: denied: git error/);
+    expect(reason).toContain('origin/main');
+    expect(gate(behindRepo(), 'git push origin --delete feature')).toBeUndefined();
   });
 });

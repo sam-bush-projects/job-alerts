@@ -90,6 +90,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness            | implemented                                                                    |
 | [`agent-commits`](agent-commits.md)                   | Foundations | retro, harness            | approved (AC-5 pending after merge)                                            |
 | [`pre-push-review`](pre-push-review.md)               | Foundations | harness                   | approved (AC-10 pending after merge)                                           |
+| [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
 | [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro            | approved                                                                       |
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |
 | [`agent-queue`](agent-queue.md)                       | Foundations | harness                   | approved (slice 4 pending)                                                     |
