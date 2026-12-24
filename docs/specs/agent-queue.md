@@ -15,7 +15,7 @@ packages: [harness]
 **In:**
 
 - `pnpm pr:queue <n>`: the only way an agent queues a PR. It checks the PR first and refuses one that isn't ready.
-- The rule text that says agents never queue, or that a human merges every PR: `AGENTS.md`, `README.md`, the `open-pr`, `retro` and `port-template` skills, the PR template, the `learning-loop` and `connected-tools` specs, and the plan's "Pull-request loop" row.
+- The rule text that says agents never queue, or that a human merges every PR: `AGENTS.md`, `README.md`, the `open-pr`, `implement-spec`, `retro` and `port-template` skills, the PR template, the `learning-loop`, `connected-tools` and `pr-loop` specs, and the plan's "Pull-request loop" row.
 - `guard-merge` denies the direct queue calls it misses today, and points to `pnpm pr:queue`.
 
 **Out (and where it goes instead):**
@@ -39,7 +39,8 @@ The agent reports instead of queueing when any of these holds:
 - A setup step listed under the PR's Risks must happen before the merge.
 - `pnpm slice:size` exits 1 and the human hasn't approved that PR.
 - The PR approves a spec or changes an approved spec's criteria, and the human hasn't approved that change.
-- The PR changes the agents' own limits: anything in `.claude/` or `.github/`, the `pr:queue` and `slice:size` scripts (with `gh.ts` and their `package.json` entries), or the Limits, Guardrails, Boundaries or Pull requests rules in `AGENTS.md`. A human queues it, or asks the agent to.
+- The PR changes the agents' own limits: anything in `.claude/`, `.github/` or `packages/harness/`; `packages/retro/src/core-lines.ts`, which decides what `slice:size` counts; the `check`, `pr:queue` and `slice:size` scripts in `package.json`; or the Limits, Guardrails, Boundaries or Pull requests rules in `AGENTS.md`. A human queues it, or asks the agent to.
+- It is a retro's PR. A retro edits rules, so a human queues it, or asks the agent to.
 
 Should-fix findings listed under Risks don't stop it. The agent names them in its report when it queues the PR, so they aren't merged unread.
 
@@ -77,6 +78,8 @@ It then calls GitHub's `enablePullRequestAutoMerge` mutation with the head commi
 - On the cloud route, a push between the last read and the queue call isn't caught.
 - `main` also has a `code_quality` rule, which shows no check run. If it blocks, GitHub holds the PR with auto-merge on, though the script printed `queued`.
 - The script can't read the review comment. The agent checks for blocking findings.
+- The script doesn't check the stop conditions above. Only the rule text does, and cloud threads have no prompt.
+- A stacked PR retargeted to `main` may have no `CodeQL` check, so it is refused until a new push.
 
 ## Acceptance criteria
 
@@ -86,7 +89,7 @@ Test file: `packages/harness/src/pr-queue.test.ts` (override per criterion). `gh
 - **AC-2:** Given a PR that is closed, a draft, from a fork, targets another branch or conflicts, or a base branch with no `merge_queue` rule or with a rule that requires an approving review, when it runs, then it exits 1 with a `pr-queue: not queued:` line naming that reason and makes no write. Two problems print two lines.
 - **AC-3:** Given a head commit with a running check, a failed check that isn't required, a check whose newest run failed after an older one passed, a pending commit status, a missing required check, or no `CodeQL` check, when it runs, then it exits 1, names the check and makes no write. A failed check on the second page of results is found.
 - **AC-4:** Given GraphQL refused with HTTP 403, when it runs, then it makes one `ccr/auto_merge` call. Given the head commit changed, on either route, then it exits 1 with the `head commit changed` line and nothing is queued. Given auto-merge already on, a ready PR exits 0 with no write and one that isn't ready exits 1 with the line that a human must turn it off. Given GitHub answers "already in the queue", it exits 0. Given a `gh` failure, unknown mergeability or bad arguments, it exits 2 with one `pr-queue:` line.
-- **AC-5:** Given the docs and settings, when the test reads them, then `AGENTS.md`, `open-pr` and the PR template allow queueing only through `pnpm pr:queue`: the agent's own PR once its checks pass, any other PR only when the human asked; and still forbid merging, approving and pushing to `main`; `open-pr` ends by queueing the PR, and says what counts as asking for another PR, that a "wait" from the human holds, the five conditions that stop the agent, and that it names unfixed should-fix findings in its report; and `.claude/settings.json` has `pnpm pr:queue` in `ask`, not in `allow` or `excludedCommands`. Test file: `packages/harness/src/pr-queue-rules.test.ts`.
+- **AC-5:** Given the docs and settings, when the test reads them, then `AGENTS.md`, `open-pr` and the PR template allow queueing only through `pnpm pr:queue`: the agent's own PR once its checks pass, any other PR only when the human asked; and still forbid merging, approving and pushing to `main`; `open-pr` ends by queueing the PR, and says what counts as asking for another PR, that a "wait" from the human holds, the six conditions that stop the agent, with the full own-limits list, and that it names unfixed should-fix findings in its report; and `.claude/settings.json` has `pnpm pr:queue` in `ask`, not in `allow` or `excludedCommands`. Test file: `packages/harness/src/pr-queue-rules.test.ts`.
 - **AC-6:** Given a `gh api` call with `enqueuePullRequest` or to `…/pulls/7/ccr/auto_merge`, when `guard-merge` runs, then it denies it, and the reason names `pnpm pr:queue`, as do the reasons for `gh pr merge` and `enablePullRequestAutoMerge`. It allows `pnpm pr:queue 7`. Every command the existing tests deny is still denied. Test file: `packages/harness/src/pr-queue-rules.test.ts`.
 - **AC-7 (live procedure):** Given a green PR in this repository that an agent opened, when that agent in a cloud thread runs `pnpm pr:queue <n>`, then it prints the `queued` line, the PR's timeline shows `added_to_merge_queue`, and it lands on `main`. On a draft PR the same command exits 1. Results recorded below.
 
@@ -95,20 +98,22 @@ Test file: `packages/harness/src/pr-queue.test.ts` (override per criterion). `gh
 | #   | ACs              | What ships                                                                                                                                                     | Est. core lines |
 | --- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | 1   | AC-1, AC-2, AC-3 | Walking skeleton: `pnpm pr:queue` checks a PR and queues it through GraphQL. Any `gh` error stops it before the write. The rules still say agents never queue. | 390             |
-| 2   | AC-4, AC-5       | Agents may use it: the cloud route, the error exits, the `ask` rule and the rule text.                                                                         | 280             |
-| 3   | AC-6, AC-7       | `guard-merge` denies the direct queue calls and points to `pnpm pr:queue`; the live check.                                                                     | 90              |
+| 2   | AC-4             | Agents may use it when the human asked: the cloud route, the error exits, the `ask` rule and the first rule text.                                              | 280             |
+| 3   | AC-5             | Agents queue their own PRs: the rule text everywhere it appears, and what stops them.                                                                          | 250             |
+| 4   | AC-6, AC-7       | `guard-merge` denies the direct queue calls and points to `pnpm pr:queue`; the live check.                                                                     | 90              |
 
-The three slices match template PRs #75, #80 and #82, one each. This spec ships in its own PR first.
+Slices 1, 2 and 4 match template PRs #75, #80 and #82. Slice 3 was added on 2026-12-24 for the own-PR rule, which the template lacks; PR #99 shipped slice 2 as "2/3", with AC-5's older wording. This spec ships in its own PR first.
 
 ## Decisions
 
 - 2026-12-23 (Sam): approved. An agent queues only a PR the human asked for (replaced by the next entry). It may queue a PR with a migration if `migration-review` is green. That check passes only after a human read the SQL and added the `migration-reviewed` label, agents can't add it, and the queue runs the check again. The template always stops at a migration, because it has no such label.
 - 2026-12-23 (Sam, later the same day): PRs need no approval, and an agent queues its own PR once CI passes, without being asked. This replaces "only PRs I ask for". The `migration-reviewed` label and spec approval stay human steps. `pnpm pr:queue` stays in the `ask` rules, so a local session still prompts; cloud threads don't.
+- 2026-12-24 (Sam): approved the slice 3 plan. The own-limits list also covers all of `packages/harness/`, `core-lines.ts` and the `check` script, so an agent can't loosen a size rule or a rule test and queue that PR itself. Retro PRs always wait for a human. Slice 3 may touch four specs in one PR, because three of them only get a one-line correction.
 
 ## Dependencies
 
-- `pr-loop`: approving this spec replaces its lines that agents never enable auto-merge or add a PR to the queue, for `pnpm pr:queue` only. Its tests stay as they are: the texts keep "never merge", and say a human merges any PR that `pnpm pr:queue` doesn't queue.
-- `learning-loop` and `connected-tools`: slice 2 changes their "a human merges" lines to point to these rules.
+- `pr-loop`: approving this spec replaces its lines that agents never enable auto-merge or add a PR to the queue, for `pnpm pr:queue` only. Its tests stay as they are: the texts keep "never merge", and say a human merges any PR that an agent may not queue. `review-assignment.test.ts` needs "human merges" in the PR template too.
+- `learning-loop` and `connected-tools`: slice 3 changes `learning-loop` Behaviour step 7 and adds a decision to `connected-tools`. AC-9 and Decision 5 stay as records.
 - `guardrails` (the `ask` rules, the `migration-reviewed` label), `hooks` (`guard-merge`), `template-sync` (the ledger rows for #75, #80 and #82).
 - No human setup: the queue is on and the repository allows auto-merge (checked 2026-12-23).
 

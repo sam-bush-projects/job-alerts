@@ -77,6 +77,7 @@ Resolved with the product owner on 2026-12-06.
 3. **Playwright uses its own Chromium.** The live check uses a page from a local static server until `apps/web` exists.
 4. **Sentry is deferred** to the MVP "Observability" row. When the apps send errors to Sentry, add the remote server with OAuth and only the `inspect` skill. Until then, `.mcp.json` has no `sentry` entry (AC-1).
 5. **Pushes and PRs need no separate ask** (Sam, 2026-12-22). Once a spec is approved, an agent pushes its branch and opens the PR without asking. Other GitHub writes still need the user to ask, and a human merges.
+6. **Agents queue their own PRs** (Sam, 2026-12-23; added here 2026-12-24 by `agent-queue`). This replaces "a human merges" in Decision 5, for `pnpm pr:queue` only.
 
 ## Dependencies
 

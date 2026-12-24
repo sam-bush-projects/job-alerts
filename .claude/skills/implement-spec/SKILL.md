@@ -1,6 +1,6 @@
 ---
 name: implement-spec
-description: Builds an approved spec one slice at a time by running the four subagents in order, with a human approving the plan and each slice's PR. Use when a spec in docs/specs/ has status approved and the human asks to build it.
+description: Builds an approved spec one slice at a time by running the four subagents in order, with a human approving the plan. Use when a spec in docs/specs/ has status approved and the human asks to build it.
 ---
 
 # implement-spec
@@ -27,7 +27,7 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 9. Blocking findings about code or docs go back to `implementer`; test gaps go to `test-writer`. Then run `reviewer` again, again with only the spec path and the base ref. After 2 review rounds that still have blocking findings, stop and ask the human.
 10. When an agent hits its `maxTurns` (see Limits in `AGENTS.md`), its output is partial. Tell the human what is done and ask before going on.
 11. Verify it yourself. A report is a claim, not proof: run `pnpm check`, `git status` and `git diff`, and read the whole diff. Check that no test was edited after the test-writer's run, every criterion of the slice has its `AC-n:` test (`grep -rn "AC-n:" apps packages e2e`), and the docs the change affects are updated.
-12. Run `pnpm slice:size` (for a stacked slice, `--base <previous slice branch>`) and show its line. Then commit the slice, push its branch and open its PR with `open-pr`, without asking: the human approved the spec and will review the PR. Commit on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files). A stacked slice gets its own branch, cut from the previous slice's branch, and its PR targets that branch.
+12. Run `pnpm slice:size` (for a stacked slice, `--base <previous slice branch>`) and show its line. Then commit the slice, push its branch and open its PR with `open-pr`, without asking: the human approved the spec and the plan, and `open-pr` step 6 says whether you may queue it. Commit on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files). A stacked slice gets its own branch, cut from the previous slice's branch, and its PR targets that branch.
 13. Give the human the PR link, then stop and ask before the next slice: wait for this PR to merge, or stack the next slice on it. Start the next slice only after the human answers.
 14. If the spec has a live-procedure criterion, note it for the human: it is run and recorded after merge.
 
