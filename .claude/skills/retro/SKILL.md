@@ -9,7 +9,7 @@ Purpose: turn the week's human fixes into written rules, so the harness improves
 
 ## Read first
 
-- `AGENTS.md` at the repo root, especially "Learning loop".
+- `AGENTS.md` (in context): Learning loop.
 - `docs/specs/learning-loop.md`: what counts as "needed a human fix".
 - `docs/retros/README.md`: the lessons log, so you don't repeat an old lesson.
 - The Monday "Retro: week of <date>" issue, if one is open.

@@ -9,7 +9,7 @@ Purpose: make one career-page layout extract correct postings, proved by a saved
 
 ## Read first
 
-- `AGENTS.md` at the repo root.
+- `AGENTS.md` (in context): Conventions, Dependency rules, Boundaries.
 - `apps/worker/AGENTS.md`: extraction order, scraping safety and testing rules.
 - `docs/testing.md`: fixture format, "Adding a fixture" and "Fixing a parser".
 - The approved `posting-extraction` spec, once it exists, for the `Posting` type and extractor interfaces.

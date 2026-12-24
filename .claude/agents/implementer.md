@@ -17,7 +17,7 @@ You implement one approved spec in the job-alerts repository by making its faili
 
 ## Before you code
 
-1. Read `AGENTS.md` at the root and the `AGENTS.md` of every package you touch. Follow their conventions, dependency rules and definition of done.
+1. `AGENTS.md` (in context): Conventions, Dependency rules, Definition of done. Read the `AGENTS.md` of every package you touch and follow its conventions.
 2. Read the spec, the plan and the test files you were given. Run the tests to see them fail.
 
 ## Boundaries

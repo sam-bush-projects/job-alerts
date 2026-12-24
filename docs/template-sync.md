@@ -44,6 +44,7 @@ Since: 2026-12-13
 | #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.                 |
 | #59         | skipped |      | Template-only docs: the bootstrap prompt.                                         |
 | #60         | skipped |      | Spec only (`commit-conventions`): ported with its first code slice.               |
+| #61         | pending |      | `context-budget` slice 1.                                                         |
 | #62         | skipped |      | Spec only (`usage-handoff`): ported with its first code slice.                    |
 | #63         | skipped |      | Spec only (`evidence-based-recommendations`): ported with its first code slice.   |
 | #65         | skipped |      | This repo already has a merge queue.                                              |

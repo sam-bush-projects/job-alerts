@@ -11,7 +11,7 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 
 - The spec. Its frontmatter must say `status: approved`. Its Slices table sets the order of the work.
 - `docs/handoffs/<slug>.md`, if it exists: the approved plan, the state of each slice, and what the last session learned.
-- `AGENTS.md`: Subagents, Limits, Definition of done, Boundaries.
+- `AGENTS.md` (in context): Subagents, Limits, Definition of done, Boundaries.
 - `docs/specs/subagents.md`: what each agent gets and returns.
 - The agent files: `.claude/agents/planner.md`, `.claude/agents/test-writer.md`, `.claude/agents/implementer.md`, `.claude/agents/reviewer.md`.
 
