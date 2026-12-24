@@ -5,58 +5,59 @@ Which pull requests merged into the template have been ported here (spec: `docs/
 Upstream: sam-bush-projects/ai-bootstrap
 Since: 2026-12-13
 
-| Template PR | Status  | Port | Notes                                                                           |
-| ----------- | ------- | ---- | ------------------------------------------------------------------------------- |
-| #19         | adapted | #105 | Left out: the bootstrap prompt, README and the `setup-check` draft spec.        |
-| #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                  |
-| #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.            |
-| #23         | skipped |      | Template-only record: the setup-check AC-7 result.                              |
-| #24         | adapted | #54  |                                                                                 |
-| #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.               |
-| #26         | skipped |      | Template decisions; its token-file exception would loosen the rule here.        |
-| #27         | adapted | #55  |                                                                                 |
-| #28         | adapted | #52  |                                                                                 |
-| #29         | adapted | #53  |                                                                                 |
-| #30         | adapted | #56  |                                                                                 |
-| #31         | adapted | #61  |                                                                                 |
-| #32         | adapted | #95  | Says who runs `pnpm install`; `open-pr` fetches `main` first.                   |
-| #34         | adapted | #61  |                                                                                 |
-| #35         | skipped |      | Template-only record: the vertical-slices AC-12 result.                         |
-| #36         | skipped |      | Template-only record: the pre-push-review AC-10 result.                         |
-| #37         | skipped |      | Template-only docs: fixes to its learning-loop and example specs.               |
-| #38         | adapted | #49  |                                                                                 |
-| #39         | skipped |      | Template-only record: the agent-commits AC-5 result.                            |
-| #40         | skipped |      | Template-only: the agent-setup spec for bootstrapping new repos.                |
-| #41         | skipped |      | Spec only (`merge-main-before-push`): ported with its first code slice.         |
-| #43         | adapted | #56  |                                                                                 |
-| #44         | skipped |      | Template-only: `bootstrap.md` for bootstrapping new repos.                      |
-| #45         | skipped |      | Template-only record: the agent-setup live results.                             |
-| #46         | adapted | #62  |                                                                                 |
-| #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.             |
-| #48         | adapted | #67  | `template-sync` slice 1.                                                        |
-| #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
-| #52         | adapted | #107 | `session-per-slice` slice 1.                                                    |
-| #53         | adapted | #62  |                                                                                 |
-| #55         | pending |      | `session-per-slice` slice 2.                                                    |
-| #56         | adapted | #69  | `template-sync` slice 2.                                                        |
-| #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.                 |
-| #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
-| #59         | skipped |      | Template-only docs: the bootstrap prompt.                                       |
-| #60         | skipped |      | Spec only (`commit-conventions`): ported with its first code slice.             |
-| #62         | skipped |      | Spec only (`usage-handoff`): ported with its first code slice.                  |
-| #63         | skipped |      | Spec only (`evidence-based-recommendations`): ported with its first code slice. |
-| #65         | skipped |      | This repo already has a merge queue.                                            |
-| #66         | adapted | #90  | `template-sync` slice 3.                                                        |
-| #68         | skipped |      | This repo already has a merge queue.                                            |
-| #70         | skipped |      | Its settings were removed again in #74; its hand-off rule ships with #52.       |
-| #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
-| #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |
-| #73         | adapted | #96  | `model-selection` slice 1. No `subagents` or `pr-loop` notes needed.            |
-| #75         | adapted | #94  | `agent-queue` slice 1.                                                          |
-| #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
-| #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
-| #80         | adapted | #99  | `agent-queue` slice 2.                                                          |
-| #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                       |
-| #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                         |
-| #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                      |
-| #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).      |
+| Template PR | Status  | Port | Notes                                                                             |
+| ----------- | ------- | ---- | --------------------------------------------------------------------------------- |
+| #19         | adapted | #105 | Left out: the bootstrap prompt, README and the `setup-check` draft spec.          |
+| #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                    |
+| #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.              |
+| #23         | skipped |      | Template-only record: the setup-check AC-7 result.                                |
+| #24         | adapted | #54  |                                                                                   |
+| #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.                 |
+| #26         | skipped |      | Template decisions; its token-file exception would loosen the rule here.          |
+| #27         | adapted | #55  |                                                                                   |
+| #28         | adapted | #52  |                                                                                   |
+| #29         | adapted | #53  |                                                                                   |
+| #30         | adapted | #56  |                                                                                   |
+| #31         | adapted | #61  |                                                                                   |
+| #32         | adapted | #95  | Says who runs `pnpm install`; `open-pr` fetches `main` first.                     |
+| #34         | adapted | #61  |                                                                                   |
+| #35         | skipped |      | Template-only record: the vertical-slices AC-12 result.                           |
+| #36         | skipped |      | Template-only record: the pre-push-review AC-10 result.                           |
+| #37         | skipped |      | Template-only docs: fixes to its learning-loop and example specs.                 |
+| #38         | adapted | #49  |                                                                                   |
+| #39         | skipped |      | Template-only record: the agent-commits AC-5 result.                              |
+| #40         | skipped |      | Template-only: the agent-setup spec for bootstrapping new repos.                  |
+| #41         | skipped |      | Spec only (`merge-main-before-push`): ported with its first code slice.           |
+| #42         | pending |      | `merge-main-before-push` slice 1; stacked slices get `main` through their parent. |
+| #43         | adapted | #56  |                                                                                   |
+| #44         | skipped |      | Template-only: `bootstrap.md` for bootstrapping new repos.                        |
+| #45         | skipped |      | Template-only record: the agent-setup live results.                               |
+| #46         | adapted | #62  |                                                                                   |
+| #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.               |
+| #48         | adapted | #67  | `template-sync` slice 1.                                                          |
+| #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.                 |
+| #52         | adapted | #107 | `session-per-slice` slice 1.                                                      |
+| #53         | adapted | #62  |                                                                                   |
+| #55         | adapted | #108 | `session-per-slice` slice 2.                                                      |
+| #56         | adapted | #69  | `template-sync` slice 2.                                                          |
+| #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.                   |
+| #58         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.                 |
+| #59         | skipped |      | Template-only docs: the bootstrap prompt.                                         |
+| #60         | skipped |      | Spec only (`commit-conventions`): ported with its first code slice.               |
+| #62         | skipped |      | Spec only (`usage-handoff`): ported with its first code slice.                    |
+| #63         | skipped |      | Spec only (`evidence-based-recommendations`): ported with its first code slice.   |
+| #65         | skipped |      | This repo already has a merge queue.                                              |
+| #66         | adapted | #90  | `template-sync` slice 3.                                                          |
+| #68         | skipped |      | This repo already has a merge queue.                                              |
+| #70         | skipped |      | Its settings were removed again in #74; its hand-off rule ships with #52.         |
+| #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                  |
+| #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                      |
+| #73         | adapted | #96  | `model-selection` slice 1. No `subagents` or `pr-loop` notes needed.              |
+| #75         | adapted | #94  | `agent-queue` slice 1.                                                            |
+| #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.               |
+| #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.               |
+| #80         | adapted | #99  | `agent-queue` slice 2.                                                            |
+| #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                         |
+| #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                           |
+| #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
+| #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |

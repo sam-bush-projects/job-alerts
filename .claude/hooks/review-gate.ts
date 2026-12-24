@@ -1,7 +1,9 @@
 // PreToolUse hook (Bash): deny `git push` unless the tree being pushed has a record from a passing
-// in-session review, written by review-record.ts in `.claude/reviews/<tree>.json`.
-// Spec: docs/specs/pre-push-review.md. Fails closed: an error exits 2, and settings.json
-// (onFailure: block) blocks the tool call. Prevents accidents; not a security boundary.
+// in-session review, written by review-record.ts in `.claude/reviews/<tree>.json`, and unless each
+// pushed source contains the local `origin/main` (no fetch).
+// Specs: docs/specs/pre-push-review.md, docs/specs/merge-main-before-push.md.
+// Fails closed: an error exits 2, and settings.json (onFailure: block) blocks the tool call.
+// Prevents accidents; not a security boundary.
 // The command is read with guard-merge.ts's parser, so quoted text never counts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -12,13 +14,26 @@ const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pa
 /** Flags that push more than one ref, each of which would need its own review. */
 const MANY_REFS = new Set(['--all', '--branches', '--mirror', '--tags']);
 
-function git(cwd: string, args: string[]): string {
+function runGit(cwd: string, args: string[]) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
   );
-  const res = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  return spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+}
+
+function git(cwd: string, args: string[]): string {
+  const res = runGit(cwd, args);
   if (res.status !== 0) throw new Error(`git ${args[0]}: ${(res.stderr ?? '').trim()}`);
   return res.stdout.trim();
+}
+
+/** Whether `src` lacks commits of the local `origin/main`. Any other git failure throws. */
+function behindMain(cwd: string, src: string): boolean {
+  const main = 'refs/remotes/origin/main';
+  const res = runGit(cwd, ['merge-base', '--is-ancestor', main, src]);
+  if (res.status === 0) return false;
+  if (res.status === 1) return true;
+  throw new Error(`git merge-base with origin/main: ${(res.stderr ?? '').trim()}`);
 }
 
 /**
@@ -96,6 +111,13 @@ export function gateReason(command: string, cwd: string): string | undefined {
       if (sources.length === 0) continue;
       const top = git(gitDir, ['rev-parse', '--show-toplevel']);
       for (const src of sources) {
+        // Before the review check, so the agent merges first and reviews the merged tree once.
+        if (behindMain(top, src)) {
+          return (
+            `review-gate: denied: ${src} is behind origin/main. ` +
+            'Run git fetch origin main and git merge --no-edit origin/main, resolve any conflicts, run pnpm check, review again, and push again.'
+          );
+        }
         const tree = git(top, ['rev-parse', '--verify', '--quiet', `${src}^{tree}`]);
         if (!existsSync(join(top, '.claude', 'reviews', `${tree}.json`))) {
           return (
