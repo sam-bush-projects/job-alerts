@@ -3,6 +3,9 @@ import type { FastifyRequest } from 'fastify';
 
 export const MAX_WATCHES_PER_USER = 20;
 
+/** The flood limit per client IP, counted across all the watch routes. */
+export const MAX_WATCH_REQUESTS_PER_MINUTE = 120;
+
 /** The signed-in user's id for a request, or null when there is none. */
 export type Authenticate = (request: FastifyRequest) => Promise<string | null>;
 

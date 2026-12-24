@@ -1,8 +1,9 @@
+import rateLimit from '@fastify/rate-limit';
 import { newWatchSchema, watchIdParamsSchema, watchPatchSchema } from '@job-alerts/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { errorBody } from '../errors.ts';
-import type { Authenticate, WatchStore } from './watches.ts';
+import { MAX_WATCH_REQUESTS_PER_MINUTE, type Authenticate, type WatchStore } from './watches.ts';
 
 export type WatchRoutesOptions = {
   authenticate: Authenticate;
@@ -25,6 +26,15 @@ export async function watchRoutes(app: FastifyInstance, options: WatchRoutesOpti
 
   // Only JSON bodies: drop the form and multipart parsers the app registers for unsubscribe.
   app.removeContentTypeParser(['application/x-www-form-urlencoded', 'multipart/form-data']);
+
+  // A flood limit, counted per IP across every route here. Added as a hook of this scope, ahead of
+  // the one below: the plugin's own per-route hooks would run after the session lookup.
+  await app.register(rateLimit, {
+    global: false,
+    max: MAX_WATCH_REQUESTS_PER_MINUTE,
+    timeWindow: '1 minute',
+  });
+  app.addHook('onRequest', app.rateLimit());
 
   // Runs before body parsing, so an unauthenticated caller gets 401 whatever it sends.
   app.addHook('onRequest', async (request, reply) => {

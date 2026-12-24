@@ -25,7 +25,6 @@ export const LEGACY_UNSLICED = [
   'subagents',
   'test-pyramid',
   'watch-check',
-  'watch-management',
 ] as const;
 
 /** Cells of a Markdown table row, trimmed, honouring `\|` escapes. */
