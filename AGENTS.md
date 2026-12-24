@@ -57,6 +57,7 @@ packages/harness     Dev-only: tests that check repo config (.claude/agents) and
 packages/retro       Dev-only: summarizes the week's merged PRs through gh for the weekly retro
 e2e             Playwright end-to-end tests (*.e2e.ts)
 docs/specs      One spec per feature, with acceptance criteria
+docs/setup.md   Human setup ledger: each human-only step, how to verify it, pending live procedures
 test-fixtures/careers-pages   Saved HTML/JSON pages for extractor tests
 Dockerfile      The api and worker images (targets of one file)
 deploy/k8s      Kustomize manifests for Sam's cluster; applying them is a human step
@@ -97,6 +98,7 @@ The handler imports `matchPosting` from `@job-alerts/shared` and passes it to th
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete a migration that may have been applied.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
 - **Prefer existing tooling** over adding dependencies.
+- **Markdown tables:** code that writes text into a table cell escapes `\` first, then `|`.
 
 ## Subagents
 
@@ -138,7 +140,7 @@ Limits that the operating system, Claude Code's permissions and GitHub enforce (
 - **Sandbox:** the Bash sandbox is on in `.claude/settings.json` and fails closed, so a session won't start without its packages. On Linux and WSL2 run `sudo apt-get install bubblewrap socat`. Sandboxed commands write only inside the repo, the temp directory and `~/.local/state/fnm_multishells`, and reach only npm and GitHub hosts; any other host prompts a human.
 - **Excluded commands** run outside the sandbox but still go through permissions and hooks: `docker`, `sg docker`, `git push`, `git fetch`, `git pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role`, `pnpm dev`.
 - **Permission rules:** `allow` for routine read and check commands; `ask` for edits to `.claude/settings.json`, `.claude/hooks/**`, `.claude/agents/**`, `.github/workflows/**` and `packages/db/migrations/**`, and for `pnpm pr:queue`; `deny` for `.env` files (not `.env.example`), `gh pr merge` and `drizzle-kit push`. Bypass permissions mode is disabled.
-- **No production credentials:** none in the repo, a `.env` file or an agent's shell. Credential variables (`GITHUB_MCP_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`) are hidden from sandboxed commands. A harness test scans tracked files for credential shapes. GitHub secret scanning and push protection stay on.
+- **No production credentials:** none in the repo, a `.env` file or an agent's shell. Credential variables (`GITHUB_MCP_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`) are hidden from sandboxed commands. A harness test scans tracked files for credential shapes. GitHub secret scanning and push protection must be on; `docs/setup.md` has their state and the command.
 - **Migration label:** the required `migration-review` check fails a PR that changes `packages/db/migrations` unless a human added the `migration-reviewed` label after reading the SQL. Agents never add it. The check also fails if an existing migration file is edited or deleted. A push that adds or changes a migration after the label was applied fails the check until a human re-applies the label.
 - **Queueing, known gaps** (`pnpm pr:queue`, spec `docs/specs/agent-queue.md`): on the cloud route, a push between the last read and the queue call isn't caught; the `code_quality` rule shows no check run, so GitHub may hold a PR the script reported as `queued`; the script can't read review comments, so the agent checks for blocking findings; it doesn't check the other stops in `open-pr` step 6 either, and cloud threads have no prompt; a stacked PR retargeted to `main` may have no `CodeQL` check, so it is refused until a new push.
 - **Git inside the sandbox:** `.git/config` and `.claude/` (settings, hooks, skills, agents) are read-only to Bash.
@@ -203,6 +205,7 @@ A change is done when every applicable item holds:
 4. Watch-loop changes test the baseline, no-change, new-posting, keyword match/exclude, duplicate and page-failure paths.
 5. The diff contains no secrets, `.env` files, generated noise or unrelated edits.
 6. The report states any unresolved risks or skipped checks.
+7. New human setup steps, and live procedures left for after merge, have a row in `docs/setup.md`.
 
 Don't claim success before validation is complete.
 
@@ -224,6 +227,8 @@ The loop: when a slice is finished and reviewed, the agent opens the PR with the
 - No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
 - `main` uses a GitHub merge queue: the agent adds its own PR once its checks pass (`pnpm pr:queue <n>`), a human adds any other or asks an agent to, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
 - Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
+- While an agent fixes an open PR (a red check, a blocking finding), it marks the PR draft, so nobody merges it half-fixed (`open-pr`, Fixing an open PR).
+- Every repository setting (ruleset, secret scanning, secrets, labels) is a human step. Give the exact command and keep its row in `docs/setup.md` current.
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, and the agent names them in its report when it queues the PR, so they aren't merged unread (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
 - A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.
 - When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
