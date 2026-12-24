@@ -1,4 +1,4 @@
-import { watchSchema, type Watch } from '@job-alerts/shared';
+import { watchSchema, type NewWatch, type Watch } from '@job-alerts/shared';
 import { z } from 'zod';
 
 /** The API answered with an error status. */
@@ -20,7 +20,7 @@ export async function listWatches(): Promise<Watch[]> {
   return z.array(watchSchema).parse(await response.json());
 }
 
-async function post(path: string, body?: unknown): Promise<void> {
+async function post(path: string, body?: unknown): Promise<Response> {
   const response = await fetch(path, {
     method: 'POST',
     ...(body !== undefined && {
@@ -29,7 +29,11 @@ async function post(path: string, body?: unknown): Promise<void> {
     }),
   });
   if (!response.ok) throw new ApiError(response.status);
+  return response;
 }
+
+export const addWatch = async (watch: NewWatch) =>
+  watchSchema.parse(await (await post('/watches', watch)).json());
 
 export const requestSignInLink = (email: string) => post('/auth/sign-in', { email });
 

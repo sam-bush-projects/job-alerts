@@ -2,11 +2,14 @@
 
 import type { Watch } from '@job-alerts/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { isSignedOut, listWatches } from '../api-client.ts';
 import { Button } from '../components/ui/button.tsx';
+import { AddWatchForm } from './add-watch-form.tsx';
 import { WatchStatus } from './watch-status.tsx';
 
 export function Dashboard() {
+  const [added, setAdded] = useState('');
   const { data, dataUpdatedAt, error, errorUpdateCount, isFetching, refetch } = useQuery({
     queryKey: ['watches'],
     queryFn: listWatches,
@@ -42,9 +45,10 @@ export function Dashboard() {
   const loadedAt = new Date(dataUpdatedAt);
   return (
     <>
+      <AddWatchForm onResult={setAdded} />
       {/* Always there, so that screen readers announce the text when it appears. */}
-      <p role="status">
-        {error && 'We couldn’t reload your watches. This list may be out of date.'}
+      <p role="status" className="break-words not-empty:mb-3">
+        {error ? 'We couldn’t reload your watches. This list may be out of date.' : added}
       </p>
       {data.length === 0 ? (
         <p>You have no watches yet.</p>
