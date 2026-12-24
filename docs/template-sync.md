@@ -35,6 +35,7 @@ Since: 2026-12-13
 | #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.             |
 | #48         | adapted | #67  | `template-sync` slice 1.                                                        |
 | #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.               |
+| #52         | adapted | #107 | `session-per-slice` slice 1.                                                    |
 | #53         | adapted | #62  |                                                                                 |
 | #56         | adapted | #69  | `template-sync` slice 2.                                                        |
 | #57         | skipped |      | Spec only (`context-budget`): ported with its first code slice.                 |
@@ -46,6 +47,7 @@ Since: 2026-12-13
 | #65         | skipped |      | This repo already has a merge queue.                                            |
 | #66         | adapted | #90  | `template-sync` slice 3.                                                        |
 | #68         | skipped |      | This repo already has a merge queue.                                            |
+| #70         | skipped |      | Its settings were removed again in #74; its hand-off rule ships with #52.       |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                    |
 | #73         | adapted | #96  | `model-selection` slice 1. No `subagents` or `pr-loop` notes needed.            |
