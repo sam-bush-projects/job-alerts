@@ -4,11 +4,16 @@ import type { Watch } from '@job-alerts/shared';
 import { useQuery } from '@tanstack/react-query';
 import { isSignedOut, listWatches } from '../api-client.ts';
 import { Button } from '../components/ui/button.tsx';
+import { WatchStatus } from './watch-status.tsx';
 
 export function Dashboard() {
-  const { data, error, errorUpdateCount, isFetching, refetch } = useQuery({
+  const { data, dataUpdatedAt, error, errorUpdateCount, isFetching, refetch } = useQuery({
     queryKey: ['watches'],
     queryFn: listWatches,
+    // Every minute while the tab is visible, and at once when it becomes visible again.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
   const loading = <p role="status">Loading your watches…</p>;
 
@@ -33,17 +38,28 @@ export function Dashboard() {
         </Button>
       </div>
     );
-  if (data.length === 0) return <p>You have no watches yet.</p>;
+  // States are as of the last good load, so old data never turns into "Checks delayed".
+  const loadedAt = new Date(dataUpdatedAt);
   return (
-    <ul className="space-y-3">
-      {data.map((watch) => (
-        <WatchItem key={watch.id} watch={watch} />
-      ))}
-    </ul>
+    <>
+      {/* Always there, so that screen readers announce the text when it appears. */}
+      <p role="status">
+        {error && 'We couldn’t reload your watches. This list may be out of date.'}
+      </p>
+      {data.length === 0 ? (
+        <p>You have no watches yet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {data.map((watch) => (
+            <WatchItem key={watch.id} watch={watch} loadedAt={loadedAt} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-function WatchItem({ watch }: { watch: Watch }) {
+function WatchItem({ watch, loadedAt }: { watch: Watch; loadedAt: Date }) {
   return (
     <li className="rounded border p-3 break-words">
       <a href={watch.url} rel="noopener noreferrer" className="break-all underline">
@@ -55,6 +71,7 @@ function WatchItem({ watch }: { watch: Watch }) {
         <dt className="font-medium">Exclude</dt>
         <dd>{watch.exclude.join(', ') || 'None'}</dd>
       </dl>
+      <WatchStatus watch={watch} loadedAt={loadedAt} />
     </li>
   );
 }
