@@ -209,3 +209,73 @@ describe('watch-management watch store', () => {
     }
   });
 });
+
+describe('watch-dashboard', () => {
+  const { db, close } = createDb(inject('databaseUrl'));
+  afterAll(() => close());
+
+  it('AC-1: GET, PATCH and POST answer with the six health fields and never lastError', async () => {
+    const [user] = await db
+      .insert(schema.user)
+      .values({ email: `watch-health-${randomUUID()}@example.com` })
+      .returning();
+    const app = buildApp({
+      logger: pino({ enabled: false }),
+      clock: () => new Date('2026-12-05T10:00:00.000Z'),
+      unsubscribe: {
+        secret: 'test-unsubscribe-secret-0123456789abcdef',
+        pauseWatch: async () => {},
+      },
+      watches: { authenticate: async () => user!.id, store: createWatchStore(db) },
+    });
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/watches',
+        payload: { url: 'https://example.com/careers', include: [], exclude: [] },
+      });
+      expect(created.statusCode).toBe(201);
+      const { id, health } = created.json<Watch>();
+      expect(health).toEqual({
+        status: 'ok',
+        consecutiveFailures: 0,
+        lastCheckedAt: null,
+        lastSucceededAt: null,
+        lastChangedAt: null,
+        lastPostingCount: null,
+      });
+
+      const stored = {
+        status: 'failing' as const,
+        consecutiveFailures: 4,
+        lastCheckedAt: new Date('2026-12-05T09:30:00.000Z'),
+        lastSucceededAt: new Date('2026-12-04T09:00:00.000Z'),
+        lastChangedAt: new Date('2026-12-02T08:00:00.000Z'),
+        lastPostingCount: 14,
+      };
+      await db
+        .update(schema.watch)
+        .set({ ...stored, lastError: 'internal detail' })
+        .where(eq(schema.watch.id, id));
+      const expected = {
+        ...stored,
+        lastCheckedAt: '2026-12-05T09:30:00.000Z',
+        lastSucceededAt: '2026-12-04T09:00:00.000Z',
+        lastChangedAt: '2026-12-02T08:00:00.000Z',
+      };
+
+      const listed = await app.inject({ method: 'GET', url: '/watches' });
+      expect(listed.json<Watch[]>()[0]!.health).toEqual(expected);
+      expect(listed.body).not.toContain('internal detail');
+      const patched = await app.inject({
+        method: 'PATCH',
+        url: `/watches/${id}`,
+        payload: { paused: true },
+      });
+      expect(patched.json<Watch>().health).toEqual(expected);
+      expect(patched.body).not.toContain('internal detail');
+    } finally {
+      await db.delete(schema.user).where(eq(schema.user.id, user!.id));
+    }
+  });
+});

@@ -6,7 +6,7 @@ How to test a change at the right level. Spec: [`test-pyramid`](specs/test-pyram
 
 | Tier        | Files                           | Command         | Runs in                         | May use                                        |
 | ----------- | ------------------------------- | --------------- | ------------------------------- | ---------------------------------------------- |
-| Unit        | `*.test.ts` next to the code    | `pnpm test`     | `pnpm check`, pre-commit and CI | Mocks only. No network, DB, Redis or real time |
+| Unit        | `*.test.ts(x)` next to the code | `pnpm test`     | `pnpm check`, pre-commit and CI | Mocks only. No network, DB, Redis or real time |
 | Fixture     | `*.test.ts` that load a fixture | `pnpm test`     | `pnpm check`, pre-commit and CI | Files in `test-fixtures/`. No network          |
 | Integration | `*.int.test.ts`                 | `pnpm test:int` | CI `integration` job            | Local Postgres and Redis (Docker)              |
 | End-to-end  | `e2e/**/*.e2e.ts` (Playwright)  | `pnpm test:e2e` | CI `e2e` job                    | A local web app with a mocked or seeded API    |

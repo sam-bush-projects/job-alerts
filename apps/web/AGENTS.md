@@ -12,6 +12,13 @@ pnpm --filter @job-alerts/web test       # Vitest component/unit tests
 pnpm test:e2e                            # Playwright (from root)
 ```
 
+## Map
+
+- `next.config.ts`: a function of Next's phase. Only development rewrites `/auth`, `/watches`, `/unsubscribe` and `/healthz` to the API on port 3001, so pages must not use those prefixes.
+- `src/app/`: `layout.tsx`, `page.tsx` (`/`), `providers.tsx` (the TanStack Query client and its defaults), `globals.css` (Tailwind).
+- `src/api-client.ts`: requests to the API by relative URL, parsed with the shared schemas. `ApiError` carries the status.
+- `src/dashboard/dashboard.tsx`: the watch list with its loading, error and empty states (spec: `docs/specs/watch-dashboard.md`).
+
 ## Conventions
 
 - Talk to `apps/api` over HTTP only. Never import from `packages/db` and never touch Redis.

@@ -26,7 +26,7 @@ pnpm exec vitest run --project worker extract      # extractor fixture tests onl
 
 **Scheduling (spec: `docs/specs/watch-management.md`):** `main.ts` registers one repeating job, `schedule-checks`. Every minute `jobs/schedule-checks.ts` reads the due watches (`store/due-watches.ts`: not paused, never checked or last checked 30 minutes ago) and queues a `watch-check` for each with `jobs/enqueue-watch-check.ts` (deduplicated by watch id). The database alone decides what is due.
 
-**`pnpm watch:add`:** `bin/add-watch.ts` calls `addWatch` in `watches/add-watch.ts`, which creates a watch, and its user if needed, in a local database only. The unsubscribe page is served by `apps/api` (`pnpm dev:api`), so `APP_URL` must reach it.
+**`pnpm watch:add`:** `bin/add-watch.ts` calls `addWatch` in `watches/add-watch.ts`, which creates a watch, and its user if needed, in a local database only. The unsubscribe page is served by `apps/api`, so `APP_URL` must reach it: port 3000 under `pnpm dev` (web forwards to the API), or 3001 with only `pnpm dev:api`.
 
 Planned layout for the watch loop:
 

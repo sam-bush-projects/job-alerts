@@ -54,7 +54,7 @@ A new watch is therefore checked within about a minute, with no separate trigger
 | `PATCH /watches/:id`  | `{ include?, exclude?, paused? }` | 200 and the watch                        |
 | `DELETE /watches/:id` | none                              | 204                                      |
 
-- A watch in a response is `{ id, url, include, exclude, paused, createdAt }`.
+- A watch in a response is `{ id, url, include, exclude, paused, createdAt, health }` (`health`: `watch-dashboard`).
 - `url` must be http(s), at most 2048 characters, without a username or password. The keyword rules are `watchKeywordsSchema`. The worker still refuses private addresses when it fetches.
 - Every query is scoped to the signed-in user. Another user's watch answers 404, the same as one that doesn't exist.
 - The user comes from an injected `authenticate(request)`, which `auth-magic-link` will implement. Until it exists, the API's `main.ts` registers only the unsubscribe routes (the same approach as `watch-check` Decision 5).

@@ -6,8 +6,8 @@ const envSchema = z.object({
   // Same secret as the worker, which signs the links (docs/specs/watch-management.md).
   UNSUBSCRIBE_SECRET: z.string().min(32),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  // Where sign-in redirects to; https makes the session cookie Secure. Until apps/web exists,
-  // it must reach this HOST/PORT, because emailed links point here (watch-management Decision 7).
+  // Where sign-in redirects to; https makes the session cookie Secure. Emailed links
+  // point here too, so it must forward /auth and /unsubscribe to this API (watch-dashboard).
   APP_URL: z.url({ protocol: /^https?$/ }),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HOST: z.string().min(1).default('127.0.0.1'),

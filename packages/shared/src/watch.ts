@@ -41,6 +41,16 @@ export const watchPatchSchema = z
 
 export type WatchPatch = z.infer<typeof watchPatchSchema>;
 
+/** How the last checks went (watch-dashboard). `lastError` is internal and never included. */
+export const watchHealthSchema = z.object({
+  status: z.enum(['ok', 'failing', 'empty']),
+  consecutiveFailures: z.number().int().min(0),
+  lastCheckedAt: z.iso.datetime().nullable(),
+  lastSucceededAt: z.iso.datetime().nullable(),
+  lastChangedAt: z.iso.datetime().nullable(),
+  lastPostingCount: z.number().int().min(0).nullable(),
+});
+
 /** A watch as the API returns it. The owner is never included. */
 export const watchSchema = z.object({
   id: z.uuid(),
@@ -49,6 +59,7 @@ export const watchSchema = z.object({
   exclude: z.array(z.string()),
   paused: z.boolean(),
   createdAt: z.iso.datetime(),
+  health: watchHealthSchema,
 });
 
 export type Watch = z.infer<typeof watchSchema>;

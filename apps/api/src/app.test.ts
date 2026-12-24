@@ -15,6 +15,14 @@ const WATCH: Watch = {
   exclude: [],
   paused: false,
   createdAt: NOW.toISOString(),
+  health: {
+    status: 'ok',
+    consecutiveFailures: 0,
+    lastCheckedAt: null,
+    lastSucceededAt: null,
+    lastChangedAt: null,
+    lastPostingCount: null,
+  },
 };
 
 /** The app as main.ts wires it, over in-memory stores that hold one user with one watch. */
