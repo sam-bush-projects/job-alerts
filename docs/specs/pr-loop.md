@@ -27,7 +27,7 @@ Today an agent could merge on its own. It uses the owner's `gh` login, and the `
 **Out (and where it goes instead):**
 
 - Deploys after merge: a later "Deploy" step.
-- Auto-merge and bots that merge: never, by design. A merge queue on `main` is allowed (added 2026-12-12 at the owner's request) because a human still adds each PR to the queue; agents never do (`gh pr merge --auto` stays blocked).
+- Auto-merge and bots that merge: never, by design. A merge queue on `main` is allowed (added 2026-12-12 at the owner's request) because a human still adds each PR to the queue; agents never do (`gh pr merge --auto` stays blocked). Changed 2026-12-24 by `agent-queue`: an agent queues its own PR through `pnpm pr:queue` once its checks pass.
 - Approving reviews from agents: the reviewer agent only comments.
 - Fixing review comments automatically: the agent reads the reviewer's comment and fixes it in the same session, through the `open-pr` skill's loop. There's no bot that pushes.
 

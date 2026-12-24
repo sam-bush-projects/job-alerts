@@ -5,7 +5,7 @@ description: Port one merged template PR into this repo, adapted to it, and reco
 
 # port-template
 
-Purpose: take one `template-sync` issue, which names one merged template PR, and port that change, adapted to this repo, or record why not. A human merges.
+Purpose: take one `template-sync` issue, which names one merged template PR, and port that change, adapted to this repo, or record why not. `open-pr` step 6 says who queues the PR.
 
 ## Read first
 
@@ -42,7 +42,7 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
 
 ## Never
 
-- Never merge, approve or push to `main`. A human merges.
+- Never merge, approve or push to `main`. `open-pr` step 6 says who queues the PR.
 - Never apply the template's patch or copy its files over this repo's without reading both.
 - Never put more than one template PR's change in a port PR.
 - Never change the template repo, the ledger's `Upstream:` or `Since:`, or a finished row.

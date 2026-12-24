@@ -32,7 +32,7 @@ pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fix
 pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
-pnpm pr:queue <n> [--repo owner/name] # queue a ready PR, only when the human asked for that PR; exit 1 lists why not, 2 is an error
+pnpm pr:queue <n> [--repo owner/name] # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
 pnpm template:sync [--open]           # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
 pnpm dev                              # worker in watch mode (web: planned)
 pnpm dev:api                          # the API in watch mode on port 3001 (sign-in, watches, unsubscribe)
@@ -140,7 +140,7 @@ Limits that the operating system, Claude Code's permissions and GitHub enforce (
 - **Permission rules:** `allow` for routine read and check commands; `ask` for edits to `.claude/settings.json`, `.claude/hooks/**`, `.claude/agents/**`, `.github/workflows/**` and `packages/db/migrations/**`, and for `pnpm pr:queue`; `deny` for `.env` files (not `.env.example`), `gh pr merge` and `drizzle-kit push`. Bypass permissions mode is disabled.
 - **No production credentials:** none in the repo, a `.env` file or an agent's shell. Credential variables (`GITHUB_MCP_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`) are hidden from sandboxed commands. A harness test scans tracked files for credential shapes. GitHub secret scanning and push protection stay on.
 - **Migration label:** the required `migration-review` check fails a PR that changes `packages/db/migrations` unless a human added the `migration-reviewed` label after reading the SQL. Agents never add it. The check also fails if an existing migration file is edited or deleted. A push that adds or changes a migration after the label was applied fails the check until a human re-applies the label.
-- **Queueing, known gaps** (`pnpm pr:queue`, spec `docs/specs/agent-queue.md`): on the cloud route, a push between the last read and the queue call isn't caught; the `code_quality` rule shows no check run, so GitHub may hold a PR the script reported as `queued`; the script can't read review comments, so the agent checks for blocking findings; a stacked PR retargeted to `main` may have no `CodeQL` check, so it is refused until a new push.
+- **Queueing, known gaps** (`pnpm pr:queue`, spec `docs/specs/agent-queue.md`): on the cloud route, a push between the last read and the queue call isn't caught; the `code_quality` rule shows no check run, so GitHub may hold a PR the script reported as `queued`; the script can't read review comments, so the agent checks for blocking findings; it doesn't check the other stops in `open-pr` step 6 either, and cloud threads have no prompt; a stacked PR retargeted to `main` may have no `CodeQL` check, so it is refused until a new push.
 - **Git inside the sandbox:** `.git/config` and `.claude/` (settings, hooks, skills, agents) are read-only to Bash.
   - Branch with `git switch --no-track -c <branch> origin/main`, and push with `git push origin <branch>` (no `-u`).
   - `git stash`, a rebase, and a switch to a branch whose `.claude/` files differ all fail halfway. Recover with `git reset -q` then `git restore .`. To set work aside, copy the files to `$TMPDIR`. If a `.claude/` file is in the way, do the other branch's work in a clone under `$TMPDIR`.
@@ -170,7 +170,7 @@ Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with 
 - `write-spec`: a feature needs a spec. Produces a `draft` from `_template.md`; a human approves it.
 - `implement-spec`: an approved spec is ready to build. Runs the four subagents per slice, opens each slice's PR, and asks before the next slice.
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
-- `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, queues the PR only when the human asked, hands the merge to a human.
+- `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, queues its own PR once its checks pass, or hands it to a human when step 6 stops it.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.
 - `port-template`: a `template-sync` issue is open. Ports one template PR per PR, adapted to this repo, or records why not, in the ledger `docs/template-sync.md`.
 - `retro`: the weekly retro. Collects the week's PR data, finds the root cause of each human fix, writes the lessons into rules, skills and tests.
@@ -182,7 +182,7 @@ The harness improves from its own mistakes (spec: `docs/specs/learning-loop.md`)
 - Every Monday the `retro` workflow (`.github/workflows/retro.yml`) opens an issue "Retro: week of <date>" with the output of `pnpm retro:collect`. No model runs there.
 - A human runs `/retro` in a session, reading the issue. The skill records the week in `docs/retros/<YYYY>-W<ww>.md` and the lessons log in `docs/retros/README.md`.
 - Small fixes (an `AGENTS.md` line, a skill step) go in the retro's own PR. Behaviour changes and new tests get a spec through `write-spec`.
-- A human approves and merges the PR. A retro never edits a test to make it pass, weakens a guardrail without the human agreeing, or edits an approved spec's acceptance criteria.
+- A human approves the PR: the agent queues it only when the human asked. A retro never edits a test to make it pass, weakens a guardrail without the human agreeing, or edits an approved spec's acceptance criteria.
 
 ## Connected tools
 
@@ -212,19 +212,19 @@ Don't claim success before validation is complete.
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- A human approves the draft spec, and later queues the PR. Once the spec is approved, commit, push its branch and open its PR without asking (the plan approval in Subagents still applies). Never merge, approve a PR or push to `main`. Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>` when the human asked for that PR. Every migration needs human review.
+- A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking (the plan approval in Subagents still applies). Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
 
 Explain what behaviour changed and why. Include test evidence and any migration details. The PR body follows `.github/pull_request_template.md`.
 
-The loop: when a slice is finished and reviewed, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; a human merges, or asks the agent to queue the PR. Agents never merge, approve or push to `main`; the `guard-merge` hook denies these. They enable auto-merge only through `pnpm pr:queue <n>`, and only when the human asked for that PR (`open-pr` step 6, `docs/specs/agent-queue.md`). See `docs/specs/pr-loop.md`.
+The loop: when a slice is finished and reviewed, the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent (`.github/workflows/pr-review.yml`) posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`; the `guard-merge` hook denies these. They enable auto-merge only through `pnpm pr:queue <n>`, and queue a PR they didn't open only when the human asked for that PR (`docs/specs/agent-queue.md`). See `docs/specs/pr-loop.md`.
 
 - No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
-- `main` uses a GitHub merge queue: a human adds a PR to the queue once its checks pass, or asks an agent to (`pnpm pr:queue <n>`), and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
+- `main` uses a GitHub merge queue: the agent adds its own PR once its checks pass (`pnpm pr:queue <n>`), a human adds any other or asks an agent to, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
 - Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
-- Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, so the human sees them before merging (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
+- Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, and the agent names them in its report when it queues the PR, so they aren't merged unread (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
 - A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.
 - When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
 - This repository uses SHA-256 object IDs: `actions/checkout` must be v7 or later.

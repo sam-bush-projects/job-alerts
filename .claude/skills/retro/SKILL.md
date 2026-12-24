@@ -22,7 +22,7 @@ Purpose: turn the week's human fixes into written rules, so the harness improves
 4. Write `docs/retros/<YYYY>-W<ww>.md` from `docs/retros/_template.md`: data, what needed a human, root causes, changes, carried over.
 5. Make the small changes in the same branch: an `AGENTS.md` line, a skill step, a gotcha in a package `AGENTS.md`. Anything that changes behaviour or needs a new test gets a spec through the `write-spec` skill, as a draft for the human.
 6. Add each lesson to the lessons log in `docs/retros/README.md`: date, lesson, where it was encoded, link.
-7. Open the PR with the `open-pr` skill. A human merges.
+7. Open the PR with the `open-pr` skill. The human queues it, or asks you to.
 
 ## Never in a retro
 

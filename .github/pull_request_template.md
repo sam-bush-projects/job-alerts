@@ -46,4 +46,4 @@ None
 
 ---
 
-A human merges this PR, or asks an agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue`, when the human asked for this PR.
+The agent that opened this PR queues it with `pnpm pr:queue` once every check has passed, unless `open-pr` step 6 stops it; then a human merges, or asks an agent to queue it. Agents never merge, approve or push to `main`, and never enable auto-merge any other way.
