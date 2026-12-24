@@ -11,7 +11,7 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
 
 - `docs/template-sync.md`: the sync ledger. `Upstream:` is the template; each row is one template PR.
 - `docs/specs/template-sync.md`: what the ledger statuses mean.
-- `AGENTS.md` at the repo root, especially "Conventions" and "Boundaries".
+- `AGENTS.md` (in context): Conventions, Boundaries.
 - `.claude/skills/write-spec/SKILL.md` and `.claude/skills/open-pr/SKILL.md`: how a port gets its spec and its PR.
 
 ## Steps

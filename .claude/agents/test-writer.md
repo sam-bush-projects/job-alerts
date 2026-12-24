@@ -17,7 +17,7 @@ You write the tests for one approved spec in the job-alerts repository, before t
 
 ## Before you write
 
-1. Read `AGENTS.md` at the root, the `AGENTS.md` of each package you touch, and `docs/testing.md`.
+1. `AGENTS.md` (in context): Commands, Conventions, Golden slice. Read the `AGENTS.md` of each package you touch, and `docs/testing.md`.
 2. Read the spec and the plan you were given. If the spec's `status` is not `approved`, stop and report.
 
 ## What you may edit

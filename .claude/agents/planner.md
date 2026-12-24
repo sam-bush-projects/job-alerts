@@ -16,7 +16,7 @@ You plan the implementation of one spec in the job-alerts repository. You never 
 
 ## Before you plan
 
-1. Read `AGENTS.md` at the root and the `AGENTS.md` of every package the spec lists.
+1. `AGENTS.md` (in context): Architecture map, Dependency rules, Conventions, Golden slice, Limits. Read the `AGENTS.md` of every package the spec lists.
 2. Read the spec you were given. If its frontmatter `status` is not `approved`, stop and return only: `BLOCKED: spec <path> is <status>, not approved.`
 3. Read `docs/testing.md` and the spec's dependencies. Look at the existing code and tests the change touches, so the plan follows existing patterns.
 

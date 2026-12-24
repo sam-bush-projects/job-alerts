@@ -9,7 +9,7 @@ Purpose: take finished, approved-spec work to an open pull request with a review
 
 ## Read first
 
-- `AGENTS.md` at the repo root, especially "Pull requests".
+- `AGENTS.md` (in context): Pull requests, Limits, Guardrails, Boundaries.
 - `.github/pull_request_template.md`: the PR body follows it.
 - The approved spec for the change.
 - `docs/handoffs/<slug>.md`, when the PR builds a slice.

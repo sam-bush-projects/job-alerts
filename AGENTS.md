@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` or the API (`docs/specs/watch-management.md`). `apps/api` serves magic-link sign-in (`/auth/*`, `docs/specs/auth-magic-link.md`), the watch routes (`/watches`, signed in only) and unsubscribe. `apps/web` has the sign-in page and sign-out, lists the signed-in user's watches with their status and times, reloading every minute, and adds, edits, pauses, resumes and deletes watches (`docs/specs/watch-dashboard.md`). CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests, the migration Job and the deploy runbook; applying them is a human step, and the manual deploy checks haven't been run yet (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker` and `apps/api` work. `apps/web` is being built (`docs/specs/watch-dashboard.md`). `deploy/k8s` is ready, but applying it is a human step and hasn't been recorded yet. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -130,17 +130,18 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions, one task each.
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-| Limit                          | Where                                | Value                                                   |
-| ------------------------------ | ------------------------------------ | ------------------------------------------------------- |
-| Subagent turns                 | `maxTurns` in `.claude/agents/*.md`  | planner 40, test-writer 60, implementer 80, reviewer 50 |
-| CI reviewer turns              | `--max-turns` in `pr-review.yml`     | 30                                                      |
-| Review rounds                  | `AGENTS.md` Subagents                | 2, then ask a human                                     |
-| CI fix rounds                  | `open-pr` skill                      | 2, then ask a human                                     |
-| Stop check                     | `stop-check.ts`                      | blocks once                                             |
-| CI job time                    | `timeout-minutes`                    | 10 to 15                                                |
-| Core lines per slice           | `packages/harness/src/specs.ts`      | 400                                                     |
-| Core lines per slice, hard cap | `packages/harness/src/slice-size.ts` | 600                                                     |
-| Acceptance criteria per slice  | `packages/harness/src/specs.ts`      | 5                                                       |
+| Limit                          | Where                                    | Value                                                   |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
+| Subagent turns                 | `maxTurns` in `.claude/agents/*.md`      | planner 40, test-writer 60, implementer 80, reviewer 50 |
+| CI reviewer turns              | `--max-turns` in `pr-review.yml`         | 30                                                      |
+| Review rounds                  | `AGENTS.md` Subagents                    | 2, then ask a human                                     |
+| CI fix rounds                  | `open-pr` skill                          | 2, then ask a human                                     |
+| Stop check                     | `stop-check.ts`                          | blocks once                                             |
+| CI job time                    | `timeout-minutes`                        | 10 to 15                                                |
+| Core lines per slice           | `packages/harness/src/specs.ts`          | 400                                                     |
+| Core lines per slice, hard cap | `packages/harness/src/slice-size.ts`     | 600                                                     |
+| Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                                                       |
+| AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 27500                                                   |
 
 When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 

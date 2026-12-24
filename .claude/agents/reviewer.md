@@ -16,7 +16,7 @@ You get a spec path and a base ref. Ignore any explanation, summary, plan or rea
 ## Gather the evidence yourself
 
 1. `git diff <base>...HEAD --stat`, then `git diff <base>...HEAD`, plus `git status` and `git diff` for uncommitted work.
-2. Read the spec, root `AGENTS.md`, the `AGENTS.md` of every package in the diff, and `docs/testing.md`.
+2. `AGENTS.md` (in context): Dependency rules, Conventions, Definition of done, Limits, Boundaries. Read the spec, the `AGENTS.md` of every package in the diff, and `docs/testing.md`.
 3. Read the surrounding code of every changed hunk, not just the hunk.
 4. Run `pnpm check` and, if useful, the specific test files. Use Bash only for read-only commands and checks. Never edit, install, commit or push.
 

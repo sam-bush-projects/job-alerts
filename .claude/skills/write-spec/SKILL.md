@@ -9,7 +9,7 @@ Purpose: produce `docs/specs/<feature-slug>.md` with `status: draft`. A human ap
 
 ## Read first
 
-- `AGENTS.md` at the repo root.
+- `AGENTS.md` (in context): Conventions, Golden slice, Limits.
 - `docs/specs/README.md`: workflow, how to write criteria, status values and the index.
 - `docs/specs/_template.md`: the structure to copy.
 - `job-notification-app-project-plan.md`: the plan row for this feature, plus any rule it relies on.

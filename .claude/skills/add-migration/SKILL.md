@@ -9,7 +9,7 @@ Purpose: make a schema change as one new generated migration that applies to an 
 
 ## Read first
 
-- `AGENTS.md` at the repo root.
+- `AGENTS.md` (in context): Conventions, Guardrails, Definition of done.
 - `packages/db/AGENTS.md`: rules for schema, migrations and the test database.
 - The approved spec that covers the change, and its data section.
 
