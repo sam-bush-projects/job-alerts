@@ -8,7 +8,7 @@ packages: [harness]
 
 ## Problem
 
-Every session and every custom subagent loads root `AGENTS.md` at the start, through `CLAUDE.md`. It is 27,420 bytes (about 7,000 tokens), and a slice runs four subagents, so one slice pays for it about five times. All seven skills and four agents then tell the model to read it again. Nothing stops it growing: most ports add a line. The plan's "Project memory" row (`job-notification-app-project-plan.md`) asks for a short `AGENTS.md`. The template shipped this as its `context-budget` spec (sam-bush-projects/ai-bootstrap#61, #74, #86).
+Every session and every custom subagent loads root `AGENTS.md` at the start, through `CLAUDE.md`. It is 27,415 bytes (about 7,000 tokens), and a slice runs four subagents, so one slice pays for it about five times. All seven skills and four agents then tell the model to read it again. Nothing stops it growing: most ports add a line. The plan's "Project memory" row (`job-notification-app-project-plan.md`) asks for a short `AGENTS.md`. The template shipped this as its `context-budget` spec (sam-bush-projects/ai-bootstrap#61, #74, #86).
 
 ## Scope
 

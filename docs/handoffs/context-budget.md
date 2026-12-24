@@ -40,11 +40,11 @@ Approved 2026-12-24 by Sam. Answers: as in the spec's Decisions. It covers slice
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-42sske |     |
-| 2   | not started |                              |     |
-| 3   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | in review   | claude/project-thread-42sske | #117 |
+| 2   | not started |                              |      |
+| 3   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
@@ -57,4 +57,5 @@ Read: the spec, this file, and the template's `.claude/rules/hooks.md` and `.cla
 Lessons:
 
 - Slice 2 has no file plan yet: plan it and get it approved first.
+- The re-read check misses "root `AGENTS.md`" later in a sentence (reviewer nit). Slice 2 can widen the pattern.
 - Prettier pads table cells to the widest one, so one long cell in the Limits table costs bytes on every row.
