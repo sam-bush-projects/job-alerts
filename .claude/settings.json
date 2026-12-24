@@ -23,7 +23,9 @@
       "Edit(.claude/agents/**)",
       "Edit(.github/workflows/**)",
       "Edit(packages/db/migrations/**)",
-      "Bash(pnpm pr:queue:*)"
+      "Bash(pnpm pr:queue:*)",
+      "Bash(pnpm run pr:queue:*)",
+      "Bash(node packages/harness/src/bin/pr-queue.ts:*)"
     ],
     "deny": [
       "Read(**/.env)",

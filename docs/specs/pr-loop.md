@@ -39,7 +39,7 @@ Today an agent could merge on its own. It uses the owner's `gh` login, and the `
 2. Branch from an up-to-date `main` (`feat/<spec>` or `fix/<topic>`), commit, push, and open the PR from the template with `gh pr create`.
 3. Don't wait for CI: report the PR link and the CI state at that moment, then stop. A cloud thread that a GitHub event wakes may fix a red check on its own PR; after a local session, a red check is a new session's task (`session-per-slice`). Mark the PR draft while fixing. If CI is still red after 2 rounds of fixes, stop and ask a human.
 4. Read the reviewer agent's comment when it is there. Mark the PR draft, fix blocking findings and push again, then mark it ready; the reviewer re-runs. The same 2-round limit applies as in `AGENTS.md`.
-5. Stop: report the PR link, CI status and any open findings, and hand the merge to a human. Never merge, enable auto-merge or approve.
+5. Queue or hand off, as `agent-queue` says: the agent queues the PR with `pnpm pr:queue <n>` when that spec allows it, and otherwise a human merges. Report the PR link, CI status and any open findings. Never merge, approve, or enable auto-merge any other way.
 
 **CI** (`.github/workflows/ci.yml`; all jobs run on every pull request and every push to `main`):
 
@@ -64,12 +64,14 @@ Today an agent could merge on its own. It uses the owner's `gh` login, and the `
 - `gh pr merge` with any flags, including `--auto` and `--admin`, and flags placed before `merge` (`gh pr --repo x/y merge 5`).
 - `gh api` calls to a merge endpoint (`…/pulls/<n>/merge`, `…/merges`) and the GraphQL `mergePullRequest` and `enablePullRequestAutoMerge` mutations.
 - `gh pr review --approve`.
+- `gh api` calls that name `enqueuePullRequest`, and any method (`DELETE` too) on a `…/pulls/<n>/ccr/auto_merge` path (`agent-queue`).
+- Each `gh` denial also when a flag `gh` doesn't know sits before the command name and takes the next word (`gh pr --squash 3 merge`, `gh pr -s 3 merge`, `gh --squash 3 pr merge`).
 - `git push` to `main` (by name, as `HEAD:main`, or as a refspec to `refs/heads/main`), and any `git push` with `--force`, `-f`, `--force-with-lease` or `--mirror`.
 - `git push --delete` of `main`, and `git push --all` (it pushes `main` too).
 
 It reads commands the way the shell does. Words are split on unquoted spaces. Commands are split on unquoted `;`, `&&`, `||`, `|` and newlines, and heredoc bodies are skipped. Only a command whose first word is `gh` or `git` is checked. Text inside a quoted argument, a heredoc or a commit message never counts: `git commit -m "deny git push origin main"` and a PR body with an AC table that names these commands are allowed.
 
-It allows `gh pr create`, `gh pr view`, `gh pr checks`, `gh pr comment`, `gh pr diff` and ordinary `git push` of feature branches. Known limits, as for the `.env` guard: `gh` called by full path or inside `$(…)`, a command in backticks, a heredoc fed to a shell (`bash <<EOF`), a GraphQL query read from a file (`-F query=@file`), and `timeout` with a long option whose value is a separate word (`--signal KILL`), aren't recognised. Its reason message names the rule ("merging is a human step; see AGENTS.md Pull requests"). Like the `.env` guard, it prevents accidents rather than enforcing security. The ruleset is the GitHub-side layer.
+It allows `gh pr create`, `gh pr view`, `gh pr checks`, `gh pr comment`, `gh pr diff` and ordinary `git push` of feature branches. Known limits, as for the `.env` guard: `gh` called by full path or inside `$(…)`, a command in backticks, a heredoc fed to a shell (`bash <<EOF`), a GraphQL query read from a file (`-F query=@file`), and `timeout` with a long option whose value is a separate word (`--signal KILL`), aren't recognised. Its reason message names the rule ("merging is a human step; see AGENTS.md Pull requests"); for merging, auto-merge and queueing it also points to `pnpm pr:queue <n>`. Like the `.env` guard, it prevents accidents rather than enforcing security. The ruleset is the GitHub-side layer.
 
 **Ruleset** ("Main Branch Protections", changed through `gh api`):
 

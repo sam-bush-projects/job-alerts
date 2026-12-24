@@ -1,10 +1,14 @@
-// PreToolUse hook: deny Bash commands that merge, auto-merge or approve a PR, that push to `main`
+// PreToolUse hook: deny Bash commands that merge, auto-merge, queue or approve a PR, that push to `main`
 // or rewrite history, or that add the `migration-reviewed` label. Merging and migration review are human steps. Prevents accidents; the `main` ruleset is the other layer.
 // The label rule looks at what a command does: `-l`/`--label`/`--add-label` count only on
 // `gh pr|issue create|new|edit`; `gh label` only for create, edit and clone; `gh api …/labels` only when it
 // writes (POST/PUT/PATCH, a field flag or `--input`; DELETE and reads are fine; the last `-X`/`--method`
-// wins, as in gh; a write with `--input` or a `-F`/`--field` value `key=@file` is denied, as it can't be read). A label denial gives
-// LABEL_DENY_REASON, every other denial DENY_REASON.
+// wins, as in gh; a write with `--input` or a `-F`/`--field` value `key=@file` is denied, as it can't be read).
+// A label denial gives LABEL_DENY_REASON; merging, auto-merge and queueing give MERGE_DENY_REASON,
+// which names `pnpm pr:queue`; every other denial DENY_REASON.
+// `gh` skips the word after a flag it doesn't know (`gh pr --squash 3 merge` merges), so every `gh`
+// rule is checked against two readings of the command name: skipping only known value flags, and
+// also skipping the word after any `-x` or `--word`.
 // Fails closed: if this script throws, settings.json (onFailure: block) blocks the tool call.
 //
 // The command is read like the shell reads it (quotes, escapes, heredocs, separators), then rules
@@ -13,12 +17,16 @@
 // wrappers `env`, `command`, `exec`, `sudo`, `time`, `nohup`, `timeout` and `xargs` are skipped first.
 // Known limits (as for guard-env): `gh` inside backticks, a quoted `$(…)` or `bash -c "…"`, a heredoc
 // fed to a shell, `sudo -u x gh`, aliases and scripts, and a GraphQL query read from a file
-// (`-F query=@file`) are not recognised.
+// (`-F query=@file`, `--input`) are not recognised.
 import { readFileSync } from 'node:fs';
 
 export const DENY_REASON =
   'merging is a human step; see AGENTS.md Pull requests. Agents never merge, enable auto-merge, ' +
   'approve a PR, push to main or force-push.';
+
+export const MERGE_DENY_REASON =
+  'merging is a human step; see AGENTS.md Pull requests. To queue a PR these rules allow, run ' +
+  '`pnpm pr:queue <n>`. Never merge or queue a PR any other way.';
 
 export const LABEL_DENY_REASON =
   'adding the migration-reviewed label is a human step, done after a human reads the migration SQL; ' +
@@ -170,12 +178,12 @@ export function stripPrefixes(words: string[]): string[] {
 }
 
 /** Words that are not flags and not the value of a flag that takes one. */
-function positionals(args: string[], valueFlags: Set<string>): string[] {
+function positionals(args: string[], takesValue: (flag: string) => boolean): string[] {
   const out: string[] = [];
   for (let k = 0; k < args.length; k++) {
     const a = args[k] as string;
     if (a.startsWith('-') && a !== '-') {
-      if (valueFlags.has(a)) k++;
+      if (takesValue(a)) k++;
     } else out.push(a);
   }
   return out;
@@ -241,9 +249,25 @@ function fieldReadsFile(args: string[]): boolean {
 const API_FIELD_FLAG = /^(?:-[fF]|--field|--raw-field|--input)(?:=|$)|^-[fF]./s;
 const API_INPUT_FLAG = /^--input(?:=|$)/;
 
-/** The reason a `gh` command is denied, or undefined when it is allowed. */
+/** `-x` or `--word` without `=`: `gh` takes the next word as its value when it doesn't know the flag. */
+const BARE_FLAG = /^(?:-[^-=]|--[^=]+)$/;
+
+/** The reason a `gh` command is denied under either reading of its name, or undefined. */
 function ghReason(args: string[]): string | undefined {
-  const pos = positionals(args, GH_VALUE_FLAGS);
+  return (
+    ghReasonFor(
+      positionals(args, (f) => GH_VALUE_FLAGS.has(f)),
+      args,
+    ) ??
+    ghReasonFor(
+      positionals(args, (f) => BARE_FLAG.test(f)),
+      args,
+    )
+  );
+}
+
+/** The `gh` rules, for one reading (`pos`) of the command name. */
+function ghReasonFor(pos: string[], args: string[]): string | undefined {
   // Only a human adds the `migration-reviewed` label (removing it and reading it are allowed).
   // `new` is gh's built-in alias of `create` for both `pr` and `issue`.
   if (
@@ -259,7 +283,7 @@ function ghReason(args: string[]): string | undefined {
     return undefined;
   }
   if (pos[0] === 'pr') {
-    if (pos[1] === 'merge') return DENY_REASON;
+    if (pos[1] === 'merge') return MERGE_DENY_REASON;
     if (
       pos[1] === 'review' &&
       args.some((a) => a === '-a' || a === '--approve' || a.startsWith('--approve='))
@@ -268,9 +292,17 @@ function ghReason(args: string[]): string | undefined {
     return undefined;
   }
   if (pos[0] === 'api') {
-    const paths = positionals(args, GH_API_VALUE_FLAGS).slice(1);
-    if (paths.some((p) => /\/pulls\/\d+\/merge\b/.test(p) || /\/merges\b/.test(p)))
-      return DENY_REASON;
+    const paths = positionals(args, (f) => GH_API_VALUE_FLAGS.has(f)).slice(1);
+    // Any method on `ccr/auto_merge`: taking a PR out of the queue (`DELETE`) is a human step too.
+    if (
+      paths.some(
+        (p) =>
+          /\/pulls\/\d+\/merge\b/.test(p) ||
+          /\/merges\b/.test(p) ||
+          /\/pulls\/[^/]+\/ccr\/auto_merge\b/.test(p),
+      )
+    )
+      return MERGE_DENY_REASON;
     const method = apiMethod(args);
     if (method !== 'DELETE' && paths.some((p) => /\/labels\b/.test(p))) {
       // A field or input flag makes gh send a POST; --input can't be read, so it is denied outright.
@@ -287,7 +319,8 @@ function ghReason(args: string[]): string | undefined {
       )
         return LABEL_DENY_REASON;
     }
-    if (args.some((a) => /mergePullRequest|enablePullRequestAutoMerge/.test(a))) return DENY_REASON;
+    if (args.some((a) => /mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest/.test(a)))
+      return MERGE_DENY_REASON;
   }
   return undefined;
 }
@@ -303,7 +336,7 @@ function isMainRef(arg: string): boolean {
 }
 
 function gitDenied(args: string[]): boolean {
-  const pos = positionals(args, GIT_VALUE_FLAGS);
+  const pos = positionals(args, (f) => GIT_VALUE_FLAGS.has(f));
   if (pos[0] !== 'push') return false;
   const rest = args.slice(args.indexOf('push') + 1);
   for (const arg of rest) {
@@ -316,7 +349,7 @@ function gitDenied(args: string[]): boolean {
       return true;
     if (/^-[a-zA-Z]+$/.test(arg) && arg.includes('f')) return true;
   }
-  return positionals(rest, GIT_PUSH_VALUE_FLAGS).some(
+  return positionals(rest, (f) => GIT_PUSH_VALUE_FLAGS.has(f)).some(
     (arg) => arg.startsWith('+') || isMainRef(arg),
   );
 }
