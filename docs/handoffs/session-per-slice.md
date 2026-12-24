@@ -32,10 +32,10 @@ Test file for both slices: `packages/harness/src/session-per-slice.test.ts`.
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-kzl6f1 |     |
-| 2   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | in review   | claude/project-thread-kzl6f1 | #107 |
+| 2   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
