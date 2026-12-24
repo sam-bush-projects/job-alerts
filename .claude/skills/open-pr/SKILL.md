@@ -79,7 +79,7 @@ Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `gi
 - `pnpm check` fails and you can't fix it.
 - A merge of `main` you can't resolve (step 2).
 - CI or the reviewer still has blocking findings after 2 rounds.
-- A hook denies a command. Report it; don't rephrase the command to get past it.
+- A hook denies a command. Report it; don't rephrase the command to get past it. One exception: when `review-gate` says the branch is behind main, redo the merge in step 2, then push again.
 
 ## Report
 
