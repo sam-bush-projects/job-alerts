@@ -41,10 +41,8 @@ export function AddWatchForm({ onResult }: { onResult: (message: string) => void
       let shouldFocus = true;
       for (const field of FIELDS) {
         const issues = parsed.error.issues.filter((issue) => issue.path[0] === field);
-        // For keywords, too many of them outranks what is wrong with any one.
-        const issue = issues.find(({ path }) => path.length === 1) ?? issues[0];
-        if (!issue) continue;
-        const message = field === 'url' ? urlError(issues) : keywordsError(issue);
+        if (issues.length === 0) continue;
+        const message = field === 'url' ? urlError(issues) : keywordsError(issues);
         setError(field, { message }, { shouldFocus });
         shouldFocus = false;
       }

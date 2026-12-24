@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../app/providers.tsx';
 import { Dashboard } from './dashboard.tsx';
+import { parseKeywords } from './keywords.ts';
 
 // `Providers` reads the router, which exists only inside a running Next.js app.
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -28,10 +29,17 @@ const watch = (n: number, url: string, include: string[], exclude: string[]): Wa
   },
 });
 
-/** The app's requests use relative URLs; anything but GET (or, with `post`, POST) /watches fails. */
-function stubApi(respond: () => Promise<Response>, post?: () => Promise<Response>) {
+const isChange = (init?: RequestInit) => ['PATCH', 'DELETE'].includes(init?.method ?? '');
+
+/** The app's requests use relative URLs; anything but GET (or a given POST or change) fails. */
+function stubApi(
+  respond: () => Promise<Response>,
+  post?: () => Promise<Response>,
+  change?: () => Promise<Response>,
+) {
   const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
     if (post && input === '/watches' && init?.method === 'POST') return post();
+    if (change && isChange(init)) return change();
     expect([input, init?.method ?? 'GET']).toEqual(['/watches', 'GET']);
     return respond();
   });
@@ -104,10 +112,12 @@ async function openAtNow(watches: Watch[]) {
   const api = {
     answer: async () => Response.json(watches),
     post: async () => Response.json(added(), { status: 201 }),
+    change: async () => new Response(null, { status: 204 }),
   };
   const fetchMock = stubApi(
     () => api.answer(),
     () => api.post(),
+    () => api.change(),
   );
   open();
   await tick();
@@ -567,5 +577,280 @@ describe('watch-dashboard', () => {
 
     expect(router.replace).toHaveBeenCalledWith('/sign-in');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  /** The PATCH and DELETE requests sent, with what each carried. */
+  const changes = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls
+      .filter(([, init]) => isChange(init))
+      .map(([url, init]) => ({
+        request: `${init!.method} ${String(url)}`,
+        type: new Headers(init!.headers).get('content-type'),
+        body: init!.body ? (JSON.parse(String(init!.body)) as unknown) : undefined,
+      }));
+  const patch = (id: string, body: object) => ({
+    request: `PATCH /watches/${id}`,
+    type: 'application/json',
+    body,
+  });
+  const deletion = (id: string) => ({
+    request: `DELETE /watches/${id}`,
+    type: null,
+    body: undefined,
+  });
+
+  const tagged = () => checked(1, {}, { include: ['engineer'], exclude: ['intern'] });
+  const button = (scope: HTMLElement, name: string) =>
+    within(scope).getByRole<HTMLButtonElement>('button', { name });
+  const input = (item: HTMLElement, label: string) =>
+    within(item).getByLabelText<HTMLInputElement>(label);
+  const keywords = (item: HTMLElement) =>
+    within(item)
+      .getAllByRole('definition')
+      .slice(0, 2)
+      .map((dd) => dd.textContent);
+  const edited = (item: HTMLElement) =>
+    ['Include keywords', 'Exclude keywords'].map((label) =>
+      parseKeywords(input(item, label).value),
+    );
+  const fill = (item: HTMLElement, include: string, exclude: string) => {
+    fireEvent.change(input(item, 'Include keywords'), { target: { value: include } });
+    fireEvent.change(input(item, 'Exclude keywords'), { target: { value: exclude } });
+  };
+  const press = async (element: HTMLElement) => {
+    element.focus();
+    fireEvent.click(element);
+    await tick();
+  };
+  /** Starts a reload that stays open, so that it can answer after a change. */
+  async function startReload(api: { answer: () => Promise<Response> }, after: Watch[]) {
+    const late = Promise.withResolvers<Response>();
+    api.answer = () => late.promise;
+    await tick(MINUTE);
+    api.answer = async () => Response.json(after);
+    return async (before: Watch[]) => {
+      late.resolve(Response.json(before));
+      await tick();
+    };
+  }
+
+  it('AC-16: saves only the keywords and shows what the API answers', async () => {
+    const saved = { ...tagged(), include: ['designer', 'writer'], exclude: [] };
+    const { api, fetchMock, items } = await openAtNow([tagged()]);
+    const item = items[0]!;
+    api.change = async () => Response.json(saved);
+    const answerLate = await startReload(api, [saved]);
+
+    await press(button(item, 'Edit'));
+    expect(document.activeElement).toBe(input(item, 'Include keywords'));
+    expect(edited(item)).toEqual([['engineer'], ['intern']]);
+    fill(item, 'designer, writer, ,', '');
+    await press(button(item, 'Save'));
+    await answerLate([tagged()]);
+
+    expect(changes(fetchMock)).toEqual([
+      patch(tagged().id, { include: ['designer', 'writer'], exclude: [] }),
+    ]);
+    expect(keywords(item)).toEqual(['designer, writer', 'None']);
+    expect(within(item).queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(button(item, 'Edit'));
+  });
+
+  it('AC-16: a reload keeps the typed text, and cancel restores the old keywords', async () => {
+    const { api, fetchMock, items } = await openAtNow([tagged()]);
+    const item = items[0]!;
+    await press(button(item, 'Edit'));
+    fill(item, 'typed', 'text');
+    const other = { ...tagged(), health: checked(1, { lastPostingCount: 15 }).health };
+    api.answer = async () => Response.json([{ ...other, include: ['elsewhere'] }]);
+
+    await tick(MINUTE);
+    expect(valueOf(item, 'Jobs')).toBe('15 jobs');
+    expect(edited(item)).toEqual([['typed'], ['text']]);
+    await press(button(item, 'Cancel'));
+
+    expect(changes(fetchMock)).toEqual([]);
+    expect(keywords(item)).toEqual(['elsewhere', 'intern']);
+    expect(document.activeElement).toBe(button(item, 'Edit'));
+    await press(button(item, 'Edit'));
+    expect(edited(item)).toEqual([['elsewhere'], ['intern']]);
+  });
+
+  it.each(['Include keywords', 'Exclude keywords'])(
+    'AC-16: more than 20 in "%s" sends nothing and shows its error',
+    async (label) => {
+      const { fetchMock, items } = await openAtNow([tagged()]);
+      const item = items[0]!;
+
+      await press(button(item, 'Edit'));
+      fireEvent.change(input(item, label), { target: { value: tooMany } });
+      await press(button(item, 'Save'));
+
+      const bad = input(item, label);
+      expect(changes(fetchMock)).toEqual([]);
+      expect(bad.getAttribute('aria-invalid')).toBe('true');
+      expect(describedBy(bad)).toContain('Use at most 20 keywords.');
+      expect(document.activeElement).toBe(bad);
+    },
+  );
+
+  it('AC-17: pauses, one request at a time, then resumes', async () => {
+    const working = checked(1);
+    const paused = { ...working, paused: true };
+    const { api, fetchMock, items } = await openAtNow([working, checked(2)]);
+    const item = items[0]!;
+    const answer = Promise.withResolvers<Response>();
+    api.change = () => answer.promise;
+    const answerLate = await startReload(api, [paused, checked(2)]);
+    const pause = button(item, 'Pause');
+
+    await press(pause);
+    await press(pause);
+    for (const name of ['Edit', 'Delete']) {
+      expect(button(item, name).getAttribute('aria-disabled')).toBe('true');
+      await press(button(item, name));
+    }
+    expect(pause.getAttribute('aria-disabled')).toBe('true');
+    expect(pause.hasAttribute('disabled')).toBe(false);
+    expect(within(item).queryByRole('textbox')).toBeNull();
+    expect(within(item).queryByRole('group')).toBeNull();
+    expect(within(item).getByText('Working')).toBeDefined();
+    expect(button(items[1]!, 'Pause').getAttribute('aria-disabled')).not.toBe('true');
+
+    answer.resolve(Response.json(paused));
+    await tick();
+    await answerLate([working, checked(2)]);
+
+    expect(changes(fetchMock)).toEqual([patch(working.id, { paused: true })]);
+    expect(within(item).getByText('Paused')).toBeDefined();
+    const resume = button(item, 'Resume');
+    expect(resume.getAttribute('aria-disabled')).not.toBe('true');
+
+    api.change = async () => Response.json(working);
+    await press(resume);
+
+    expect(changes(fetchMock)[1]).toEqual(patch(working.id, { paused: false }));
+    expect(within(item).getByText('Working')).toBeDefined();
+    expect(button(item, 'Pause')).toBeDefined();
+  });
+
+  it('AC-18: asks first, and cancelling sends nothing', async () => {
+    const { fetchMock, items } = await openAtNow([checked(1)]);
+    const item = items[0]!;
+
+    await press(button(item, 'Delete'));
+
+    const confirmation = within(item).getByRole('group');
+    const named = `${confirmation.getAttribute('aria-label')} ${confirmation.textContent}`;
+    expect(named).toContain(checked(1).url);
+    expect(document.activeElement).toBe(button(confirmation, 'Cancel'));
+    expect(changes(fetchMock)).toEqual([]);
+
+    await press(button(confirmation, 'Cancel'));
+
+    expect(changes(fetchMock)).toEqual([]);
+    expect(within(item).queryByRole('group')).toBeNull();
+    expect(document.activeElement).toBe(button(item, 'Delete'));
+  });
+
+  it('AC-18: confirming sends 1 DELETE and the watch stays gone', async () => {
+    const { api, fetchMock, items } = await openAtNow([checked(1), checked(2)]);
+    const answerLate = await startReload(api, [checked(2)]);
+
+    await press(button(items[0]!, 'Delete'));
+    await press(button(items[0]!, 'Delete watch'));
+    await answerLate([checked(1), checked(2)]);
+
+    expect(changes(fetchMock)).toEqual([deletion(checked(1).id)]);
+    expect(links()).toEqual([checked(2).url]);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe(`Deleted ${checked(1).url}.`);
+    expect(document.activeElement).toBe(status);
+  });
+
+  it('AC-18: deleting a watch just added replaces its "Added" message', async () => {
+    await openAtNow([]);
+    await add();
+    const item = screen.getByRole('listitem');
+
+    await press(button(item, 'Delete'));
+    await press(button(item, 'Delete watch'));
+
+    expect(links()).toEqual([]);
+    expect(screen.getByRole('status').textContent).toBe(`Deleted ${NEW_URL}.`);
+    expect(screen.queryByText(`Added ${NEW_URL}.`)).toBeNull();
+  });
+
+  const ACTIONS = {
+    edit: async (item: HTMLElement) => {
+      await press(button(item, 'Edit'));
+      fill(item, 'designer', '');
+      await press(button(item, 'Save'));
+    },
+    pause: (item: HTMLElement) => press(button(item, 'Pause')),
+    delete: async (item: HTMLElement) => {
+      await press(button(item, 'Delete'));
+      await press(button(item, 'Delete watch'));
+    },
+  };
+  const EVERY_ACTION = ['edit', 'pause', 'delete'] as const;
+  const gets = (fetchMock: ReturnType<typeof stubApi>) =>
+    fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
+
+  it.each(EVERY_ACTION)('AC-19: a 404 to %s reloads and says the watch is gone', async (action) => {
+    const { api, fetchMock, items } = await openAtNow([tagged(), checked(2)]);
+    api.change = async () => new Response(null, { status: 404 });
+    api.answer = async () => Response.json([checked(2)]);
+
+    await ACTIONS[action](items[0]!);
+
+    expect(gets(fetchMock)).toBe(2);
+    expect(links()).toEqual([checked(2).url]);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe(`${tagged().url} no longer exists.`);
+    expect(document.activeElement).toBe(status);
+  });
+
+  const FAILURES = {
+    'a 500': async () => new Response(null, { status: 500 }),
+    'no answer': async () => Promise.reject(new TypeError('fetch failed')),
+  };
+
+  it.each(
+    EVERY_ACTION.flatMap((action) => [[action, 'a 500'] as const, [action, 'no answer'] as const]),
+  )('AC-19: %s with %s leaves the watch unchanged and says so', async (action, failure) => {
+    const { api, items } = await openAtNow([tagged()]);
+    const item = items[0]!;
+    api.change = FAILURES[failure];
+
+    await ACTIONS[action](item);
+
+    expect(within(item).getByRole('alert').textContent).toBe('The change wasn’t saved. Try again.');
+    expect(links()).toEqual([tagged().url]);
+    expect(within(item).getByText('Working')).toBeDefined();
+    if (action === 'edit') {
+      expect(edited(item)).toEqual([['designer'], []]);
+      await press(button(item, 'Cancel'));
+    }
+    expect(keywords(item)).toEqual(['engineer', 'intern']);
+    if (action === 'pause') {
+      expect(button(item, 'Pause').getAttribute('aria-disabled')).not.toBe('true');
+    }
+  });
+
+  it.each(EVERY_ACTION)('AC-25: a 401 to %s opens /sign-in and drops the list', async (action) => {
+    const { api, fetchMock, items } = await openAtNow([tagged()]);
+    api.change = async () => new Response(null, { status: 401 });
+
+    const answerLate = await startReload(api, [tagged()]);
+    await ACTIONS[action](items[0]!);
+    await answerLate([tagged()]);
+    await tick(SECOND);
+
+    expect(router.replace).toHaveBeenCalledWith('/sign-in');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(gets(fetchMock)).toBe(2);
   });
 });

@@ -1,4 +1,4 @@
-import { watchSchema, type NewWatch, type Watch } from '@job-alerts/shared';
+import { watchSchema, type NewWatch, type Watch, type WatchPatch } from '@job-alerts/shared';
 import { z } from 'zod';
 
 /** The API answered with an error status. */
@@ -20,9 +20,9 @@ export async function listWatches(): Promise<Watch[]> {
   return z.array(watchSchema).parse(await response.json());
 }
 
-async function post(path: string, body?: unknown): Promise<Response> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const response = await fetch(path, {
-    method: 'POST',
+    method,
     ...(body !== undefined && {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -33,8 +33,13 @@ async function post(path: string, body?: unknown): Promise<Response> {
 }
 
 export const addWatch = async (watch: NewWatch) =>
-  watchSchema.parse(await (await post('/watches', watch)).json());
+  watchSchema.parse(await (await send('POST', '/watches', watch)).json());
 
-export const requestSignInLink = (email: string) => post('/auth/sign-in', { email });
+export const changeWatch = async (id: string, patch: WatchPatch) =>
+  watchSchema.parse(await (await send('PATCH', `/watches/${id}`, patch)).json());
 
-export const signOut = () => post('/auth/sign-out');
+export const deleteWatch = (id: string) => send('DELETE', `/watches/${id}`);
+
+export const requestSignInLink = (email: string) => send('POST', '/auth/sign-in', { email });
+
+export const signOut = () => send('POST', '/auth/sign-out');
