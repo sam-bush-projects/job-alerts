@@ -53,7 +53,7 @@ Most of the earlier steps already prevent accidents in text (the `.env` and merg
 
 - There is no production yet. When there is, its credentials live only in the deploy platform's secret store: never in the repo, a `.env` file or an agent's shell.
 - A harness test reads every tracked file (`git ls-files`) and fails on credential shapes: GitHub tokens (`github_pat_`, `ghp_`, `gho_`, `ghs_`), Anthropic keys (`sk-ant-`), AWS access keys (`AKIA` + 16), private-key blocks, and a Postgres or Redis URL with a password whose host isn't local. It also checks that workflows reference only the secrets `GITHUB_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`, and that `.env.example`, `.mcp.json`, `docker-compose.yml` and `ci.yml` use only local hosts (`localhost`, `127.0.0.1`, `postgres`, `redis`).
-- GitHub secret scanning and push protection are already on for the repository; this step records that and keeps them on.
+- GitHub secret scanning and push protection are already on for the repository; this step records that and keeps them on. (Correction, 2026-12-24: GitHub reports both as `disabled`. `docs/setup.md` has the current state and the command.)
 - `assertLocalDatabaseUrl` already guards `db:migrate` and `db:readonly-role`.
 
 **Iteration caps:**
