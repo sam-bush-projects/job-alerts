@@ -23,6 +23,12 @@ type WatchRow = {
   excludeKeywords: string[];
   pausedAt: Date | null;
   createdAt: Date;
+  status: Watch['health']['status'];
+  consecutiveFailures: number;
+  lastCheckedAt: Date | null;
+  lastSucceededAt: Date | null;
+  lastChangedAt: Date | null;
+  lastPostingCount: number | null;
 };
 
 export function toWatch(row: WatchRow): Watch {
@@ -33,5 +39,14 @@ export function toWatch(row: WatchRow): Watch {
     exclude: row.excludeKeywords,
     paused: row.pausedAt !== null,
     createdAt: row.createdAt.toISOString(),
+    // Field by field: spreading the row would leak lastError.
+    health: {
+      status: row.status,
+      consecutiveFailures: row.consecutiveFailures,
+      lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+      lastSucceededAt: row.lastSucceededAt?.toISOString() ?? null,
+      lastChangedAt: row.lastChangedAt?.toISOString() ?? null,
+      lastPostingCount: row.lastPostingCount,
+    },
   };
 }

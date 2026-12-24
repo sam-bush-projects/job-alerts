@@ -46,6 +46,14 @@ function setup(options: { logger?: pino.Logger } = {}) {
         exclude: input.exclude,
         paused: false,
         createdAt: new Date(T1.getTime() + sequence++ * 1000).toISOString(),
+        health: {
+          status: 'ok' as const,
+          consecutiveFailures: 0,
+          lastCheckedAt: null,
+          lastSucceededAt: null,
+          lastChangedAt: null,
+          lastPostingCount: null,
+        },
       };
       rows.push(row);
       return strip(row);

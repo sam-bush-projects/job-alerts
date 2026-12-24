@@ -24,7 +24,7 @@
     "slice:size": "node packages/harness/src/bin/slice-size.ts",
     "template:sync": "node packages/harness/src/bin/template-sync.ts",
     "watch:add": "pnpm --filter @job-alerts/worker add-watch",
-    "dev": "pnpm --filter @job-alerts/worker dev",
+    "dev": "pnpm --parallel --filter @job-alerts/worker --filter @job-alerts/api --filter @job-alerts/web dev",
     "dev:api": "pnpm --filter @job-alerts/api dev"
   },
   "devDependencies": {

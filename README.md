@@ -132,12 +132,12 @@ These controls reduce blocking risk, hosting cost, duplicate requests, and legal
 
 ## Project structure
 
-A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker runtime work; `apps/api` and `apps/web` hold only their agent instructions until their specs are built.
+A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker runtime work; `apps/api` and `apps/web` are being built spec by spec.
 
 ```text
 apps/
-  web/                 # Next.js dashboard (planned)
-  api/                 # Fastify API (planned)
+  web/                 # Next.js dashboard (lists watches so far)
+  api/                 # Fastify API
   worker/              # BullMQ worker: fetch, extract, diff, match, email
 packages/
   shared/              # Zod schemas, types, queue payloads, keyword matching
@@ -257,7 +257,7 @@ Postgres listens on host port 5433 so it doesn't clash with a Postgres installed
 pnpm check                         # format, lint, typecheck, unit tests
 pnpm test:int                      # integration tests against Postgres and Redis
 pnpm test:e2e                      # Playwright end-to-end tests
-pnpm dev                           # worker in watch mode; Ctrl+C to stop
+pnpm dev                           # worker, API and web (localhost:3000); Ctrl+C to stop
 ```
 
 `pnpm check` must pass before anything is committed; the pre-commit hook runs it for you. If all four work, the project side is done.
@@ -357,11 +357,11 @@ These are on purpose. Don't work around them; if one blocks real work, raise it 
 
 ## Local development
 
-Day-to-day commands, once [Getting started](#getting-started) is done. The monorepo is bootstrapped with `packages/shared`, `packages/db` and the worker runtime; the API and web app come with later specs. [AGENTS.md](AGENTS.md) lists every command.
+Day-to-day commands, once [Getting started](#getting-started) is done. Until sign-in works, the dashboard can only say that it couldn't load your watches. [AGENTS.md](AGENTS.md) lists every command.
 
 ```bash
 docker compose up -d --wait         # start Postgres and Redis
-pnpm dev                            # worker in watch mode
+pnpm dev                            # worker, API (port 3001) and web (port 3000)
 pnpm exec vitest run <path>         # one test file
 pnpm check                          # must pass before every commit
 pnpm test:int                       # integration tests, needs Docker

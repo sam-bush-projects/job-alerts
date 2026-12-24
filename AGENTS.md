@@ -8,7 +8,7 @@ Job-alerts: users add career-page URLs with include/exclude keywords; a worker p
 
 ## Status
 
-Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists, and `apps/web` doesn't exist yet. CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests, the migration Job and the deploy runbook; applying them is a human step, and the manual deploy checks haven't been run yet (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The golden slice (keyword matching, see Golden slice) shows the file structure to copy. The check harness (`docs/specs/fast-feedback.md`), the test tiers (`docs/testing.md`), `packages/shared`, `packages/db` and the worker runtime (`apps/worker`) work. The worker runs `watch-check` and `send-alerts` with the real fetcher, extractor, keyword matching and Resend sender, and queues a check of every due watch each minute. Watches are created with `pnpm watch:add` until the API exists (`docs/specs/watch-management.md`). `apps/api` has the unsubscribe routes and the watch routes (`/watches`), but `main.ts` registers the watch routes only once `auth-magic-link` exists. `apps/web` lists watches (`watch-dashboard` slice 1), so until then its page can only say it couldn't load them. CI builds the images and publishes them to GHCR from `main`; `deploy/k8s` holds the worker and API manifests, the migration Job and the deploy runbook; applying them is a human step, and the manual deploy checks haven't been run yet (`docs/specs/kubernetes-deploy.md`). Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -33,8 +33,8 @@ pnpm watch:add <email> <url> --include a,b  # create a watch in the local databa
 pnpm retro:collect --since YYYY-MM-DD # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]        # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm template:sync [--open]           # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
-pnpm dev                              # worker in watch mode (web: planned)
-pnpm dev:api                          # the API in watch mode on port 3001 (unsubscribe routes only)
+pnpm dev                              # worker, API (port 3001) and web (port 3000) in watch mode
+pnpm dev:api                          # only the API, on port 3001 (unsubscribe routes only)
 docker build --target worker .        # build an image (also: --target api)
 pnpm test:e2e                         # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```

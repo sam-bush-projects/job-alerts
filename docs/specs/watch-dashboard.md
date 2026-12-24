@@ -162,7 +162,7 @@ Size signs: slices 2 and 3 each join two things (signing in and out, status and 
 
 ## Open questions
 
-None open. Sam approved the spec on 2026-12-23 with every default below, web in the cluster included. The gaps listed in PR #93 (AC-1 for all three routes, late reloads in AC-12, AC-16 and AC-18, what `pnpm dev` starts, the slice 1 test change) were closed at the same time.
+None open. Sam approved the spec on 2026-12-23 with every default below, web in the cluster included. The gaps listed in PR #93 (late reloads in AC-12, AC-16 and AC-18, what `pnpm dev` starts, the slice 1 test change) were closed at the same time. Covering all three routes in AC-1 was an addition made with the approval. `pnpm dev:api` stays, for running the API alone.
 
 - [x] 1. Where does web run? The plan says Vercel, which is what `kubernetes-deploy` left unchanged. Default: **your cluster, beside the API.** The session cookie needs both on one host. On Vercel, Vercel would have to forward every API call, the API would see Vercel's addresses instead of visitors', and the per-IP sign-in limits would be shared by everyone. Choosing Vercel replaces slice 6 and needs a new way to pass the visitor's IP. The plan's Hosting row changes in slice 6's PR.
 - [x] 2. When does a watch count as delayed? Default: 90 minutes, three missed checks. Lower gives earlier warnings and more false ones.

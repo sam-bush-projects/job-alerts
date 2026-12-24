@@ -7,6 +7,15 @@ import {
   watchUrlSchema,
 } from './watch.ts';
 
+const health = {
+  status: 'ok',
+  consecutiveFailures: 0,
+  lastCheckedAt: null,
+  lastSucceededAt: null,
+  lastChangedAt: null,
+  lastPostingCount: null,
+};
+
 describe('watch-management', () => {
   it.each(['https://example.com/careers', 'http://example.com/jobs?team=eng#open'])(
     'AC-12: accepts the page URL %s',
@@ -92,6 +101,7 @@ describe('watch-management', () => {
       exclude: [],
       paused: false,
       createdAt: '2026-12-01T10:00:00.000Z',
+      health,
     };
     expect(watchSchema.parse(watch)).toEqual(watch);
   });
@@ -104,7 +114,25 @@ describe('watch-management', () => {
         include: [],
         exclude: [],
         createdAt: '2026-12-01T10:00:00.000Z',
+        health,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('watch-dashboard', () => {
+  it('AC-1: the watch schema refuses an unknown health status', () => {
+    const watch = {
+      id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+      url: 'https://example.com/careers',
+      include: [],
+      exclude: [],
+      paused: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      health,
+    };
+    expect(watchSchema.safeParse(watch).success).toBe(true);
+    const broken = { ...watch, health: { ...health, status: 'broken' } };
+    expect(watchSchema.safeParse(broken).success).toBe(false);
   });
 });
