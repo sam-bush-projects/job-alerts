@@ -1,8 +1,10 @@
 // Agent queueing (`docs/specs/agent-queue.md`): `pnpm pr:queue <n> [--repo owner/name]` reads a PR
-// through `gh api` and, only if it meets every condition, turns on auto-merge for the head commit
-// it checked, which adds it to the merge queue. Everything is read before that one write.
-// Exit 0: queued. Exit 1: one `pr-queue: not queued:` line per failed condition. Exit 2: bad
-// arguments, a `gh` error, an unexpected response or unknown mergeability. Node built-ins only.
+// through `gh api` and, only if it meets every condition, turns on auto-merge for it, which adds it
+// to the merge queue. The call is GraphQL, pinned to the head commit it checked; when cloud
+// sessions refuse that (HTTP 403), it reads the head commit again and uses `ccr/auto_merge`.
+// Exit 0: queued, or already queued. Exit 1: one `pr-queue: not queued:` line per failed condition,
+// or for a head commit that changed. Exit 2: bad arguments, a `gh` error, an unexpected response or
+// unknown mergeability. Node built-ins only.
 import { resolveRepo, type SyncDeps, type SyncResult } from './template-sync.ts';
 
 const PAGE_SIZE = 100;
@@ -20,6 +22,7 @@ export type Pull = {
   state: string;
   draft: boolean;
   mergeable: boolean | null;
+  auto_merge?: object | null;
   head: { sha: string; repo: Repo | null };
   base: { ref: string; repo: Repo };
 };
@@ -32,6 +35,7 @@ export type Rule = {
     required_reviewers?: { minimum_approvals: number }[];
     required_status_checks?: { context: string; integration_id?: number | null }[];
     code_scanning_tools?: { tool: string }[];
+    merge_method?: string;
   };
 };
 export type CheckRun = {
@@ -158,26 +162,81 @@ async function list<T>(
     const batch = field ? (body as Record<string, unknown>)[field] : body;
     expectShape(Array.isArray(batch) && (batch as T[]).every(isItem), path);
     items.push(...(batch as T[]));
-    if ((batch as T[]).length < PAGE_SIZE) return items;
+    if ((batch as T[]).length < PAGE_SIZE) {
+      // A cut-off list could hide a failed check.
+      expectShape(!field || items.length >= (body as { total_count: number }).total_count, path);
+      return items;
+    }
   }
 }
 
-/** The one write. No merge method: the queue sets it. */
-async function enqueue(gh: SyncDeps['gh'], number: string, pr: Pull): Promise<void> {
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Turns on auto-merge. Throws unless the call is known to have worked. */
+async function turnOnAutoMerge(
+  gh: SyncDeps['gh'],
+  path: string,
+  pr: Pull,
+  method: string | undefined,
+): Promise<void> {
+  // No merge method: the queue sets it.
+  const fields = [`query=${MUTATION}`, `id=${pr.node_id}`, `oid=${pr.head.sha}`];
+  let response: string;
   try {
-    const fields = [`query=${MUTATION}`, `id=${pr.node_id}`, `oid=${pr.head.sha}`];
-    const body = JSON.parse(await gh(['api', 'graphql', ...fields.flatMap((f) => ['-f', f])])) as {
-      data?: { enablePullRequestAutoMerge?: { pullRequest?: { number?: number } } };
-      errors?: { message: string }[];
-    };
-    // GraphQL can report errors in a response that exits 0.
-    if (body.errors?.length) throw new Error(body.errors[0]?.message);
-    const queued = body.data?.enablePullRequestAutoMerge?.pullRequest?.number;
-    expectShape(queued === Number(number), 'graphql');
+    response = await gh(['api', 'graphql', ...fields.flatMap((f) => ['-f', f])]);
+  } catch (refused) {
+    // Cloud sessions refuse GraphQL. Only `gh` failing counts, not text in a response body.
+    if (!errorText(refused).includes('(HTTP 403)')) throw refused;
+    // This route takes no head commit, so read it again first.
+    const now = await readPull(gh, path).catch(() => null);
+    if (now?.head.sha !== pr.head.sha) throw refused;
+    if (!method) throw new Error('the merge_queue rule names no merge method', { cause: refused });
+    const field = `merge_method=${method.toLowerCase()}`;
+    await gh(['api', '-X', 'PUT', `${path}/ccr/auto_merge`, '-f', field]);
+    return;
+  }
+  const body = JSON.parse(response) as {
+    data?: { enablePullRequestAutoMerge?: { pullRequest?: { number?: number } } };
+    errors?: { message: string }[];
+  };
+  // GraphQL can report errors in a response that exits 0.
+  if (body.errors?.length) throw new Error(body.errors[0]?.message);
+  const queued = body.data?.enablePullRequestAutoMerge?.pullRequest?.number;
+  expectShape(path.endsWith(`/${queued}`), 'graphql');
+}
+
+function alreadyQueued(number: string): { code: number; stdout: string } {
+  return { code: 0, stdout: `pr-queue: #${number} is already queued or set to queue\n` };
+}
+
+/** The one write, and what to say when it fails. */
+async function enqueue(
+  gh: SyncDeps['gh'],
+  path: string,
+  number: string,
+  pr: Pull,
+  method: string | undefined,
+): Promise<{ code: number; stdout: string }> {
+  try {
+    await turnOnAutoMerge(gh, path, pr, method);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
+    if (/already.*queue/is.test(message)) return alreadyQueued(number);
+    // After a 5xx the call may have worked, so "not queued" could be false.
+    const moved =
+      !/\(HTTP 5\d\d\)/.test(message) &&
+      (await readPull(gh, path).then(
+        (now) => now.head.sha !== pr.head.sha,
+        () => false,
+      ));
+    if (moved) {
+      return { code: 1, stdout: 'pr-queue: not queued: head commit changed while checking\n' };
+    }
     throw new Error(`queueing #${number} failed, check the PR page: ${message}`, { cause: error });
   }
+  return { code: 0, stdout: `pr-queue: queued #${number} at ${pr.head.sha.slice(0, 7)}\n` };
 }
 
 async function queue(argv: string[], deps: SyncDeps): Promise<{ code: number; stdout: string }> {
@@ -189,12 +248,14 @@ async function queue(argv: string[], deps: SyncDeps): Promise<{ code: number; st
   const repo = `repos/${resolveRepo(value, deps)}`;
 
   const { gh } = deps;
-  const pr = await readPull(gh, `${repo}/pulls/${number}`);
+  const path = `${repo}/pulls/${number}`;
+  const pr = await readPull(gh, path);
   const branch = pr.base.repo.default_branch.split('/').map(encodeURIComponent).join('/');
   const commit = `${repo}/commits/${pr.head.sha}`;
+  const rules = await list<Rule>(gh, `${repo}/rules/branches/${branch}`, (r) => !!r.type);
   const reasons = notReadyReasons({
     pr,
-    rules: await list<Rule>(gh, `${repo}/rules/branches/${branch}`, (r) => !!r.type),
+    rules,
     runs: await list<CheckRun>(
       gh,
       `${commit}/check-runs`,
@@ -210,13 +271,15 @@ async function queue(argv: string[], deps: SyncDeps): Promise<{ code: number; st
   });
   if (reasons.length) {
     const lines = reasons.map((reason) => `pr-queue: not queued: ${reason}\n`);
+    if (pr.auto_merge) lines.push('pr-queue: auto-merge is already on; a human must turn it off\n');
     return { code: 1, stdout: lines.join('') };
   }
   if (pr.mergeable !== true) {
     throw new Error('GitHub has not worked out yet whether the PR conflicts; try again');
   }
-  await enqueue(gh, number, pr);
-  return { code: 0, stdout: `pr-queue: queued #${number} at ${pr.head.sha.slice(0, 7)}\n` };
+  if (pr.auto_merge) return alreadyQueued(number);
+  const method = rules.find((rule) => rule.type === 'merge_queue')?.parameters?.merge_method;
+  return enqueue(gh, path, number, pr, method);
 }
 
 /** Runs the command. Any error is one `pr-queue:` line on stderr and exit 2. */
@@ -224,7 +287,7 @@ export async function run(argv: string[], deps: SyncDeps): Promise<SyncResult> {
   try {
     return { ...(await queue(argv, deps)), stderr: '' };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     return { code: 2, stdout: '', stderr: `pr-queue: ${message.replace(/\s+/g, ' ').trim()}\n` };
   }
 }

@@ -51,5 +51,6 @@ Since: 2026-12-13
 | #75         | adapted | #94  | `agent-queue` slice 1.                                                          |
 | #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
 | #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.             |
+| #80         | adapted | #99  | `agent-queue` slice 2.                                                          |
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                       |
 | #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                         |

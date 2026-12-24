@@ -1,4 +1,4 @@
-/** Spec: docs/specs/agent-queue.md (AC-1 to AC-3). `gh` is a fake: no network. */
+/** Spec: docs/specs/agent-queue.md (AC-1 to AC-4). `gh` is a fake: no network. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +25,7 @@ function readyPr() {
     pr: {
       ...{ number: 7, node_id: 'PR_node7', state: 'open', draft: false },
       mergeable: true as boolean | null,
-      auto_merge: null,
+      auto_merge: null as object | null,
       head: { sha: SHA, repo: repo as typeof repo | null },
       base: { ref: 'main', repo },
     },
@@ -48,6 +48,10 @@ function readyPr() {
     ] as { type: string; parameters?: object }[],
     runs: [...required.map((name, i) => check(i + 1, name)), check(5, 'CodeQL', 'success', CODEQL)],
     statuses: [] as { context: string; state: string }[],
+    /** Items `total_count` reports beyond those listed. */
+    unlisted: { runs: 0, statuses: 0 },
+    /** Set by a failing write so that the next read of the PR fails too. */
+    prDown: false,
   };
 }
 type Data = ReturnType<typeof readyPr>;
@@ -74,40 +78,96 @@ const approvalRule =
   (d) =>
     void d.rules.push({ type: 'pull_request', parameters });
 
+/** What GitHub does with a queue call: the response body, or a thrown `gh` error. */
+type Call = (data: Data) => unknown;
+const QUEUED = { data: { enablePullRequestAutoMerge: { pullRequest: { number: 7 } } } };
+const PUT = `api -X PUT repos/${REPO}/pulls/7/ccr/auto_merge -f merge_method=`;
+
 /** Runs `pr:queue` on the ready PR after `edit`. The fake `gh` rejects any call it doesn't know. */
 async function queue(
   edit: Edit = () => {},
-  { argv = ['7', '--repo', REPO], env = {}, cwd = REPO_ROOT, failing = '' } = {},
+  {
+    argv = ['7', '--repo', REPO],
+    env = {},
+    cwd = REPO_ROOT,
+    failing = '',
+    graphql = (() => QUEUED) as Call,
+    put = (() => ({})) as Call,
+  } = {},
 ) {
   const data = readyPr();
   edit(data);
   const writes: string[][] = [];
+  let calls = 0;
   const reply = (args: string[]): unknown => {
+    calls++;
     // Anything but `gh api <path>` is a write: GraphQL, a method or a field.
     if (args.length !== 2 || args[0] !== 'api' || args[1] === 'graphql') {
       writes.push(args);
-      expect(args.slice(0, 2)).toEqual(['api', 'graphql']);
-      return { data: { enablePullRequestAutoMerge: { pullRequest: { number: 7 } } } };
+      if (args[1] === 'graphql') return graphql(data);
+      if (args.join(' ').startsWith(PUT)) return put(data);
+      throw new Error(`unexpected gh write: ${args.join(' ')}`);
     }
     const { pathname, searchParams } = new URL(args[1] ?? '', 'https://api.github.com/');
     const path = pathname.replace(`/repos/${REPO}/`, '');
-    if (failing && path.endsWith(failing)) throw new Error('gh: Server Error (HTTP 502)');
-    if (path === 'pulls/7') return data.pr;
+    if (failing && path.endsWith(failing)) throw new Error('gh: Server Error\n(HTTP 502)');
+    if (path === 'pulls/7') {
+      if (data.prDown) throw new Error('gh: cannot read the PR again');
+      return data.pr;
+    }
     expect(searchParams.get('per_page'), args[1]).toBe('100');
     const page = Number(searchParams.get('page'));
     const slice = <T>(items: T[]) => items.slice((page - 1) * 100, page * 100);
     if (path === 'rules/branches/main') return slice(data.rules);
-    if (path === `commits/${SHA}/check-runs`) return { check_runs: slice(data.runs) };
+    const { runs, statuses, unlisted } = data;
+    if (path === `commits/${SHA}/check-runs`) {
+      return { total_count: runs.length + unlisted.runs, check_runs: slice(runs) };
+    }
     // GitHub says `pending` when a commit has no statuses at all.
-    if (path === `commits/${SHA}/status`)
-      return { state: 'pending', statuses: slice(data.statuses) };
+    if (path === `commits/${SHA}/status`) {
+      const total_count = statuses.length + unlisted.statuses;
+      return { state: 'pending', total_count, statuses: slice(statuses) };
+    }
     throw new Error(`unexpected gh call: ${args.join(' ')}`);
   };
   const gh = async (args: string[]) => JSON.stringify(reply(args));
-  return { ...(await run(argv, { gh, cwd, env })), writes };
+  return { ...(await run(argv, { gh, cwd, env })), writes, calls };
+}
+type Result = Awaited<ReturnType<typeof queue>>;
+
+/** The write attempts, in order: `graphql`, or the whole command for anything else. */
+const tried = (r: Result) => r.writes.map((w) => (w[1] === 'graphql' ? 'graphql' : w.join(' ')));
+const fails =
+  (message: string): Call =>
+  () => {
+    throw new Error(message);
+  };
+const errors =
+  (message: string): Call =>
+  () => ({ errors: [{ message }] });
+/** The head commit changes while the call is in flight. */
+const moved =
+  (call: Call): Call =>
+  (d) => {
+    d.pr.head = { ...d.pr.head, sha: 'f'.repeat(64) };
+    return call(d);
+  };
+/** The call fails and so does every later read of the PR. */
+const thenPrDown =
+  (call: Call): Call =>
+  (d) => {
+    d.prDown = true;
+    return call(d);
+  };
+const refused403 = fails('gh: GraphQL is not available in this session (HTTP 403)');
+
+function expectError(r: Result, ...writes: string[]) {
+  expect(r).toMatchObject({ code: 2, stdout: '' });
+  expect(r.stderr).toMatch(/^pr-queue: [^\n]+\n$/);
+  expect(tried(r)).toEqual(writes);
 }
 
-function expectQueued(r: Awaited<ReturnType<typeof queue>>) {
+function expectQueued(r: Result) {
   expect(r).toMatchObject({ code: 0, stderr: '' });
   const short = /^pr-queue: queued #7 at ([0-9a-f]{7,63})\n$/.exec(r.stdout)?.[1];
   expect(short && SHA.startsWith(short), r.stdout).toBe(true);
@@ -117,7 +177,7 @@ function expectQueued(r: Awaited<ReturnType<typeof queue>>) {
   for (const part of [input, 'id=PR_node7', `oid=${SHA}`]) expect(write).toContain(part);
 }
 
-function expectRefused(r: Awaited<ReturnType<typeof queue>>, ...reasons: RegExp[]) {
+function expectRefused(r: Result, ...reasons: RegExp[]) {
   expect(r).toMatchObject({ code: 1, writes: [] });
   const lines = `${r.stdout}${r.stderr}`.split('\n').filter(Boolean);
   expect(lines).toHaveLength(reasons.length);
@@ -217,19 +277,140 @@ describe('agent-queue', () => {
     expectRefused(await queue(edit), named);
   });
 
-  // Safety: nothing is written when the state can't be read. Slice 2 fixes the codes and messages.
-  it.each(['pulls/7', 'rules/branches/main', 'check-runs', '/status'])(
-    'makes no write when reading %s fails',
-    async (failing) => {
-      const r = await queue(undefined, { failing });
-      expect(r.writes).toEqual([]);
-      expect(r.code).not.toBe(0);
+  const anyApp: Edit = (d) =>
+    void d.rules.push({
+      type: 'required_status_checks',
+      parameters: { required_status_checks: [{ context: 'lint' }] },
+    });
+
+  it('AC-3: any app satisfies a required check that names none', async () => {
+    expectQueued(
+      await queue((d) => {
+        anyApp(d);
+        runs(check(9, 'lint', 'success', 9))(d);
+      }),
+    );
+  });
+
+  it('AC-3: refuses when a required check that names no app is missing', async () => {
+    expectRefused(await queue(anyApp), /lint/);
+  });
+
+  it.each(['SQUASH', 'REBASE'])(
+    'AC-4: after a GraphQL 403, one ccr/auto_merge call with the %s queue method',
+    async (method) => {
+      const r = await queue((d) => void (d.rules.at(-1)!.parameters = { merge_method: method }), {
+        graphql: refused403,
+      });
+      expect(r).toMatchObject({ code: 0, stderr: '' });
+      expect(r.stdout).toBe(`pr-queue: queued #7 at ${SHA.slice(0, 7)}\n`);
+      expect(tried(r)).toEqual(['graphql', `${PUT}${method.toLowerCase()}`]);
     },
   );
 
-  it('makes no write while GitHub has not worked out whether the PR conflicts', async () => {
-    const r = await queue(pr({ mergeable: null }));
-    expect(r.writes).toEqual([]);
-    expect(r.code).not.toBe(0);
+  it('AC-4: does not fall back on an errors body that only mentions HTTP 403', async () => {
+    const r = await queue(undefined, { graphql: errors('Resource refused (HTTP 403)') });
+    expectError(r, 'graphql');
   });
+
+  const stale = 'Head sha was not up to date';
+  it.each<[string, Call, Call | undefined, string[]]>([
+    ['after a GraphQL 403', moved(refused403), undefined, ['graphql']],
+    ['and GraphQL fails', moved(fails(`gh: ${stale}`)), undefined, ['graphql']],
+    ['and GraphQL returns errors', moved(errors(stale)), undefined, ['graphql']],
+    [
+      'and the PUT fails with a 4xx',
+      refused403,
+      moved(fails(`gh: ${stale} (HTTP 409)`)),
+      ['graphql', `${PUT}squash`],
+    ],
+  ])('AC-4: reports a changed head commit %s', async (_name, graphql, put, writes) => {
+    const r = await queue(undefined, { graphql, put });
+    expect(r).toMatchObject({ code: 1, stderr: '' });
+    expect(r.stdout).toBe('pr-queue: not queued: head commit changed while checking\n');
+    expect(tried(r)).toEqual(writes);
+  });
+
+  const already = 'Pull request is already in the merge queue';
+  const autoMerge = pr({ auto_merge: { merge_method: 'squash' } });
+  it.each<[string, Edit, Call | undefined, Call | undefined, string[]]>([
+    ['auto-merge is on and the PR is ready', autoMerge, undefined, undefined, []],
+    ['GraphQL fails as queued', () => {}, fails(`gh: ${already}`), undefined, ['graphql']],
+    ['GraphQL returns it as an error', () => {}, errors(already), undefined, ['graphql']],
+    [
+      'the PUT fails as queued',
+      () => {},
+      refused403,
+      fails(`gh: ${already} (HTTP 422)`),
+      ['graphql', `${PUT}squash`],
+    ],
+  ])('AC-4: says already queued when %s', async (_name, edit, graphql, put, writes) => {
+    const r = await queue(edit, { graphql, put });
+    expect(r).toMatchObject({ code: 0, stderr: '' });
+    expect(r.stdout).toBe('pr-queue: #7 is already queued or set to queue\n');
+    expect(tried(r)).toEqual(writes);
+  });
+
+  it.each<[string, Edit, RegExp]>([
+    ['a draft', pr({ draft: true }), /draft/],
+    ['waiting on a check', runs(check(9, 'lint', null)), /lint/],
+  ])('AC-4: auto-merge on %s needs a human to turn it off', async (_name, edit, reason) => {
+    const r = await queue((d) => {
+      autoMerge(d);
+      edit(d);
+    });
+    expect(r).toMatchObject({ code: 1, stderr: '', writes: [] });
+    const lines = r.stdout.trimEnd().split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^pr-queue: not queued: /);
+    expect(lines[0]).toMatch(reason);
+    expect(lines[1]).toMatch(/^pr-queue: .*human must turn it off/i);
+  });
+
+  it.each(['pulls/7', 'rules/branches/main', 'check-runs', '/status'])(
+    'AC-4: exits 2 with one line when reading %s fails',
+    async (failing) => expectError(await queue(undefined, { failing })),
+  );
+
+  it.each<[string, Edit]>([
+    ['fewer check runs than total_count', (d) => void (d.unlisted.runs = 1)],
+    ['fewer statuses than total_count', (d) => void (d.unlisted.statuses = 1)],
+    ['unknown mergeability', pr({ mergeable: null })],
+    ['unknown mergeability with auto-merge on', pr({ mergeable: null, auto_merge: {} })],
+  ])('AC-4: exits 2 without a write on %s', async (_name, edit) => {
+    expectError(await queue(edit));
+  });
+
+  const [other, gateway] = ['Auto merge is not allowed', 'gh: Bad Gateway (HTTP 502)'];
+  const viaPut = ['graphql', `${PUT}squash`];
+  it.each<[string, Call, Call | undefined, string[], string]>([
+    ['GraphQL fails', fails(`gh: ${other}`), undefined, ['graphql'], other],
+    ['GraphQL returns errors', errors(other), undefined, ['graphql'], other],
+    ['GraphQL gives a 502', fails(gateway), undefined, ['graphql'], 'HTTP 502'],
+    ['a 502 and the head moved', moved(fails(gateway)), undefined, ['graphql'], 'HTTP 502'],
+    ['the PUT gives a 500', refused403, fails('gh: oops (HTTP 500)'), viaPut, 'HTTP 500'],
+    [
+      'a PUT 500 and the head moved',
+      refused403,
+      moved(fails('gh: oops (HTTP 500)')),
+      viaPut,
+      'HTTP 500',
+    ],
+    ['the PR cannot be re-read', thenPrDown(fails(`gh: ${other}`)), undefined, ['graphql'], other],
+    ['no re-read after a 403', thenPrDown(refused403), undefined, ['graphql'], 'HTTP 403'],
+  ])('AC-4: says to check the PR page when %s', async (_name, graphql, put, writes, cause) => {
+    const r = await queue(undefined, { graphql, put });
+    expectError(r, ...writes);
+    expect(r.stderr).toContain('check the PR page');
+    expect(r.stderr).toContain(cause);
+  });
+
+  it.each(['', '0', 'abc', '7 8', '7 --repo', '7 --repo x'])(
+    'AC-4: rejects the arguments "%s" without calling gh',
+    async (args) => {
+      const r = await queue(undefined, { argv: args ? args.split(' ') : [] });
+      expectError(r);
+      expect(r.calls).toBe(0);
+    },
+  );
 });
