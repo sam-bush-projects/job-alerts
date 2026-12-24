@@ -58,6 +58,7 @@ packages/retro       Dev-only: summarizes the week's merged PRs through gh for t
 e2e             Playwright end-to-end tests (*.e2e.ts)
 docs/specs      One spec per feature, with acceptance criteria
 docs/setup.md   Human setup ledger: each human-only step, how to verify it, pending live procedures
+docs/handoffs   One file per spec being built: approved plan, slice states, next session's start line
 test-fixtures/careers-pages   Saved HTML/JSON pages for extractor tests
 Dockerfile      The api and worker images (targets of one file)
 deploy/k8s      Kustomize manifests for Sam's cluster; applying them is a human step
@@ -111,9 +112,17 @@ Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/sub
 3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
 4. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). Don't pass a summary, the plan or your reasoning; it reads the diff itself.
 
-The plan is approved once. Steps 2 to 4 then run once per slice, one slice at a time, through the `implement-spec` skill.
+The plan is approved once. Steps 2 to 4 then run once per slice, one slice per session (see Sessions), through the `implement-spec` skill.
 
 Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. After 2 review rounds that still have blocking findings, stop and ask a human.
+
+## Sessions
+
+Spec: `docs/specs/session-per-slice.md`. Short sessions, one task each.
+
+- One session per task or slice: write a spec, build one slice, run one retro.
+- A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the approved plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main` (a stacked slice: the previous slice's branch), reads it and builds. The plan is not approved again.
+- Hand off when the slice's PR is open (`open-pr` finishes first), after the context has been summarized, or when it passes half the window. Finish the current step first.
 
 ## Limits
 
@@ -170,7 +179,7 @@ Run `/hooks` in Claude Code to see them. To disable one, remove it from `.claude
 Repeatable procedures live in `.claude/skills/<name>/SKILL.md`. Invoke one with `/<name>`, or the model applies it automatically when its description fits the task.
 
 - `write-spec`: a feature needs a spec. Produces a `draft` from `_template.md`; a human approves it.
-- `implement-spec`: an approved spec is ready to build. Runs the four subagents per slice, opens each slice's PR, and asks before the next slice.
+- `implement-spec`: an approved spec is ready to build. Runs the four subagents for one slice per session, opens its PR, and asks before the next slice.
 - `add-migration`: any change to `packages/db/src/schema.ts`. Generated migration, flagged for human review.
 - `open-pr`: finished spec work needs a pull request. Opens it from the template, watches CI, handles the reviewer's comment, queues its own PR once its checks pass, or hands it to a human when step 6 stops it.
 - `add-extractor`: a new or broken career-page extractor. Fixture, failing test, then code. Stops until `posting-extraction` exists.

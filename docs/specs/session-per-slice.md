@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -43,6 +43,7 @@ A slice's own PR can't record its merge, so its row says `in review`. The next s
 
 - With no handoff, it runs the `planner`, gets the plan approved, writes the handoff and builds the first slice.
 - With a handoff, it builds the first `not started` slice from the plan in the file, with no new approval. If the slice needs something the plan doesn't cover, it stops and asks.
+- A session that has to end mid-slice sets the row to `in progress` with its branch, and says in **Next session** which step comes next. The next session finishes that slice before it starts another. An `in review` slice whose PR hasn't merged means asking the human.
 - A spec that was partly built before this change has no handoff. The next session plans the remaining slices, and writes the merged ones as `merged` with their branch and PR.
 - Before the commit it sets the slice's row and writes **Next session**. After the PR is open it gives the human the start line, and never starts another slice.
 
@@ -76,10 +77,16 @@ Slice 1 ports ai-bootstrap #52 and slice 2 ports #55. The "never wait on CI" rul
 
 ## Open questions
 
-- [ ] Who handles a PR after it is open? Default: the split above. The cloud thread that opened it is woken by GitHub events and may fix, queue and report on that PR only; a local session ends. The alternative is the template's rule, where every red check goes to a new session. Then a fixed PR would need you to ask for it to be queued.
-- [ ] May slice 2 change `pr-loop` AC-2? That criterion and its test require `gh pr checks --watch` in `open-pr`, which this spec removes. Default: yes. Slice 2 then edits two specs, so `pnpm slice:size` exits 1, and approving this spec approves that one exception.
-- [ ] Where does the handoff live? Default: `docs/handoffs/<slug>.md`, committed with the slice, so local and cloud sessions both see it.
-- [ ] Does a new session ask for the plan to be approved again? Default: no, unless the slice needs something the plan doesn't cover.
+None.
+
+## Decisions
+
+2026-12-24, by the maintainer, who approved this spec and its plan as written:
+
+1. **After the PR is open:** the split in Behaviour. The cloud thread that opened a PR may fix, queue and report on that PR only; a local session ends. The template's rule, where every red check goes to a new session, was turned down.
+2. **`pr-loop` AC-2:** slice 2 may change it, because it requires the `gh pr checks --watch` that this spec removes. Slice 2 then edits two specs, so `pnpm slice:size` exits 1. This approves that one exception.
+3. **Where the handoff lives:** `docs/handoffs/<slug>.md`, committed with the slice, so local and cloud sessions both see it.
+4. **Plan approval:** once per spec. A new session asks again only when the slice needs something the plan doesn't cover.
 
 ## Dependencies
 

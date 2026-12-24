@@ -1,6 +1,6 @@
 ---
 name: implement-spec
-description: Builds an approved spec one slice at a time by running the four subagents in order, with a human approving the plan. Use when a spec in docs/specs/ has status approved and the human asks to build it.
+description: Builds an approved spec, one slice per session, by running the four subagents in order, with a human approving the plan. Use when a spec in docs/specs/ has status approved and the human asks to build it.
 ---
 
 # implement-spec
@@ -10,6 +10,7 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 ## Read first
 
 - The spec. Its frontmatter must say `status: approved`. Its Slices table sets the order of the work.
+- `docs/handoffs/<slug>.md`, if it exists: the approved plan, the state of each slice, and what the last session learned.
 - `AGENTS.md`: Subagents, Limits, Definition of done, Boundaries.
 - `docs/specs/subagents.md`: what each agent gets and returns.
 - The agent files: `.claude/agents/planner.md`, `.claude/agents/test-writer.md`, `.claude/agents/implementer.md`, `.claude/agents/reviewer.md`.
@@ -17,18 +18,19 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 ## Steps
 
 1. Check the spec says `status: approved`. Fetch the base ref, so the reviewer diffs against current main: `git fetch origin main`.
-2. Run `planner` with the spec path. It returns a plan with an AC → test map, an Invariants table, one section per slice and questions.
-3. Show the plan to the human, with each question, its options and your recommended default. **Wait for the human to approve the plan.** Save the approved plan and the answers to a file in the scratchpad, so later agents read it instead of a retelling.
-4. For each slice in the plan, in Slices table order, run steps 5 to 13. Give each agent the slice: its number and its criteria from the spec's Slices table.
+2. Look for `docs/handoffs/<slug>.md`. With no handoff, run `planner` with the spec path. It returns a plan with an AC → test map, an Invariants table, one section per slice and questions. For a partly built spec (some slices already merged), tell it which, so it plans the remaining slices.
+3. Show the plan to the human, with each question, its options and your recommended default. **Wait for the human to approve the plan.** Then write `docs/handoffs/<slug>.md` from `docs/handoffs/_template.md`: the approved plan and the answers under Plan, and every slice in Slices as `not started`, except that a slice of a partly built spec that has already merged is `merged`, with its branch and PR. Later agents read the plan from that file, not from a retelling.
+   With a handoff, read it instead of running `planner`, and use the plan in the file with no new approval. First check each slice marked `in review`: if its PR has merged, set it to `merged`; if it has no merged PR, ask the human whether to finish it, wait or stack on it. Then finish the slice that is `in progress`, on its branch, or else build the first one that is `not started`. If the slice needs something the plan doesn't cover, stop and ask.
+4. A session builds exactly one slice. For each slice, a new session runs steps 5 to 13 once, then ends. Give each agent the slice: its number and its criteria from the spec's Slices table.
 5. Run `test-writer` with the spec path, the slice and the approved plan. It writes failing `AC-n:` tests for that slice's criteria and shows why each fails.
 6. Re-run the new tests yourself (`pnpm exec vitest run <path>`) and confirm they fail for the reason the report gives: a missing module or missing behaviour, not a typo in the test.
 7. Run `implementer` with the spec path, the slice, the approved plan and the test report. It changes source and docs until `pnpm check` passes. It never edits tests, fixtures or criteria.
-8. Run `reviewer` with **only the spec path and the base ref** (for example `docs/specs/<slug>.md` and origin/main; for a stacked slice, the previous slice's branch). Never pass it a summary, the plan, the test report or your reasoning.
+8. Update the handoff, so that the review covers it: set the slice's row to `in review` with its branch (the one step 12 commits on), and write Next session (the start line `Build slice <n> of docs/specs/<slug>.md` for the next slice, or that every slice is built; what to read; and what this session learned). Then run `reviewer` with **only the spec path and the base ref** (for example `docs/specs/<slug>.md` and origin/main; for a stacked slice, the previous slice's branch). Never pass it a summary, the plan, the test report or your reasoning.
 9. Blocking findings about code or docs go back to `implementer`; test gaps go to `test-writer`. Then run `reviewer` again, again with only the spec path and the base ref. After 2 review rounds that still have blocking findings, stop and ask the human.
 10. When an agent hits its `maxTurns` (see Limits in `AGENTS.md`), its output is partial. Tell the human what is done and ask before going on.
 11. Verify it yourself. A report is a claim, not proof: run `pnpm check`, `git status` and `git diff`, and read the whole diff. Check that no test was edited after the test-writer's run, every criterion of the slice has its `AC-n:` test (`grep -rn "AC-n:" apps packages e2e`), and the docs the change affects are updated.
-12. Run `pnpm slice:size` (for a stacked slice, `--base <previous slice branch>`) and show its line. Then commit the slice, push its branch and open its PR with `open-pr`, without asking: the human approved the spec and the plan, and `open-pr` step 6 says whether you may queue it. Commit on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files). A stacked slice gets its own branch, cut from the previous slice's branch, and its PR targets that branch.
-13. Give the human the PR link, then stop and ask before the next slice: wait for this PR to merge, or stack the next slice on it. Start the next slice only after the human answers.
+12. Run `pnpm slice:size` (for a stacked slice, `--base <previous slice branch>`) and show its line. Check that the handoff names this slice's branch and its Next session is current. Then commit the slice, with the handoff, push its branch and open its PR with `open-pr`, without asking: the human approved the spec and the plan, and `open-pr` step 6 says whether you may queue it. Commit on a slice branch, never on `main`, as `open-pr` step 2 says (branch from an up-to-date `main`, no Claude trailer, stage named files). A stacked slice gets its own branch, cut from the previous slice's branch named in the handoff, and its PR targets that branch.
+13. Give the human the PR link and the start line, and ask before the next slice: wait for this PR to merge, or stack the next slice on it. Then stop and end the session. The next slice starts in a new session.
 14. If the spec has a live-procedure criterion, note it for the human: it is run and recorded after merge.
 
 ## Never
@@ -38,6 +40,7 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 - Never run more than 2 review rounds with blocking findings without asking the human.
 - Never edit tests yourself to make them pass, and never let `implementer` do it.
 - Never tell the human the work is done before you ran `pnpm check` and read the diff.
+- Never start a second slice in the same session, even if the context seems to have room. If it is summarized mid-slice, finish the step, set the slice's row to `in progress` with its branch, write in Next session which step comes next, tell the human, and end the session. Work that can't be committed yet (`pnpm check` fails, or no passing review) stays uncommitted: say where it is, and never skip the hook to save it.
 - Never merge, push to `main` or force-push. Push and open the PR only through `open-pr`, after a passing review.
 
 ## Stop and report if
@@ -59,9 +62,13 @@ You are the main session. You run the subagents in `.claude/agents/` one after a
 
 <approved when, and by whom>
 
-### Slices
+### Slice
 
 | Slice | ACs | Tests (red first, reason) | Review rounds | PR |
+
+### Next session
+
+`Build slice <n> of docs/specs/<slug>.md` (or "None": every slice is built)
 
 ### Checks
 
