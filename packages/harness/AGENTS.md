@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`.
 
 ## Commands
 
@@ -32,6 +32,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `session-per-slice.test.ts`: the `session-per-slice` spec's AC-1 to AC-5: the handoff check, the `implement-spec` and `open-pr` skills and the `AGENTS.md` Sessions section (AC-6 is a live procedure).
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
+- `security-paths.ts`: the sensitive-path list (`.github/security-paths.txt`): `parsePatterns` and `sensitivePaths`. A new module that a `src/bin/` script imports needs its own line in the list.
+- `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path?
+- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4: the script against temp git repos, the repo's list, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 is a live procedure).
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.

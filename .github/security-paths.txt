@@ -1,0 +1,52 @@
+# Sensitive paths: a change to one needs /security-review before the push (`pnpm review:verdicts`).
+# Spec: docs/specs/review-verdicts.md. One glob per line, from the repo root: `*` and `?` stay
+# inside a folder, `**` crosses folders. Other characters are literal. Markdown and tests never
+# count, except test-like names under .github/ and .claude/.
+
+# Workflows
+.github/workflows/**
+.github/actions/**
+.github/scripts/**
+.github/security-paths.txt
+
+# Agent guardrails
+.claude/hooks/**
+.claude/settings*.json
+.mcp.json
+.husky/**
+
+# Repo scripts: one line per harness module that a script runs
+packages/retro/src/**
+packages/harness/src/bin/**
+packages/harness/src/gh.ts
+packages/harness/src/pr-queue.ts
+packages/harness/src/pr-conflicts.ts
+packages/harness/src/merge-tree.ts
+packages/harness/src/conflict-autofix.ts
+packages/harness/src/template-sync.ts
+packages/harness/src/review-verdicts.ts
+packages/harness/src/security-paths.ts
+
+# Sign-in
+**/auth/**
+**/sign-in/**
+packages/shared/src/auth.ts
+packages/shared/src/unsubscribe-token.ts
+apps/worker/src/store/sign-in-token-store.ts
+apps/worker/src/jobs/send-sign-in-link.ts
+
+# API
+**/api/**
+**/routes/**
+
+# Untrusted pages: the page fetcher, the extractors, and page text in emails
+apps/worker/src/fetch/**
+apps/worker/src/extract/**
+apps/worker/src/notify/**
+
+# Deploy
+**/deploy/**
+**/k8s/**
+**/Dockerfile*
+**/*compose*.yml
+**/*compose*.yaml

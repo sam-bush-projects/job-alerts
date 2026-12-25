@@ -26,6 +26,18 @@ Purpose: take finished, approved-spec work to an open pull request with a review
    - Can't resolve (it needs a product decision, any conflict is in `packages/db/migrations`, or the merge fails because `main` changed `.claude/`): `git merge --abort` (if there is no merge to abort, `git reset -q` then `git restore .`), stop, and ask the human to run `git merge origin/main` in the worktree from their own terminal.
    - Stacked slice: `main` comes in through the parent. Update the parent branch first (merge `main`, check, review, push), then run `git merge --no-edit <parent branch>` in the slice's branch. If the parent PR is queued or belongs to another session, don't push to it: wait for it to merge, then merge `main` as above and use it as the base.
 
+   Then, after `main` is merged in and before the push, check whether the committed branch needs a security review (a stacked slice: add `--base <parent branch>`):
+
+   ```bash
+   pnpm review:verdicts
+   ```
+
+   - Not needed: write `not needed` on the PR body's `Security review:` line.
+   - Required: run /security-review from the main session, and note the commit it reviews (`git rev-parse HEAD`). It diffs against origin/HEAD; if that is not set, as in a cloud clone, run `git remote set-head origin main` first. Its own prompt says to reply with the report only: read the report, then go on with these steps. No HIGH or MEDIUM finding: write `pass`.
+   - A HIGH or MEDIUM finding stops the push. Fix it, commit, then run `pnpm check`, the `reviewer` and /security-review again, whatever paths the fix touched, within the 2 review rounds, or ask the human. Only the human can accept a finding or call it a false alarm: then write `accepted by <name>: <finding>`.
+   - After a later fix, once the line says `pass` or `accepted by`, run `pnpm review:verdicts --base <last security-reviewed commit>`: the review runs again only if a sensitive path changed since that commit (paths a merge of `main` brought in count too). If not needed, keep the earlier verdict. If you don't know that commit, leave out `--base`.
+   - Exit code 2: don't push. Fix the cause its `review-verdicts:` line names, or ask the human.
+
    Then, just before the push, check for conflicts with other open PRs: list them, fetch their heads, and simulate each merge. No open PRs: skip the other two commands.
 
    ```bash
@@ -73,7 +85,7 @@ gh pr ready <n> --undo
 gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/convert_to_draft
 ```
 
-Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `git merge --no-edit origin/main` (a stacked slice: through its parent), run `pnpm check` and the `reviewer`, then run step 2's commands ending in `pnpm pr:conflicts`, then push. CI runs on drafts; the CI reviewer skips them. Don't wait for it. Once `check`, `e2e` and `integration` are green, mark the PR ready with `gh pr ready <n>` (cloud thread: the same `gh api` call, ending in `ready_for_review`). That starts a new CI review. Go on with step 5 only once that `review` run has finished and its comment is newer than your push; until then stop, and the next event or session goes on. Until that run finishes, the old, skipped run counts as passed. `pnpm pr:queue` refuses a draft. If either draft call fails, tell the human and don't queue the PR. If you stop before the fix is done, leave the PR draft and say that in the report. The same holds for a local session whose checks haven't finished.
+Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `git merge --no-edit origin/main` (a stacked slice: through its parent), run `pnpm check` and the `reviewer`. Then do step 2's security check, with its stop rules: run `pnpm review:verdicts --base <last security-reviewed commit>` (leave out `--base` if you don't know it), and /security-review if it is required. If the review ran, update the PR body's `Security review:` line; if a later run says not needed, keep the earlier verdict. Then run step 2's commands ending in `pnpm pr:conflicts`, then push. CI runs on drafts; the CI reviewer skips them. Don't wait for it. Once `check`, `e2e` and `integration` are green, mark the PR ready with `gh pr ready <n>` (cloud thread: the same `gh api` call, ending in `ready_for_review`). That starts a new CI review. Go on with step 5 only once that `review` run has finished and its comment is newer than your push; until then stop, and the next event or session goes on. Until that run finishes, the old, skipped run counts as passed. `pnpm pr:queue` refuses a draft. If either draft call fails, tell the human and don't queue the PR. If you stop before the fix is done, leave the PR draft and say that in the report. The same holds for a local session whose checks haven't finished.
 
 ## Never
 
@@ -90,6 +102,7 @@ Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `gi
 - `pnpm slice:size` exits 1 (over the hard cap, or more than one spec touched) and the human has not approved it, or exits 2.
 - `pnpm check` fails and you can't fix it.
 - A merge of `main` you can't resolve (step 2).
+- /security-review reports a HIGH or MEDIUM finding you can't fix within the 2 rounds, or `pnpm review:verdicts` exits 2.
 - CI or the reviewer still has blocking findings after 2 rounds.
 - A hook denies a command. Report it; don't rephrase the command to get past it. One exception: when `review-gate` says the branch is behind main, redo the merge in step 2, then push again.
 
@@ -101,6 +114,7 @@ Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `gi
 - PR: <link>
 - CI at this moment: check <state>, e2e <state>, integration <state>
 - Reviewer: <comment link, open blocking findings or "none", or "not posted yet">
+- Security review: <"pass", "not needed", or "accepted by NAME: FINDING">
 - Should-fix findings listed under the PR's Risks: <list or "none">
 - Conflicting open PRs: <each PR and its paths, or "none", or why the check was skipped>
 - Queue: <the `pr-queue:` line, or "not queued: <the step 6 reason>">
