@@ -7,3 +7,4 @@ resources:
   - web.yaml
   - pdb.yaml
   - worker-egress.yaml
+  - network-policies.yaml

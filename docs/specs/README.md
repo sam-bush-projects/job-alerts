@@ -83,6 +83,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`agent-queue`](agent-queue.md) | Foundations | harness | implemented |
 | [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
+| [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved |
 | [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1 and 4 of 4 done) |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
@@ -96,6 +97,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`model-selection`](model-selection.md) | Foundations | harness | implemented |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md) | Foundations | shared, db, worker | implemented |
+| [`network-policies`](network-policies.md) | MVP | harness | approved (AC-4 and AC-5 pending after merge) |
 | [`page-fetching`](page-fetching.md) | MVP | worker, db | implemented |
 | [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
 | [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |
