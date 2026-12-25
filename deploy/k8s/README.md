@@ -20,9 +20,9 @@ The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-ou
 
 ## Web
 
-`web.yaml` holds the dashboard's Deployment (2 replicas, probed on `GET /sign-in`) and Service (port 80 to 3000). It reads no Secret, because the browser calls the API on the same host.
+`web.yaml` holds the dashboard's Deployment (2 replicas, probed on `GET /sign-in`) and Service (port 80 to 3000). It reads no Secret, because the browser calls the API on the same host. Its NetworkPolicy lets only Traefik connect to it.
 
-To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), then run `kubectl apply -k deploy/k8s` and [check the dashboard](#check-the-dashboard-ac-23).
+To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then run `kubectl apply -k deploy/k8s` and [check the dashboard](#check-the-dashboard-ac-23).
 
 ## Public access
 

@@ -72,3 +72,27 @@ spec:
     - name: http
       port: 80
       targetPort: http
+---
+# network-policies.yaml denies every connection in the namespace. Only Traefik may reach web, and
+# web itself connects to nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: job-alerts-web
+  namespace: job-alerts
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - { protocol: TCP, port: 3000 }

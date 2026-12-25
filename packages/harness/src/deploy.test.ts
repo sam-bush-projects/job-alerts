@@ -422,6 +422,19 @@ describe('watch-dashboard', () => {
     expect(objects).not.toContainEqual(expect.objectContaining({ kind: 'Secret' }));
   });
 
+  it('AC-21: web.yaml lets only Traefik in, because the namespace denies the rest', () => {
+    const traefik = {
+      namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'traefik' } },
+      podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
+    };
+    const policy = manifest('NetworkPolicy', 'web');
+    expect(at(policy, 'spec')).toEqual({
+      podSelector: at(manifest('Deployment', 'web'), 'spec.selector'),
+      policyTypes: ['Ingress'],
+      ingress: [{ from: [traefik], ports: [{ protocol: 'TCP', port: 3000 }] }],
+    });
+  });
+
   it('AC-21: pdb.yaml gains a budget that keeps one web pod', () => {
     expect(budgets()).toHaveLength(3);
     expectOneBudget('web');

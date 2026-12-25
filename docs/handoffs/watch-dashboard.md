@@ -52,5 +52,6 @@ After slice 6's PR has merged and Sam has deployed it: record AC-23 (date, comma
 
 Lessons:
 
-- If `network-policies` (PR #135) is applied, its default deny blocks the web pods until a policy lets Traefik reach them on port 3000. Whichever of the two merges second adds that rule.
+- `network-policies` (#135) denies every connection in the namespace, so a new workload needs its own policy. Web's is in `web.yaml` and lets Traefik reach port 3000. It wasn't in the plan: #135 merged while this slice was in review.
+- `auto-deploy` still has to add web: its image tag and rollout wait in `deploy.sh`, its object names (NetworkPolicy included) in `deployer.yaml`, and `apps/web` as a counted path.
 - `FROM --platform=…` on a local stage doesn't change its platform, so the web build starts from `node:26-slim` itself.
