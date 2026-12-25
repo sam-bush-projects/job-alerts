@@ -35,14 +35,16 @@ Cloudflare creates the DNS record. Keep it proxied.
 
 By default Traefik replaces `X-Forwarded-For` with the address of whoever connected to it, here a `cloudflared` pod. The API would then see every visitor as that pod, and the limit of 20 sign-in links per IP per hour would be shared by everyone. Tell Traefik to trust the header from the pod network:
 
-1. Find the pod network range, and the installed Traefik chart version:
+1. Find the pod network range, the installed Traefik chart version and any ranges Traefik already trusts. The range must contain the `cloudflared` pods' addresses:
 
    ```bash
    kubectl -n kube-system get cm kubeadm-config -o yaml | grep podSubnet
+   kubectl -n portfolio get pods -l app=cloudflared -o wide
    helm list -A | grep -i traefik
+   helm get values <release> -n <namespace>
    ```
 
-2. Set the range on the `web` entrypoint, which the tunnel uses. Keep the same chart version, so that nothing else changes. The restart can briefly interrupt every site behind Traefik.
+2. Set the range on the `web` entrypoint, which the tunnel uses. This replaces the whole list, so include any range that was already there, separated by commas. Keep the same chart version, so that nothing else changes. The restart can briefly interrupt every site behind Traefik.
 
    ```bash
    helm repo add traefik https://traefik.github.io/charts && helm repo update traefik
@@ -50,10 +52,17 @@ By default Traefik replaces `X-Forwarded-For` with the address of whoever connec
      --set 'ports.web.forwardedHeaders.trustedIPs={<pod-range>}'
    ```
 
-3. After the first deploy, request a sign-in link through `https://jobs.samuelbush.me`, then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). It must be your public address, not one from the pod network:
+3. After the first deploy, request a sign-in link. It prints `{"ok":true}`:
+
+   ```bash
+   curl -sS -X POST https://jobs.samuelbush.me/auth/sign-in \
+     -H 'content-type: application/json' -d '{"email":"you@example.com"}'
+   ```
+
+   Then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). The row must be from just now, with your public address and not one from the pod network:
 
    ```sql
-   select request_ip from sign_in_token order by created_at desc limit 1;
+   select created_at, request_ip from sign_in_token order by created_at desc limit 1;
    ```
 
 Use the pod range only. Never set `forwardedHeaders.insecure`, which believes the header from anyone.
@@ -145,7 +154,7 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
    curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
    ```
 
-4. Reach the cluster's database on `localhost`. `pnpm watch:add` refuses any other host. Leave the tunnel running in a second terminal:
+4. Reach the cluster's database on `localhost`. `pnpm watch:add` refuses any other host. Leave the port-forward running in a second terminal:
 
    ```bash
    # Postgres inside the cluster:
@@ -174,7 +183,7 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
    psql "$DATABASE_URL" -c "update watch set last_checked_at = null, etag = null, last_modified = null, content_hash = null where id = '<watch-id>'"
    ```
 
-   An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the tunnel and `unset DATABASE_URL`.
+   An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the port-forward and `unset DATABASE_URL`.
 
 ## Roll out a new image
 
