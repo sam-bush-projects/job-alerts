@@ -74,3 +74,4 @@ Since: 2026-12-13
 | #89         | skipped |      | Template-only record: the `context-budget` live check.                            |
 | #90         | adapted | #144 | Here it reads the plan, asks if outside it and says the brief is uncommitted.     |
 | #91         | adapted | #149 | `review-verdicts` slice 1. TypeScript here, and this repo's own path list.        |
+| #94         | adapted | #153 | `review-verdicts` slice 2. `pr:queue` unchanged; stacked PRs wait.                |
