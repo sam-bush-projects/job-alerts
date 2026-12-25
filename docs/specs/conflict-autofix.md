@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -91,13 +91,15 @@ Test file: `packages/harness/src/conflict-autofix.test.ts` (override per criteri
 | 3   | AC-8, AC-9, AC-10      | The label and comment when Claude can't, the docs and the live test. The maintainer turns it on after this slice, which closes issue #86. | 300             |
 | 4   | AC-11, AC-12           | A spec index that rarely conflicts, checked by `pnpm check` (issue #112). Independent of the others, so it can be built at any time.      | 200             |
 
-## Open questions
+## Decisions
 
-- [ ] How does the merge commit get signed? Default: through GitHub's API as the Claude app, with no new secret, as in Portfolio. The other way is an SSH signing key on the maintainer's account, stored as a repository secret: the commits would show as the maintainer's, and anyone who got the key could sign as them.
-- [ ] Fix PRs that have auto-merge on? Default: no. The fix could merge before anyone read it.
-- [ ] Fix drafts? Default: no, an agent is usually mid-fix. A manual run with `pr` does fix one.
-- [ ] May an agent queue its own PR after an autofix? Default: yes, once every check has passed and it has read the resolution.
-- [ ] Put the spec index in slug order? Default: yes. It loses today's "rough build order", which the Phase column still shows in part.
+Approved by the maintainer on 2026-12-25, with the slice 1 plan and these answers:
+
+- GitHub's API signs the merge commit as the Claude app, with no new secret, as in Portfolio. Not an SSH signing key on the maintainer's account: the commits would show as the maintainer's, and anyone who got the key could sign as them.
+- PRs with auto-merge on are skipped. The fix could merge before anyone read it.
+- Drafts are skipped, because an agent is usually mid-fix. A manual run with `pr` does fix one.
+- An agent may queue its own PR after an autofix, once every check has passed and it has read the resolution.
+- The spec index goes in slug order. It loses the "rough build order", which the Phase column still shows in part.
 
 ## Dependencies
 

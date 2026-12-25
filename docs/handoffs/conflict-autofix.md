@@ -6,7 +6,7 @@ spec: docs/specs/conflict-autofix.md
 
 ## Plan
 
-Not approved yet. It covers slice 1 only. Slices 2 to 4 each get a short plan at the start of their own session, because slice 2 depends on what Portfolio's live test shows.
+Approved 2026-12-25 by Sam. Answers: as in the spec's Decisions. It covers slice 1 only. Slices 2 to 4 each get a short plan at the start of their own session, because slice 2 depends on what Portfolio's live test shows.
 
 First, a docs PR with the spec, its index row, this file and the leftovers below. Then slice 1's PR.
 
