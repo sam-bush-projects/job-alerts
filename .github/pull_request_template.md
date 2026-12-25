@@ -20,6 +20,7 @@ Slice: <n> of <m>
 <!-- Exact commands and their results, including `pnpm check` and its exit code. -->
 
 - `pnpm check` → <result>
+- Security review: <!-- pass, not needed, or accepted by NAME: FINDING -->
 
 ## Migrations
 

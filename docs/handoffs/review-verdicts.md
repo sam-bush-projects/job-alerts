@@ -30,7 +30,7 @@ All in `packages/harness/src/review-verdicts.test.ts` (new).
 1. `.github/security-paths.txt`: the seven groups in the spec.
 2. `packages/harness/src/security-paths.ts`: reads the list and matches paths. Its own file, because the template's slice 2 reuses it. Not Node's `matchesGlob`, which skips names that start with a dot under `**`.
 3. `packages/harness/src/review-verdicts.ts` and `src/bin/review-verdicts.ts`, with `review:verdicts` in `package.json`.
-4. `open-pr`: step 2, "Fixing an open PR", Stop and Report. `review:verdicts` joins the own-limits scripts in step 6. No step is renumbered.
+4. `open-pr`: step 2, "Fixing an open PR", Stop and Report. The own-limits list in step 6 stays as it is: a test ties it to `docs/specs/agent-queue.md`, a second spec. Record the reviewed commit: leave out `--base` when it is unknown, and keep the earlier verdict when a later run says "not needed". No step is renumbered.
 5. `reviewer.md`: the rate-limit check, added last so no item is renumbered. PR template: the `Security review:` line.
 6. `AGENTS.md`: the command goes into the existing `open-pr` line under Skills. After #144 the file has 199 lines and the limit is under 200, so no line can be added.
 7. `.claude/rules/pr.md`, `packages/harness/AGENTS.md`, the AC-5 row in `docs/setup.md`, the spec index and the #91 row in `docs/template-sync.md`.
@@ -45,19 +45,20 @@ Left out: the template's `README.md` copy steps and `add-package` edit. This rep
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
+| #   | State     | Branch                         | PR  |
+| --- | --------- | ------------------------------ | --- |
+| 1   | in review | `claude/project-thread-7fcicn` |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/review-verdicts.md`, in a new session from latest `main`, after the spec PR has merged.
+Start line: `Record AC-5 of docs/specs/review-verdicts.md`, in a new session from latest `main`, after slice 1 merges. No slice is left to build here.
 
-Read: the spec, and the template's version in sam-bush-projects/ai-bootstrap (`scripts/review-verdicts.mjs`, `scripts/security-paths.mjs`, `packages/harness/test/review-verdicts.test.ts`).
+Read: AC-5 in the spec, and its row in `docs/setup.md`. The template's slices 2 and 3 (a CI check on the verdicts, and a red review check) are ported later as new criteria, once they merge there.
 
 Lessons:
 
 - A skill may name only paths that exist in backticks: write /security-review and origin/HEAD without backticks in `open-pr` (`skills` AC-3).
+- `cross-pr-conflicts` AC-3 takes the first "Exit 2" in `open-pr` step 2 as the `pr:conflicts` one, so the security check says "Exit code 2".
 - `AGENTS.md` must stay under 200 lines and 18,000 bytes.

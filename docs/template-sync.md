@@ -73,3 +73,4 @@ Since: 2026-12-13
 | #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |
 | #89         | skipped |      | Template-only record: the `context-budget` live check.                            |
 | #90         | adapted | #144 | Here it reads the plan, asks if outside it and says the brief is uncommitted.     |
+| #91         | pending |      | `review-verdicts` slice 1.                                                        |
