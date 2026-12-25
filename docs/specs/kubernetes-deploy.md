@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: MVP
 packages: [api, worker, db, harness]
 ---
@@ -84,7 +84,16 @@ Changes after approval, accepted by Sam with the build plan on 2026-12-22 (`/mnt
 - [x] 5. CPU architecture? Default: `linux/amd64` and `linux/arm64` both built, in case the cluster has ARM nodes.
 - [x] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.
 - [x] 7. Added 2026-12-23 for the sign-in rate limit (`auth-magic-link`); approved by Sam merging the slice 2 PR (#68): AC-11, `TRUST_PROXY`, and AC-6 leaving `TRUST_PROXY` out of the example like `HOST` and `PORT`. Default: trust the three private IPv4 ranges, which covers an Ingress controller inside a home or self-hosted cluster. If a cloud load balancer sits in front with a public IP, its range must be added too.
-- [ ] 8. Added 2026-12-23 with slice 3, pending Sam's approval with that PR: AC-9's 5 minutes count from the check that finds the posting, not from when the posting appears, because each watch is checked every 30 minutes (`CHECK_INTERVAL_MS`). Default: this wording.
+- [x] 8. Added 2026-12-23 with slice 3; approved by Sam merging the slice 3 PR (#72): AC-9's 5 minutes count from the check that finds the posting, not from when the posting appears, because each watch is checked every 30 minutes (`CHECK_INTERVAL_MS`). Default: this wording.
+
+## Live procedure results
+
+Run by Sam on 2026-12-25 UTC on the cluster, from the control node, with the `:main` images pulled at the rollout of about 05:56 UTC (`main` at `cdcaab8` or `cd3b9ef`; both are after #72 and change no app code or migration). Postgres and Redis run in the `job-alerts` namespace (`deploy/postgres`, `deploy/redis`).
+
+- **AC-9:** passed. The migration Job (`kubectl apply -f deploy/k8s/jobs/migrate.yaml`) logged `Migrations applied.`, both rollouts finished, both worker pods logged `worker ready`, both API pods were Ready and `https://jobs.samuelbush.me/healthz` returned 200 from outside the cluster. Two differences from the runbook steps 4 to 6:
+  - The watch was created through the API, not `pnpm watch:add` over a port-forward, because the control node has no workspace install and the API's watch routes now exist: `POST /auth/sign-in`, `curl -c cookies -X POST <link>` (303), then `curl -b cookies -d '{"url":"https://jobs.samuelbush.me/job-alerts-test/","include":["engineer"],"exclude":[]}' https://jobs.samuelbush.me/watches`. The runbook's `watch:add` path is still unrun.
+  - The page was a throwaway nginx Deployment, Service and Ingress in the namespace, serving one schema.org JobPosting from a ConfigMap at `/job-alerts-test/`. A first try on a BambooHR careers page failed with `no schema.org JobPosting and no CSS rule`. The first check baselined the test page (`last_posting_count` 1, no error). A second posting ("Test Platform Engineer") was published by replacing the ConfigMap, and at 06:20:09 UTC the watch was made due with `update watch set last_checked_at = null where id = '<id>'` (no `delete from posting`). The alert email from `jobs@alerts.samuelbush.me` arrived at 06:20 UTC, with the posting link, the matched keyword and an unsubscribe link. The watch and the page were then deleted.
+- **AC-10:** passed. The key was removed with `kubectl -n job-alerts patch secret job-alerts --type=json -p '[{"op":"remove","path":"/data/RESEND_API_KEY"}]'` (saved first to a mode-600 patch file, not the runbook's test env file) and the worker scaled 0 then 2. Both worker pods exited with code 1 (`lastState.terminated.exitCode`), both API pods stayed `1/1` and `/healthz` returned 200. The key was restored with `kubectl patch --type=merge --patch-file` and both workers logged `worker ready`. `kubectl logs --previous` could no longer retrieve the crashed containers' logs, so the log line was checked with a one-off pod that has the real Secret and an empty key (`env.ts` rejects an empty value the same way as a missing one): `kubectl -n job-alerts run ac10-check --rm -i --restart=Never --image=ghcr.io/sam-bush-projects/job-alerts-worker:main --overrides='{"spec":{"containers":[{"name":"ac10-check","image":"ghcr.io/sam-bush-projects/job-alerts-worker:main","envFrom":[{"secretRef":{"name":"job-alerts"}}],"env":[{"name":"RESEND_API_KEY","value":""}]}]}}'`. It printed only `Invalid or missing environment variables: RESEND_API_KEY` and exited 1.
 
 ## Dependencies
 
