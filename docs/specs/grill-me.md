@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -71,10 +71,12 @@ Test file: `packages/harness/src/grill-me.test.ts` unless stated.
 
 One slice, because a brief that `write-spec` ignores is no use on its own. The estimate includes this spec and its handoff.
 
-## Open questions
+## Decisions
 
-- [ ] What happens when the idea is outside the plan or the MVP tier? Default: `grill-me` says so and asks. A yes goes in the brief's Decisions, and `write-spec` doesn't ask again.
-- [ ] When is the brief committed? Default: with the first spec's PR, and `grill-me` tells the person it is uncommitted until then. A separate PR for each brief would be one more thing to review.
+Approved by Sam on 2026-12-25, with both open questions at their defaults.
+
+1. **An idea outside the plan or the MVP tier:** `grill-me` says so and asks. A yes goes in the brief's Decisions, and `write-spec` doesn't ask again.
+2. **Committing the brief:** with the first spec's PR. `grill-me` tells the person it is uncommitted until then.
 
 ## Dependencies
 

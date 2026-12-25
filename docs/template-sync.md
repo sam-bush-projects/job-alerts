@@ -72,3 +72,4 @@ Since: 2026-12-13
 | #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
 | #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |
 | #89         | skipped |      | Template-only record: the `context-budget` live check.                            |
+| #90         | pending |      | Here it reads the plan, asks if outside it and says the brief is uncommitted.     |
