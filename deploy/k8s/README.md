@@ -45,11 +45,12 @@ By default Traefik replaces `X-Forwarded-For` with the address of whoever connec
 2. Set the range on the `web` entrypoint, which the tunnel uses. Keep the same chart version, so that nothing else changes. The restart can briefly interrupt every site behind Traefik.
 
    ```bash
+   helm repo add traefik https://traefik.github.io/charts && helm repo update traefik
    helm upgrade <release> traefik/traefik -n <namespace> --version <chart-version> --reuse-values \
      --set 'ports.web.forwardedHeaders.trustedIPs={<pod-range>}'
    ```
 
-3. Request a sign-in link through `https://jobs.samuelbush.me`, then read the newest address in the database. It must be your public address, not one from the pod network:
+3. After the first deploy, request a sign-in link through `https://jobs.samuelbush.me`, then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). It must be your public address, not one from the pod network:
 
    ```sql
    select request_ip from sign_in_token order by created_at desc limit 1;
