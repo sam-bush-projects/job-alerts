@@ -42,9 +42,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it on their own PR once its checks pass, and on any other only when the human asked for that PR (`open-pr` step 6).
 - `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4, with a fake `gh`.
 - `merge-tree.ts`: the simulated merge (`git merge-tree --write-tree`, git 2.38 or later) and the git version check. Node built-ins only.
-- `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? Node built-ins only.
-- `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1 and AC-2, against a temp git repo.
-- `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3: the `open-pr` skill, `package.json` and `AGENTS.md`.
+- `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? With `--all --json`, which pairs of them conflict (`.github/workflows/pr-conflicts.yml`). Node built-ins only.
+- `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
+- `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).
 - `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
