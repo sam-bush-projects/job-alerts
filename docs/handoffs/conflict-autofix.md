@@ -1,0 +1,65 @@
+---
+spec: docs/specs/conflict-autofix.md
+---
+
+# conflict-autofix: handoff
+
+## Plan
+
+Approved 2026-12-25 by Sam. Answers: as in the spec's Decisions. It covers slice 1 only. Slices 2 to 4 each get a short plan at the start of their own session, because slice 2 depends on what Portfolio's live test shows.
+
+First, a docs PR with the spec, its index row, this file and the leftovers below. Then slice 1's PR.
+
+### Docs PR
+
+1. `docs/specs/conflict-autofix.md`, its row in `docs/specs/README.md`, and this file.
+2. `docs/template-sync.md`: rows for #69, #84 and #85 as `pending`. Issues #86, #112 and #113 stay open.
+3. Leftovers from #127: #86 to `adapted`, `#127` in `docs/template-sync.md`; slice 3 to `merged` in `docs/handoffs/context-budget.md`.
+
+### Slice 1, files in order
+
+1. `packages/harness/src/conflict-autofix.test.ts` (new, red): AC-1 and AC-2, with real git in a temp SHA-256 repo, like `pr-conflicts.test.ts`.
+2. `packages/harness/src/conflict-autofix-workflow.test.ts` (new, red): AC-3, the parsed YAML, and the list step run with a stub `gh`.
+3. `packages/harness/src/conflict-autofix.ts` and `src/bin/conflict-autofix.ts` (new): the list. It uses `merge-tree.ts` as it is, and Node built-ins only, because CI runs it with no install.
+4. `.github/workflows/conflict-autofix.yml` (new): triggers, concurrency and job `find`.
+5. Docs: a line and the new paths in `.claude/rules/pr.md`, `packages/harness/AGENTS.md`, and the spec index status. No `AGENTS.md` change: it has 263 bytes free, and slice 3 needs them for its Limits row.
+
+### AC to test
+
+| AC         | Proof                                                    |
+| ---------- | -------------------------------------------------------- |
+| AC-1, AC-2 | `packages/harness/src/conflict-autofix.test.ts`          |
+| AC-3       | `packages/harness/src/conflict-autofix-workflow.test.ts` |
+
+### Differences from the template and Portfolio
+
+- TypeScript in `packages/harness/src/`, and no `pnpm` script: only the workflow runs it.
+- Job `find` always runs. Nothing it does needs the Claude token, so the list can be checked before anything writes.
+- `CONFLICT_AUTOFIX` turns the fixing on, because the Claude token is already set here.
+
+### Risks
+
+- About 360 core lines (target 400, cap 600).
+- The trigger can only be seen working after the merge. The next merge to `main` should show a green `conflict-autofix` run whose summary lists the PRs, or `none`.
+- For slice 2: this repo uses SHA-256 object IDs and Portfolio doesn't. That GitHub's API creates and signs a commit here is untested, so slice 2 checks it first. If it fails, the signing question goes back to Sam.
+- For slice 2: Portfolio's live test hasn't passed yet. On 2026-12-25 its Claude step failed in two runs before Claude did any work (cause not confirmed). Read how that ended before slice 2.
+- Slice 1 changes `.github/`, `.claude/` and `packages/harness/`, so the agent can't queue its PR unless Sam asks.
+
+## Slices
+
+| #   | State       | Branch | PR  |
+| --- | ----------- | ------ | --- |
+| 1   | not started |        |     |
+| 2   | not started |        |     |
+| 3   | not started |        |     |
+| 4   | not started |        |     |
+
+States: `not started`, `in progress`, `in review`, `merged`.
+
+## Next session
+
+Start line: `Build slice 1 of docs/specs/conflict-autofix.md`, in a new session.
+
+Read: the spec, this plan, and `packages/harness/src/pr-conflicts.ts`.
+
+Lessons: none yet.
