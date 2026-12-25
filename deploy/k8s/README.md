@@ -134,7 +134,7 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
    kubectl apply -k deploy/k8s
    ```
 
-   Once the worker is running, save the probe script from step 2 of [Worker egress](#worker-egress) and do step 4, which checks that `home network` is blocked. Then do steps 2 (expect `blocked`) and 4 of [Network policies](#network-policies). There is no "before" result on a first deploy.
+   Once the worker is running, save the probe scripts and set `gw` from step 2 of [Worker egress](#worker-egress), then do step 4, which checks that `home network` is blocked. Then do steps 2 (expect `blocked`) and 4 of [Network policies](#network-policies). There is no "before" result on a first deploy, so the router result counts only for a port you know is open.
 
 ## Worker egress
 
@@ -181,6 +181,26 @@ Do these steps before your next `kubectl apply -k deploy/k8s`, which includes th
 
    Every pod prints all four as `connected`, in any order. `home network: connected` shows that the probe can tell the difference. If `postgres`, `redis` or `internet` fails here, fix that first.
 
+   Then probe your router (the node's default gateway). Cilium never matches `ipBlock` rules to cluster nodes by default, so it blocks the control node even if the policy's private ranges are wrong. The router is outside the cluster, so it tests those ranges.
+
+   ```bash
+   cat > ~/router-probe.js <<'JS'
+   const net = require('node:net');
+   for (const port of [53, 80, 443]) {
+     const socket = net.connect({ host: process.argv[2], port });
+     const done = (result) => { console.log(`router port ${port}: ${result}`); socket.destroy(); };
+     socket.setTimeout(5000, () => done('no answer'));
+     socket.once('connect', () => done('connected')).once('error', (e) => done(`failed (${e.code})`));
+   }
+   JS
+   gw=$(ip route show default | awk '{print $3; exit}')
+   for pod in $(kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker -o name); do
+     echo "== $pod"; kubectl -n job-alerts exec -i "$pod" -- node - "${gw:?set gw first, as in step 2}" < ~/router-probe.js
+   done
+   ```
+
+   At least one router port prints `connected`. If none does, this router can't prove the change: set `gw` to the address of another device on your network that answers on one of these ports, and run the loop again. Step 4 uses the same `gw`, so stay in this terminal.
+
 3. Apply the policy and restart the worker, because open connections can outlive a policy change:
 
    ```bash
@@ -200,11 +220,12 @@ Do these steps before your next `kubectl apply -k deploy/k8s`, which includes th
    ```bash
    for pod in $(kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker -o name); do
      echo "== $pod"; kubectl -n job-alerts exec -i "$pod" -- node - < ~/egress-probe.js
+     kubectl -n job-alerts exec -i "$pod" -- node - "${gw:?set gw first, as in step 2}" < ~/router-probe.js
    done
    kubectl -n job-alerts logs -l app.kubernetes.io/component=worker --prefix --tail=-1 | grep 'worker ready'
    ```
 
-   Every pod prints `home network: no answer` (or `failed`), and `postgres`, `redis` and `internet` as `connected`. The log command prints two `worker ready` lines, one per pod. If it prints fewer, wait a few seconds and run it again. If `home network` still says `connected`, the policy may not be enforced (step 1).
+   Every pod prints `no answer` (or `failed`) for `home network` and every router port, and `postgres`, `redis` and `internet` as `connected`. The log command prints two `worker ready` lines, one per pod. If it prints fewer, wait a few seconds and run it again. If only a router port says `connected`, check the `except` list in `worker-egress.yaml`. If `home network` still says `connected`, the policy may not be enforced (step 1).
 
 5. To undo the policy, if the worker lost a connection it needs. If [Network policies](#network-policies) are applied, undo those first, or the worker loses every connection:
 
