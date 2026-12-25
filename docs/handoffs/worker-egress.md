@@ -24,14 +24,14 @@ Risks: a policy that is not enforced fails silently, so AC-4 probes before and a
 
 ## Slices
 
-| #   | State     | Branch                       | PR  |
-| --- | --------- | ---------------------------- | --- |
-| 1   | in review | claude/project-thread-uxftif |     |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-uxftif | #134 |
 
 ## Next session
 
-Start line: None. Every slice is built when slice 1 merges.
+Start line: None. The slice is merged and AC-4 is recorded in the spec.
 
-Read: AC-4 in the spec, and its row under Pending live procedures in `docs/setup.md`.
+Read: nothing.
 
-Lessons: the network plugin on Sam's cluster is still unknown. Record its name with the AC-4 result.
+Lessons: Cilium doesn't match cluster nodes with `ipBlock`, so test a private address outside the cluster (the router) to prove the blocked ranges.
