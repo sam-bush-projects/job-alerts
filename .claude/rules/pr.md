@@ -5,7 +5,7 @@ paths:
   - '.claude/skills/open-pr/SKILL.md'
   - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree,conflict-autofix}.ts'
   - 'packages/harness/src/bin/{pr-queue,pr-conflicts,conflict-autofix}.ts'
-  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment,conflict-autofix,conflict-autofix-workflow}.test.ts'
+  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment,conflict-autofix,conflict-autofix-workflow,push-merge}.test.ts'
   - 'packages/harness/src/conflict-autofix-fixture.ts'
 ---
 
