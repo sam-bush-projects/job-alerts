@@ -143,7 +143,7 @@ No checker code changes.
 | --- | --------- | ---------------------------- | ---- |
 | 1   | merged    | claude/project-thread-42sske | #117 |
 | 2   | merged    | claude/project-thread-1bvy80 | #119 |
-| 3   | in review | claude/project-thread-xmadbk |      |
+| 3   | in review | claude/project-thread-xmadbk | #127 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

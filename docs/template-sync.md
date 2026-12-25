@@ -65,7 +65,7 @@ Since: 2026-12-13
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                         |
 | #82         | adapted | #118 | `agent-queue` slice 4. Also closes the flag-before-name gap.                      |
 | #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                           |
-| #86         | pending |      | `context-budget` slice 3.                                                         |
+| #86         | adapted | #127 | `context-budget` slice 3.                                                         |
 | #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
 | #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |
 | #89         | skipped |      | Template-only record: the `context-budget` live check.                            |
