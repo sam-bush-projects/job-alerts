@@ -147,7 +147,7 @@ describe('agent-queue', () => {
       }
       has(
         line,
-        /`check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue` and `slice:size` scripts/,
+        /`check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue`, `slice:size` and `review:verdicts` scripts/,
       );
       has(line, /Limits, Guardrails, Boundaries (and|or) Pull requests rules in `AGENTS.md`/);
     }
