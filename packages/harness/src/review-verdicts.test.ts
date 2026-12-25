@@ -295,6 +295,8 @@ describe('review-verdicts', () => {
     ['the body has CRLF line ends', body().replaceAll('\n', '\r\n')],
     ['a comment repeats a line', `${body()}\n<!--\n${REVIEWER}blocked\n-->`],
     ['a code block repeats a line', section(...both, '```sh', '## x', `${SECURITY}blocked`, '```')],
+    ['a ~~~ block repeats a line', section(...both, '~~~', `${SECURITY}blocked`, '~~~')],
+    ['a line starts with inline code', section('```pnpm check``` ok', ...both)],
     ['another section has a verdict line', `${body()}\n${REVIEWER}blocked`],
     ['only docs Markdown changed and the review did not run', notRun, docs],
   ])('AC-6: exits 0 when %s', (_name, text, files) => {
@@ -310,6 +312,8 @@ describe('review-verdicts', () => {
     ['no Security line', section(`${REVIEWER}pass`), [SEC]],
     ['lines only in a comment', section('<!--', ...both, '-->'), [REV, SEC]],
     ['lines only in a code block', section('```', ...both, '```'), [REV, SEC]],
+    ['lines only in a ~~~ block', section('~~~', ...both, '~~~'), [REV, SEC]],
+    ['lines only in a nested code block', section('````', '```', ...both, '````'), [REV, SEC]],
     ['lines outside Commands run', `## Risks\n\n${both.join('\n')}`, [REV, SEC]],
     ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
     ['passed and approve', body('passed', 'approve'), [REV, SEC]],
@@ -330,6 +334,10 @@ describe('review-verdicts', () => {
       (name) => `${mark}${name}${mark.endsWith('**') ? '**' : ''}: MARKER`,
     );
     expectProblems(check(section(...both, ...second)), REV, SEC);
+  });
+
+  it('AC-6: a second line with a space before the colon counts too', () => {
+    expectProblems(check(section(...both, '- Security  review : MARKER')), SEC);
   });
 
   it.each<[string, string | undefined, string[], RegExp]>([
@@ -362,6 +370,7 @@ describe('review-verdicts', () => {
     ['accepted by <name>: the token is read-only', 1],
     ['accepted by Sam: <finding>', 1],
     ['accepted by NAME: FINDING', 1],
+    ['accepted by Sam: FINDING', 1],
   ])('AC-7: on a sensitive change, "%s" exits %i', (verdict, status) => {
     const res = check(body('pass', String(verdict)), sensitive);
     expect(res.status, res.stdout + res.stderr).toBe(status);

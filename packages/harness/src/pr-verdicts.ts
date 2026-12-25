@@ -5,9 +5,9 @@
 /** A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`. */
 const PASS = /^pass([,.;](?!.*<n>)|$)/;
 const NOT_NEEDED = /^not needed([,.;]|$)/;
-// A copied `<n>`, `<reason>`, `<name>` or `<finding>` is still a placeholder.
+// A copied `<n>`, `<reason>`, `NAME` or `FINDING` is still a placeholder.
 const NOT_RUN = /^not run:\s*[^\s<]/;
-const ACCEPTED = /^accepted by\s+(?!NAME:)[^:\s<][^:]*:\s*[^\s<]/;
+const ACCEPTED = /^accepted by\s+(?!NAME:)[^:\s<][^:]*:\s*(?!FINDING$)[^\s<]/;
 
 // Emphasis, code marks and HTML tags, which can sit inside a name: `**Security review**:`.
 const MARKUP = /[*_`]|<[^>]*>/g;
@@ -16,13 +16,19 @@ const MARKUP = /[*_`]|<[^>]*>/g;
 function commandsRun(body: string): string[] {
   const lines = body.replace(/<!--[\s\S]*?(-->|$)/g, '').split(/\r?\n/);
   let inside = false;
-  let fenced = false;
+  let fence = '';
   return lines.filter((line) => {
-    // A `# comment` in a code block is not a heading.
-    if (/^\s*```/.test(line)) fenced = !fenced;
-    const heading = fenced ? null : /^##? +(.*?)\s*$/.exec(line);
+    if (fence) {
+      // Only a fence of the same character, at least as long, closes the block.
+      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+      if (close?.startsWith(fence)) fence = '';
+      return false;
+    }
+    // "```a``` b" is inline code, not a fence.
+    fence = /^\s*(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1] ?? '';
+    const heading = /^##? +(.*?)\s*$/.exec(line);
     if (heading) inside = heading[1] === 'Commands run';
-    return inside && !fenced && !heading;
+    return inside && !fence && !heading;
   });
 }
 
@@ -37,14 +43,15 @@ export function verdictProblems(body: string, changed: string[], sensitive: stri
   // more than one line has the name anywhere, in any Markdown or case: the lines may contradict.
   const verdict = (name: string): string | undefined => {
     const start = `- ${name}`;
-    const found = lines.filter((line) =>
-      line.replace(MARKUP, '').toLowerCase().includes(name.toLowerCase()),
-    );
+    const found = lines.filter((line) => {
+      const plain = line.replace(MARKUP, '').replace(/\s+/g, ' ').replaceAll(' :', ':');
+      return plain.toLowerCase().includes(name.toLowerCase());
+    });
     if (found.length === 1 && found[0]?.startsWith(start)) {
       return found[0].slice(start.length).trim();
     }
-    const count = found.length > 1 ? 'more than one' : 'no';
-    problems.push(`Commands run has ${count} "${name}" line`);
+    const count = found.length > 1 ? `more than one "${name}" line` : `no line starting "${start}"`;
+    problems.push(`Commands run has ${count}`);
     return undefined;
   };
 
