@@ -4,7 +4,7 @@ Every feature starts here: **spec → tests → code**. A spec says what the fea
 
 ## Workflow
 
-1. Copy `_template.md` to `docs/specs/<feature-slug>.md` (kebab-case, e.g. `watch-check.md`) and add it to the index below.
+1. Copy `_template.md` to `docs/specs/<feature-slug>.md` (kebab-case, e.g. `watch-check.md`) and add it to the index below, in slug order.
 2. Fill in the spec with `status: draft`. List anything undecided under **Open questions**. Don't guess at product behaviour.
 3. A human reviews it and sets `status: approved`. **Don't implement a draft spec.**
 4. Write tests from the acceptance criteria first. They should fail.
@@ -74,40 +74,41 @@ Too small:
 
 ## Index
 
-MVP specs, in rough build order. Write a spec just before you build the feature, not all at once.
+MVP specs, in slug order. Write a spec just before you build the feature, not all at once.
 
-| Spec                                                  | Phase       | Packages                  | Status                                                                         |
-| ----------------------------------------------------- | ----------- | ------------------------- | ------------------------------------------------------------------------------ |
-| [`fast-feedback`](fast-feedback.md)                   | Foundations | all                       | implemented                                                                    |
-| [`test-pyramid`](test-pyramid.md)                     | Foundations | all                       | implemented                                                                    |
-| [`subagents`](subagents.md)                           | Foundations | harness                   | implemented                                                                    |
-| [`skills`](skills.md)                                 | Foundations | harness                   | implemented                                                                    |
-| [`hooks`](hooks.md)                                   | Foundations | harness                   | implemented                                                                    |
-| [`connected-tools`](connected-tools.md)               | Foundations | harness, db               | implemented                                                                    |
-| [`pr-loop`](pr-loop.md)                               | Foundations | harness                   | implemented                                                                    |
-| [`guardrails`](guardrails.md)                         | Foundations | harness, db               | implemented                                                                    |
-| [`learning-loop`](learning-loop.md)                   | Foundations | retro, harness            | implemented                                                                    |
-| [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness            | implemented                                                                    |
-| [`agent-commits`](agent-commits.md)                   | Foundations | retro, harness            | approved (AC-5 pending after merge)                                            |
-| [`pre-push-review`](pre-push-review.md)               | Foundations | harness                   | approved (AC-10 pending after merge)                                           |
-| [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
-| [`cross-pr-conflicts`](cross-pr-conflicts.md)         | Foundations | harness                   | implemented                                                                    |
-| [`conflict-autofix`](conflict-autofix.md)             | Foundations | harness                   | approved (slice 1 of 4 done)                                                   |
-| [`context-budget`](context-budget.md)                 | Foundations | harness                   | implemented                                                                    |
-| [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro            | approved                                                                       |
-| [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |
-| [`agent-queue`](agent-queue.md)                       | Foundations | harness                   | implemented                                                                    |
-| [`model-selection`](model-selection.md)               | Foundations | harness                   | implemented                                                                    |
-| [`session-per-slice`](session-per-slice.md)           | Foundations | harness                   | approved (AC-6 pending after merge)                                            |
-| [`template-sync`](template-sync.md)                   | Foundations | harness                   | implemented                                                                    |
-| [`review-assignment`](review-assignment.md)           | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
-| [`monorepo-bootstrap`](monorepo-bootstrap.md)         | Foundations | shared, db, worker        | implemented                                                                    |
-| [`watch-check`](watch-check.md)                       | MVP         | worker, db                | implemented                                                                    |
-| [`page-fetching`](page-fetching.md)                   | MVP         | worker, db                | implemented                                                                    |
-| [`posting-extraction`](posting-extraction.md)         | MVP         | worker, shared            | implemented                                                                    |
-| [`keyword-matching`](keyword-matching.md)             | MVP         | shared                    | implemented                                                                    |
-| [`alert-email`](alert-email.md)                       | MVP         | worker, shared            | implemented                                                                    |
-| [`auth-magic-link`](auth-magic-link.md)               | MVP         | api, worker, shared, db   | implemented                                                                    |
-| [`watch-management`](watch-management.md)             | MVP         | api, worker, shared       | approved (AC-1 to AC-22, AC-24 done; wired with auth-magic-link; AC-23 manual) |
-| [`kubernetes-deploy`](kubernetes-deploy.md)           | MVP         | api, worker, db, harness  | implemented                                                                    |
-| [`watch-dashboard`](watch-dashboard.md)               | MVP         | web, api, shared, harness | approved (slice 5 of 6 done)                                                   |
+<!-- prettier-ignore -->
+| Spec | Phase | Packages | Status |
+| --- | --- | --- | --- |
+| [`agent-commits`](agent-commits.md) | Foundations | retro, harness | approved (AC-5 pending after merge) |
+| [`agent-queue`](agent-queue.md) | Foundations | harness | implemented |
+| [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
+| [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
+| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1 and 4 of 4 done) |
+| [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
+| [`context-budget`](context-budget.md) | Foundations | harness | implemented |
+| [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
+| [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
+| [`guardrails`](guardrails.md) | Foundations | harness, db | implemented |
+| [`hooks`](hooks.md) | Foundations | harness | implemented |
+| [`keyword-matching`](keyword-matching.md) | MVP | shared | implemented |
+| [`kubernetes-deploy`](kubernetes-deploy.md) | MVP | api, worker, db, harness | implemented |
+| [`learning-loop`](learning-loop.md) | Foundations | retro, harness | implemented |
+| [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness | approved (AC-5 pending after merge) |
+| [`model-selection`](model-selection.md) | Foundations | harness | implemented |
+| [`monorepo-bootstrap`](monorepo-bootstrap.md) | Foundations | shared, db, worker | implemented |
+| [`page-fetching`](page-fetching.md) | MVP | worker, db | implemented |
+| [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
+| [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |
+| [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
+| [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
+| [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
+| [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
+| [`skills`](skills.md) | Foundations | harness | implemented |
+| [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
+| [`subagents`](subagents.md) | Foundations | harness | implemented |
+| [`template-sync`](template-sync.md) | Foundations | harness | implemented |
+| [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
+| [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
+| [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
+| [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | approved (slice 5 of 6 done) |
+| [`watch-management`](watch-management.md) | MVP | api, worker, shared | approved (AC-1 to AC-22, AC-24 done; wired with auth-magic-link; AC-23 manual) |

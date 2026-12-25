@@ -66,7 +66,7 @@ Since: 2026-12-13
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                         |
 | #82         | adapted | #118 | `agent-queue` slice 4. Also closes the flag-before-name gap.                      |
 | #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                           |
-| #84         | pending |      | `conflict-autofix` slice 4: the spec index order.                                 |
+| #84         | adapted | #130 | `conflict-autofix` slice 4: the spec index order.                                 |
 | #85         | pending |      | `conflict-autofix`: missing tests and spec text.                                  |
 | #86         | adapted | #127 | `context-budget` slice 3.                                                         |
 | #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
