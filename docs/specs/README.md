@@ -89,6 +89,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
 | [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
+| [`grill-me`](grill-me.md) | Foundations | harness | approved |
 | [`guardrails`](guardrails.md) | Foundations | harness, db | implemented |
 | [`hooks`](hooks.md) | Foundations | harness | implemented |
 | [`keyword-matching`](keyword-matching.md) | MVP | shared | implemented |

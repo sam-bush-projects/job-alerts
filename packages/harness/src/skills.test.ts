@@ -7,6 +7,7 @@ import { loadSkills, type SkillDefinition } from './skills.ts';
 const EXPECTED = [
   'add-extractor',
   'add-migration',
+  'grill-me',
   'implement-spec',
   'open-pr',
   'port-template',
@@ -100,7 +101,7 @@ describe('skills', () => {
     return found;
   };
 
-  it('AC-1: defines exactly add-extractor, add-migration, implement-spec, open-pr, port-template, retro and write-spec', () => {
+  it('AC-1: defines exactly add-extractor, add-migration, grill-me, implement-spec, open-pr, port-template, retro and write-spec', () => {
     expect(skills().map((s) => s.dir)).toEqual(EXPECTED);
   });
 
