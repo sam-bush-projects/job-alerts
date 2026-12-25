@@ -84,7 +84,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved (slice 1 of 5 done) |
-| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1, 2 and 4 of 5 done) |
+| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1, 2, 4 and 5 of 5 done) |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |

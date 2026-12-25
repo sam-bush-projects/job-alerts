@@ -107,6 +107,10 @@ describe('conflict-autofix', () => {
     fails(['--list'], 'not json');
     fails(['--list'], { message: 'Bad credentials' });
     fails(['--list'], [pr(2)]); // no refs/remotes/origin/pr/2
+    const labels = [[null], ['x'], [{}]].map((list) => ({ labels: list }));
+    // JSON drops an `undefined` value, so that key is absent.
+    const missing = [{ draft: undefined }, { draft: 'no' }, { auto_merge: undefined }];
+    for (const over of [...labels, ...missing]) fails(['--list'], [pr(1, over)]);
     for (const args of [[], ['--bogus'], ['--list', '--only'], ['--list', '--only', 'x']])
       fails(args, [pr(1)]);
     fails(['--list'], [pr(1)], { PATH: `${bin}${delimiter}${env.PATH}` });

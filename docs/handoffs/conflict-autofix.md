@@ -69,7 +69,7 @@ Slice 2, files in order:
 2. `.github/scripts/push-merge.sh` (new), from Portfolio's `scripts/push-merge.sh` on `master`. Env: `BRANCH`, `GITHUB_REPOSITORY`, `GH_TOKEN`. It differs in three ways: it refuses a conflict under `packages/db/migrations`, it refuses `pnpm-lock.yaml` instead of `package-lock.json`, and the base is `main`. It keeps every refusal Portfolio added, and writes the last one to `$0.reason`.
 3. Docs: `packages/harness/AGENTS.md`, the paths in `.claude/rules/pr.md`, the spec and its index row, this file.
 
-Slice 5, files in order:
+Slice 5, files in order (plus two follow-ups from the review of #148 in `push-merge.sh`: refuse a rename onto a path the other side adds, and report a temporary ref it couldn't delete):
 
 1. `conflict-autofix-workflow.test.ts` (red): AC-6 and AC-7. `conflict-autofix.test.ts` (red): a stricter check of GitHub's PR list (`labels` items, missing `draft` or `auto_merge`).
 2. `.github/workflows/conflict-autofix.yml`: job `fix`, from Portfolio's current version without its last step, which is slice 3.
@@ -88,27 +88,29 @@ Printing the actions Claude was denied (Portfolio #242) goes in slice 3, with th
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-98sjpa | #129 |
-| 2   | in review   | claude/project-thread-btjnq5 |      |
+| 2   | merged      | claude/project-thread-btjnq5 | #148 |
 | 3   | not started |                              |      |
 | 4   | merged      | claude/project-thread-wo0nfr | #130 |
-| 5   | not started |                              |      |
+| 5   | in review   | claude/project-thread-g5e7sz |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/conflict-autofix.md`, in a new session, from latest `main` once slice 2 has merged. Slices 1, 2 and 4 are built. Slice 3 comes after slice 5.
+Start line: `Build slice 3 of docs/specs/conflict-autofix.md`, in a new session, from latest `main` once slice 5 has merged. Every other slice is built.
 
-Read: the spec, "Slices 2 and 5 plan" above (approved, so no new approval), and Portfolio's `conflict-autofix.yml` and its test on `master`.
+Slice 3 needs a short plan first. The project owner approves specs only, so the session reviews its own plan.
+
+Read: the spec, "Slices 2 and 5 plan" above, and Portfolio's `conflict-autofix.yml` and its test on `master`.
 
 Lessons:
 
-- The spec index is checked now (`spec-index.ts`): add or edit a row in slug order, as one unpadded line. `pnpm format` doesn't fix it; the failure message shows the corrected line.
-- AC-6's tool list alone doesn't keep Claude from changing the copied `push-merge.sh`: `git diff --output` and `Edit` can write outside the checkout. Portfolio denies both in `--settings`. Slice 5 must add that, with a test.
-- `conflict-autofix-fixture.ts` has the temp repo and PR objects for slices 2 and 3 too.
-- Job `find` already writes the `prs` output. Slice 5 adds it to the job's `outputs:` and drops the "Nothing is changed yet" line.
-- The workflow test runs `if:` and the concurrency group as JavaScript, so those use only `github.*`, `==`, `&&`, `||` and `format()`.
-- In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` and commit in a full checkout.
-- GitHub signs an API-made merge commit in this SHA-256 repo (spec, Decisions). The proof with the Claude app is AC-10.
-- `push-merge.sh` writes only its own one line to stderr and its last refusal to `$0.reason`. Run it as a copy outside the checkout, as the test does, so that file isn't written into the PR.
-- It refuses a rename against an edit too, which Portfolio's version accepts.
+- `fix` has no last step yet. Slice 3 adds it, with `continue-on-error` on the Claude step, the `main_sha`, `started` and `files` outputs, and `pull-requests: write`.
+- That step labels and comments. Migration conflicts skip Claude (the merge step sets no output), so they must be labelled too.
+- It also prints the actions Claude was denied (Portfolio #242).
+- `push-merge.sh` saves its last refusal in `$0.reason` (spec, Decisions).
+- Tests of `fix` evaluate its expressions with a limited context (`matrix`, `runner`, `github`, `secrets`, `steps`, `toJSON`).
+- The hook tests need Node 26.
+- The pinned Claude action commit differs from the one Portfolio's live test used, so AC-10 is its first proof.
+- The spec index is checked (`spec-index.ts`): one unpadded line per row, in slug order.
+- In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` in a full checkout.

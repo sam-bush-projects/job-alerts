@@ -104,6 +104,8 @@ Approved by the maintainer on 2026-12-25, with the slice 1 plan and these answer
 - 2026-12-25 (with the slice 2 plan): the first slice 2 is split in two, because Portfolio's version of it came out at 549 core lines with less in it. Slice 5 is the second half. The criteria don't change.
 - 2026-12-25 (checked before slice 2): GitHub's API creates and signs a two-parent merge commit in this SHA-256 repo. A temporary workflow made one with the job token, and GitHub answered `verified: true` (https://github.com/sam-bush-projects/job-alerts/actions/runs/51858876178). AC-10 checks the same for the Claude app.
 - 2026-12-25 (with the slice 2 plan): `push-merge.sh` saves its last refusal in `<its own path>.reason`, starting with `GitHub: ` if GitHub refused. Slice 3's last step reads it, so a problem on GitHub's side doesn't label the PR.
+- 2026-12-25 (slice 5): job `fix` passes `allowed_bots: github-merge-queue[bot]`, because the merge queue's merges start the run and the action refuses unlisted bots.
+- 2026-12-25 (slice 5): `push-merge.sh` also refuses a rename onto a path that the other side adds or renames another file to. It counts as "renamed on one side", but git reports it as an add/add conflict.
 
 ## Dependencies
 
@@ -122,3 +124,5 @@ To turn it off: `gh variable set CONFLICT_AUTOFIX --body off -R sam-bush-project
 ## Live procedure results
 
 AC-10, recorded after merge.
+
+Note for the run: scratch PR B should also bring in a workflow file that only `main` changed. It is untested whether the Claude app may push that.
