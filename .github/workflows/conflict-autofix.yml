@@ -1,0 +1,60 @@
+# Lists the open PRs that conflict with main; no PR is changed yet.
+# Spec: docs/specs/conflict-autofix.md. A merge starts `CI` on main, and that run starts this one
+# (workflow_run): claude-code-action, which will fix them, rejects `push` events.
+name: conflict-autofix
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: List only this PR (a draft is allowed)
+        type: number
+
+# A PR's own `CI` run gets a group of its own, so its skipped run can't displace a waiting one.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push') && 'conflict-autofix' || format('conflict-autofix-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  find:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # v7 or later: this repository uses SHA-256 object IDs.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # No install step: the script uses Node built-ins only.
+      - name: List the PRs that conflict with main
+        id: list
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ONLY: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            | jq -s 'add // []' > "$RUNNER_TEMP/open.json"
+          specs=()
+          for n in $(jq -r '.[].number' "$RUNNER_TEMP/open.json"); do
+            specs+=("+refs/pull/$n/head:refs/remotes/origin/pr/$n")
+          done
+          [ "${#specs[@]}" -eq 0 ] || git fetch --no-tags origin "${specs[@]}"
+          prs=$(node packages/harness/src/bin/conflict-autofix.ts --list ${ONLY:+--only "$ONLY"} < "$RUNNER_TEMP/open.json")
+          echo "prs=$prs" >> "$GITHUB_OUTPUT"
+          {
+            echo "conflict-autofix: PRs to fix: $(jq -r 'map("#\(.number)") | join(", ") | if . == "" then "none" else . end' <<< "$prs")"
+            echo
+            echo "Nothing is changed yet: fixing comes with slice 2."
+          } >> "$GITHUB_STEP_SUMMARY"
