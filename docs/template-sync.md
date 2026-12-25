@@ -53,6 +53,7 @@ Since: 2026-12-13
 | #66         | adapted | #90  | `template-sync` slice 3.                                                          |
 | #67         | skipped |      | `cross-pr-conflicts` slice 1 already puts the merge helper in its own file.       |
 | #68         | skipped |      | This repo already has a merge queue.                                              |
+| #69         | pending |      | `conflict-autofix` slices 1 to 3.                                                 |
 | #70         | skipped |      | Its settings were removed again in #74; its hand-off rule ships with #52.         |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                  |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                      |
@@ -65,7 +66,9 @@ Since: 2026-12-13
 | #81         | skipped |      | Template-only: removes a `conflict-autofix` scratch file.                         |
 | #82         | adapted | #118 | `agent-queue` slice 4. Also closes the flag-before-name gap.                      |
 | #83         | skipped |      | Template-only record: the `conflict-autofix` live test.                           |
-| #86         | pending |      | `context-budget` slice 3.                                                         |
+| #84         | pending |      | `conflict-autofix` slice 4: the spec index order.                                 |
+| #85         | pending |      | `conflict-autofix`: missing tests and spec text.                                  |
+| #86         | adapted | #127 | `context-budget` slice 3.                                                         |
 | #87         | skipped |      | Not needed: the settings here have no `Write(path)` rules.                        |
 | #88         | skipped |      | Not needed: `guard-merge` already denies these forms (checked 2026-12-24).        |
 | #89         | skipped |      | Template-only record: the `context-budget` live check.                            |

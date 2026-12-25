@@ -92,6 +92,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`pre-push-review`](pre-push-review.md)               | Foundations | harness                   | approved (AC-10 pending after merge)                                           |
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md)         | Foundations | harness                   | implemented                                                                    |
+| [`conflict-autofix`](conflict-autofix.md)             | Foundations | harness                   | draft                                                                          |
 | [`context-budget`](context-budget.md)                 | Foundations | harness                   | implemented                                                                    |
 | [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro            | approved                                                                       |
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |

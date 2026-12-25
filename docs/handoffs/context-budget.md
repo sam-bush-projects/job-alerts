@@ -139,17 +139,17 @@ No checker code changes.
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-42sske | #117 |
-| 2   | merged    | claude/project-thread-1bvy80 | #119 |
-| 3   | in review | claude/project-thread-xmadbk |      |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-42sske | #117 |
+| 2   | merged | claude/project-thread-1bvy80 | #119 |
+| 3   | merged | claude/project-thread-xmadbk | #127 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: none. Every slice is built, AC-5 is recorded in the spec, and the spec is `implemented`. When slice 3's PR has merged, the next port's PR sets its row to `merged`.
+Start line: none. Every slice is built, AC-5 is recorded in the spec, and the spec is `implemented`.
 
 Lessons:
 
