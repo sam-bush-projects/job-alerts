@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [api, worker, shared, db]
 ---
@@ -136,6 +136,14 @@ Resolved with the product owner on 2026-12-17 (the drafted defaults were accepte
 3. **No CSRF token.** `SameSite=Lax` plus JSON-only bodies blocks cross-site writes in current browsers. The verify form's POST needs no cookie, so Lax doesn't affect it.
 4. **Tokens are stored hashed.** A database leak doesn't give working links or sessions. The worker makes the link token, so the raw value only exists in the worker's memory and the email.
 5. **`@fastify/rate-limit` for the flood limit** (AC-21). Sam chose it on 2026-12-23 over dismissing CodeQL's "Missing rate limiting" alert. It counts in memory, so each API replica allows its own 60, and a burst across the end of a window can briefly double that. That is enough to stop a flood and needs no Redis.
+
+## Live check (AC-18)
+
+Passed on 2026-12-25, run by Sam on the deployed app at `https://jobs.samuelbush.me` with a real Resend key, not on `pnpm dev`.
+
+- The email arrived, and its link signed in. Sam posted one link's token with curl: 303, and the session cookie it set then created a watch through `POST /watches`.
+- With a second link in a browser, Sam pressed Sign in and landed on `<APP_URL>/`, which answers "not found" until the dashboard is deployed. Opening the same link again showed the "already used" page.
+- Not measured: the time from request to email.
 
 ## Open questions
 
