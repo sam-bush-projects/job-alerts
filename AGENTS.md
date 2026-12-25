@@ -149,7 +149,7 @@ When a subagent hits `maxTurns`, its output is marked partial. Treat that as a s
 
 Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before you change `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
 
-- **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate` and `pnpm dev` run outside it.
+- **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role` and `pnpm dev` run outside it.
 - **No production credentials** in the repo, a `.env` file or an agent's shell.
 - **Migration label:** only a human adds `migration-reviewed`, after reading the SQL. Agents never add it. Never edit or delete an existing migration file.
 - **Git inside the sandbox:** `.git/config` and `.claude/` are read-only to Bash.
@@ -159,7 +159,7 @@ Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/sp
 
 ## Hooks
 
-Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each one covers, and what to do when one can't find Node: `.claude/rules/hooks.md`. Read it before you change a hook, or when one blocks something wrongly.
+Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each one covers: `.claude/rules/hooks.md`. Read it before you change a hook, or when one blocks something wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
 
 - `guard-env.ts`: denies `.env` and `.env.*` files, except `.env.example`.
 - `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, and adding the `migration-reviewed` label.

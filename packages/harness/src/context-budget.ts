@@ -14,7 +14,7 @@ import { readLimit } from './specs.ts';
  * path doesn't match.
  */
 const REREAD =
-  /\bread\s+`?AGENTS\.md|\bread\b.*\broot\s+`?AGENTS\.md|^\s*(?:[-*+]|\d+\.)\s+`AGENTS\.md`/i;
+  /\bread\s+`?AGENTS\.md|\bread\b[^.;]*\broot\s+`?AGENTS\.md|^\s*(?:[-*+]|\d+\.)\s+`AGENTS\.md`/i;
 
 /** Repo-relative paths of the skill and agent files under `root`. */
 function instructionFiles(root: string): string[] {

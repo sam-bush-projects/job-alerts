@@ -54,7 +54,7 @@ Since: 2026-12-13
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                  |
 | #72         | skipped |      | Spec only (`agent-queue`): ported with its first code slice.                      |
 | #73         | adapted | #96  | `model-selection` slice 1. No `subagents` or `pr-loop` notes needed.              |
-| #74         | pending |      | `context-budget` slice 2.                                                         |
+| #74         | adapted | #119 | `context-budget` slice 2.                                                         |
 | #75         | adapted | #94  | `agent-queue` slice 1.                                                            |
 | #76         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.               |
 | #79         | skipped |      | Template-only: a scratch file for the `conflict-autofix` live test.               |

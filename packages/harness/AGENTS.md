@@ -43,7 +43,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4, with a fake `gh`.
 - `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
-- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
+- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 
 ## Conventions
 

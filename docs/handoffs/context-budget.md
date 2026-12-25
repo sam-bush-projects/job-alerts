@@ -84,7 +84,7 @@ No rule is dropped. Text moves as it is, except the short lines left behind.
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-42sske | #117 |
-| 2   | in review   | claude/project-thread-1bvy80 |      |
+| 2   | in review   | claude/project-thread-1bvy80 | #119 |
 | 3   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
@@ -97,7 +97,7 @@ Read: the spec, this file, and the template's `.claude/rules/pr.md`.
 
 Lessons:
 
-- Slice 3 has no file plan yet: plan it and get it approved first. `AGENTS.md` is 22,639 bytes and 238 lines; the targets are 18,000 bytes and under 200 lines.
+- Slice 3 has no file plan yet: plan it and get it approved first. `AGENTS.md` is about 22,800 bytes and 238 lines; the targets are 18,000 bytes and under 200 lines.
 - Pull requests, Connected tools and Architecture map have their own tests (`pr-loop`, `pr-queue-rules`, `review-assignment`, `mcp`, `session-per-slice`). The spec's Decisions allow pointing those at the new file.
 - Prettier pads table cells to the widest one, so one long cell in the Limits table costs bytes on every row.
 - A rule file loads only when a session touches a file its `paths:` match, so a rule every session needs stays in `AGENTS.md`.
