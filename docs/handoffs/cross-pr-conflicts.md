@@ -23,7 +23,7 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 ### Slice 2, files in order
 
-1. The two test files: AC-4 and AC-5.
+1. The two test files: AC-4 and AC-5. They also cover three parts of the spec's Behaviour that no criterion names: a PR that now conflicts with `main` gets a comment saying it was not checked, a pair where one PR contains the other is left out, and a conflict leaves the job green.
 2. `pr-conflicts.ts`: `--all --json`.
 3. `.github/workflows/pr-conflicts.yml` (new).
 4. Docs: a line in `AGENTS.md` Pull requests, the AC-6 row in `docs/setup.md`, `packages/harness/AGENTS.md`, and the ledger row for #54. The PR closes #82.
@@ -38,7 +38,9 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 - With the spec and this file in the same PR, slice 1 would be about 440 core lines (target 400). So those two land first, in a small docs PR, and slice 1 is about 300.
 - Both slices change the agents' own rules, so the agent can't queue them unless Sam asks.
-- Slice 2's first CI run, on its own PR, fails: it runs the script from `main`, which has no `--all` yet.
+- On slice 2's own PR the workflow finds `main`'s script, which has no `--all` yet. A red check would make `pnpm pr:queue` refuse the PR, so the workflow skips with a notice when that script lacks the mode.
+- `queue: max` in `concurrency` was announced on GitHub's blog on 2026-05-07, and no workflow here uses it yet. Check GitHub's docs for it before slice 2.
+- `AGENTS.md` has 237 bytes free for both slices' lines together.
 
 ## Slices
 

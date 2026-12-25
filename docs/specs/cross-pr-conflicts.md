@@ -27,7 +27,7 @@ GitHub only checks whether a PR conflicts with `main`. Two open PRs that edit th
 
 ## Behaviour
 
-**`pnpm pr:conflicts [--head <ref>] <ref>...`** uses `git merge-tree --write-tree` (git 2.38 or later), so it changes no file, index or ref. `--head` defaults to `HEAD`. A ref `origin/pr/<n>` is shown as `#<n>`, any other by its name. A ref given twice is checked once. For each ref:
+**`pnpm pr:conflicts [--head <ref>] <ref>...`** uses `git merge-tree --write-tree` (git 2.38 or later), so it changes no file, index or ref. `--head` defaults to `HEAD`, and the output says `HEAD` whatever `--head` is. A ref `origin/pr/<n>` is shown as `#<n>`, any other by its name. A ref given twice is checked once. For each ref:
 
 1. Already contained in `--head` (this branch's own PR, or a stacked slice's parent): skipped silently.
 2. Conflicts with `origin/main`: reported as skipped and not counted, because GitHub already shows it.
