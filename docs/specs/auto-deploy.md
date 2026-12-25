@@ -20,12 +20,13 @@ A merge to `main` publishes new images, but Sam must run the migration Job and t
 - `deploy/k8s/data/`: the Postgres and Redis manifests that run on the cluster today, applied by a human.
 - `deploy/k8s/namespace.yaml` gains the Pod Security label `enforce: baseline`, and `worker.yaml` gains `minReadySeconds`.
 - Runbook changes in `deploy/k8s/README.md` and rows in `docs/setup.md`.
+- A change to the `guardrails` spec, in slice 1: its AC-4 and test let workflows use only `GITHUB_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`. They will also allow the three deploy secrets, in `images.yml` only, and its text "There is no production yet" goes.
 - Texts this makes false, in slice 1: "applying is a human step" in `AGENTS.md`, `deploy/k8s/README.md` and `deploy/k8s/jobs/migrate.yaml`; "nothing here touches the cluster" in `images.yml`; the migration rules in `packages/db/AGENTS.md` (see Migrations); the runbook section "Roll out a new image"; the Out item and the Migrations paragraph of `kubernetes-deploy`; and the `kubectl apply -k` step in `watch-dashboard` AC-23.
 
 **Out (and where it goes instead):**
 
 - Database backups: a later spec. Today the data is on one node's disk, and deleting the volume claim deletes it.
-- Deploying `apps/web`: `watch-dashboard` slice 6. It adds its Deployment and Service names to `deployer.yaml` and its paths to the skip rule.
+- Deploying `apps/web`: `watch-dashboard` slice 6. It adds the names of its Deployment, Service and PodDisruptionBudget to `deployer.yaml` and its paths to the skip rule.
 - Automatic rollback: not planned. A failed rollout leaves the old pods running (see Behaviour).
 - Undoing a migration: not planned. Fix it with a new migration.
 - Creating or changing the app's Secrets from CI: not planned. They stay a human step, so CI holds no Resend key or database password.
@@ -39,11 +40,11 @@ A merge to `main` publishes new images, but Sam must run the migration Job and t
 
 **Skipping.** Most merges here change only docs or tests. After a deploy passes its last check, `deploy.sh` records the commit in the annotation `job-alerts/deployed-commit` on the API Deployment. The next run prints `nothing to deploy` and exits 0 only if that commit is also the image tag of both Deployments, and nothing that reaches an image or a manifest changed since. So a deploy that failed or was skipped is caught up by the next run, and never reported as done. The paths that count are `Dockerfile`, `.dockerignore`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/api`, `apps/worker`, `packages/db`, `packages/shared` and `deploy/k8s`, without `*.md`, `*.test.ts`, `deploy/k8s/data/` and `deployer.yaml`. The job checks out the full history, because the comparison needs the older commit.
 
-If the recorded commit is newer than the checked-out one, `deploy.sh` stops. Otherwise re-running an old red job would put an old version back. A human who wants that runs `deploy.sh --rollback` on the control node. It never undoes a migration.
+**Only the newest commit deploys.** If the checked-out commit is not the newest on `main`, `deploy.sh` prints `not the newest commit on main`, changes nothing and exits 0. So re-running an old job can't put an old version back. To go back, revert the change on `main`. In an emergency a human runs `kubectl rollout undo`, which lasts until the next deploy.
 
 **Steps.** `deploy.sh` deploys the commit that is checked out. It refuses to run if a file under `deploy/k8s` has uncommitted changes, so manifests and images always match. It stops at the first failure:
 
-1. Delete the old migration Job and wait until its pod is gone, then run it again from the worker image of this commit. With no new migration it changes nothing. It must complete within 5 minutes. The Job's own `activeDeadlineSeconds: 300` stops it then, so two migrations never run side by side. A failed Job stops the deploy at once, and prints its log and pod status.
+1. Delete the old migration Job and wait until its pod is gone, then run it again from the worker image of this commit. With no new migration it changes nothing. It must complete within 270 seconds. The Job's own `activeDeadlineSeconds: 300` ends it soon after, so two migrations never run side by side. A failed Job stops the deploy at once. The script prints the pod's status and the command that shows the log, but not the log itself: this repository's Actions logs are public, and a database error can contain an email address.
 2. Apply the Kustomization with both images set to this commit, through a temporary overlay as in Portfolio. This needs only `kubectl`.
 3. Wait up to 180 seconds for each rollout.
 4. Request `https://jobs.samuelbush.me/healthz` until it answers 200, for up to 60 seconds.
@@ -51,7 +52,7 @@ If the recorded commit is newer than the checked-out one, `deploy.sh` stops. Oth
 
 **Failure.** Each Deployment has 2 replicas and replaces a pod only when the new one is ready. If a new version can't start, the old pods keep serving and the job goes red. The worker has no probe, so its Deployment gets `minReadySeconds: 15`: a worker that exits at startup never counts as ready.
 
-**Migrations.** A migration now runs without a second human step. The human review stays where it is enforced: `migration-review` fails the pull request until a human adds the label. The old pods run against the new schema during a rollout, and after a failed one, so a migration must work with the previous release. `packages/db/AGENTS.md` gains that rule, and says that only the deploy job runs migrations on the cluster.
+**Migrations.** A migration now runs without a second human step. The human review stays where it is enforced: `migration-review` fails the pull request until a human adds the label. The old pods run against the new schema during a rollout, and after a failed one, so a migration must work with the release running on the cluster. A migration that removes something merges only after the release that stopped using it has deployed, because waiting deploys are combined. `packages/db/AGENTS.md` gains that rule, and says that only the deploy job runs migrations on the cluster.
 
 **What CI may do.** The Role names each object, so CI can't touch Postgres, Redis, their volumes, Secrets or other namespaces directly:
 
@@ -60,7 +61,7 @@ If the recorded commit is newer than the checked-out one, `deploy.sh` stops. Oth
 | Deployments, Services, Ingress, PodDisruptionBudgets and NetworkPolicy, by name | get, patch, and list and watch (Deployments) |
 | Job `job-alerts-migrate`                                                        | get, list, watch, patch, delete              |
 | Jobs (Kubernetes can't limit `create` by name)                                  | create                                       |
-| Pods and their logs                                                             | get, list                                    |
+| Pods                                                                            | get, list                                    |
 
 A new kind or name in the Kustomization fails with `Forbidden`. A human applies the updated `deployer.yaml` and creates the new object once, before the merge, because CI may change named objects but not create them. `namespace.yaml` leaves the Kustomization, because CI can't manage namespaces. The runbook already applies it on its own.
 
@@ -74,15 +75,15 @@ Agents may queue their own pull requests in this repository, so a merged agent c
 
 ## Acceptance criteria
 
-Test file: `packages/harness/src/auto-deploy.test.ts`. Tests of `deploy.sh` run it with a stand-in `kubectl` and `curl` that record each call.
+Test file: `packages/harness/src/auto-deploy.test.ts`. Tests of `deploy.sh` run it with stand-ins for `kubectl`, `curl` and `sleep` that record each call, so no test waits in real time.
 
-- **AC-1:** Given `images.yml`, when it is parsed, then `deploy` runs only on `push` to `main`, needs `publish`, has environment `production`, `timeout-minutes: 15` and only `contents: read`, pins the Tailscale action to a 40-character commit SHA, and removes the kubeconfig in an `if: always()` step. No other job references the environment or its three secrets, and no `run:` line contains `${{ secrets.`.
+- **AC-1:** Given `images.yml`, when it is parsed, then `deploy` runs only on `push` to `main`, needs `publish`, has environment `production`, `timeout-minutes: 15` and only `contents: read`, pins the Tailscale action to a 40-character commit SHA, removes the kubeconfig in an `if: always()` step, and a push run is never cancelled. No other job references the environment or its three secrets, and no `run:` line contains `${{ secrets.`.
 - **AC-2:** Given `deploy/k8s/deployer.yaml`, when it is parsed, then it has one ServiceAccount, its token Secret without data, one Role and one RoleBinding in namespace `job-alerts`, and no cluster-wide role or wildcard. Every object the Kustomization renders is covered by name with `get` and `patch`. No rule covers Secrets, volume claims or namespaces, and none names `postgres` or `redis`. `namespace.yaml` has `pod-security.kubernetes.io/enforce: baseline` and is not in the Kustomization.
 - **AC-3:** Given a clean checkout of a commit, when `deploy.sh` runs and every step succeeds, then the calls are, in order: delete the migration Job with `--cascade=foreground`, create it with the worker image of that commit, wait for it, apply the Kustomization with both images at that commit, wait for both rollouts, request `/healthz`, record the commit. The script exits 0. Given uncommitted changes under `deploy/k8s`, then it exits 1 and calls nothing.
-- **AC-4:** Given the migration Job reports `failed`, when `deploy.sh` runs, then within 10 seconds it prints the Job's log and its pod's status and exits 1, and it never applies the Kustomization. The same holds for a Job that doesn't complete within 5 minutes. Given a rollout times out or `/healthz` doesn't return 200 within 60 seconds, then it exits 1, names the step that failed and doesn't record the commit. `worker.yaml` has `minReadySeconds: 15`, and `jobs/migrate.yaml` has `activeDeadlineSeconds: 300`.
+- **AC-4:** Given the migration Job reports `failed`, when `deploy.sh` runs, then at its next check, 5 seconds later at most, it prints the pod's status and the log command, but no log, and exits 1. It never applies the Kustomization. The same holds for a Job that doesn't complete within 270 seconds. Given a rollout times out or `/healthz` doesn't return 200 within 60 seconds, then it exits 1, names the step that failed and doesn't record the commit. `worker.yaml` has `minReadySeconds: 15`, and `jobs/migrate.yaml` has `activeDeadlineSeconds: 300`.
 - **AC-5:** Given the human setup below is done, when a pull request that changes the API or worker merges, then the `deploy` job is green, both Deployments run images tagged with the merge commit, and `https://jobs.samuelbush.me/healthz` returns 200. Manual: the job log, and `kubectl -n job-alerts get deploy -o wide`.
 - **AC-6:** Given commit A is recorded and both Deployments run it, when `deploy.sh` runs for commit B, then it changes nothing and prints `nothing to deploy` if only docs, tests, `deployer.yaml` or `deploy/k8s/data/` changed between them, and deploys if a file under a counted path changed. The `deploy` job checks out with `fetch-depth: 0`.
-- **AC-7:** Given the last deploy of commit B failed after its images were applied, when `deploy.sh` runs again for B, or for a later commit C that changes only docs, then it deploys. It also deploys when no commit is recorded, when the recorded commit is unknown, or when an image tag differs from it (for example `main`, after a human applied the manifests). Given the recorded commit is a descendant of the checked-out one, then it exits 1 and calls nothing that changes the cluster, unless it runs with `--rollback`.
+- **AC-7:** Given the last deploy of commit B failed after its images were applied, when `deploy.sh` runs again for B, or for a later commit C that changes only docs, then it deploys. It also deploys when no commit is recorded, when the recorded commit is unknown, or when an image tag differs from it (for example `main`, after a human applied the manifests). Given the checked-out commit is not the newest on `main`, then it changes nothing and exits 0.
 - **AC-8:** Given the deployed app, when a human runs the command in the runbook that sets the worker to an image tag that doesn't exist, then `kubectl rollout status` times out, the old worker pods stay Running and `/healthz` returns 200. Running `deploy.sh` again restores the worker. Manual, with commands in `deploy/k8s/README.md`.
 - **AC-9:** Given `deploy/k8s/data/`, when it is parsed, then it has one Deployment (1 replica, strategy `Recreate`), Service and volume claim each for Postgres (`postgres:18-alpine`, data at `/var/lib/postgresql`) and Redis (`redis:8-alpine`, `--maxmemory-policy noeviction`, `--appendonly yes`, a password). Passwords come only from Secret `data-auth`, the pod labels match the `worker-egress` rules, and the main Kustomization doesn't include it.
 - **AC-10:** Given the cluster as it runs today, when a human runs `kubectl diff -k deploy/k8s/data`, then it prints nothing and exits 0, so saving the manifests changes nothing on the cluster. Manual.
@@ -113,5 +114,5 @@ Done by Sam before slice 1 merges, or the first `deploy` job fails. Exact comman
 
 - `kubernetes-deploy` (implemented): the manifests, images and runbook this builds on. Its "applying stays a human step" and its Out item on Postgres and Redis are replaced by this spec.
 - `worker-egress` (implemented): its policy selects the Postgres and Redis labels, and is one of the objects CI may patch.
-- `guardrails` (implemented): `migration-review` becomes the only human check on a migration.
+- `guardrails` (implemented): approving this spec approves the change to its AC-4 (see Scope). `migration-review` becomes the only human check on a migration.
 - `watch-dashboard` (approved): slice 6 adds the web image to the deploy.
