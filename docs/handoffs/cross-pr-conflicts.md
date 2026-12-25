@@ -44,21 +44,23 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | in review   | claude/project-thread-1m5wvs | #121 |
-| 2   | not started |                              |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-1m5wvs | #121 |
+| 2   | in review | claude/project-thread-r3eai2 | #122 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/cross-pr-conflicts.md`, in a new session, after slice 1 has merged. Issue #82, template PR 54.
+Start line: none, every slice is built. After slice 2 merges, run AC-6 (the live procedure in the spec), record it there, remove its row in `docs/setup.md`, and set the spec and its index row to `implemented`.
 
-Read: the spec, this file, `packages/harness/src/pr-conflicts.ts`, and the template's `.github/workflows/pr-conflicts.yml`.
+Read: the spec and `.github/workflows/pr-conflicts.yml`.
 
 Lessons:
 
-- `skills.test.ts` reads a backticked path with a slash in a skill as a repo file. Keep refs such as the PR heads inside full commands or code blocks.
-- Slice 2 has 127 bytes left in `AGENTS.md` for its Pull requests line.
-- `merge-tree.ts` came with slice 1 although it is a helper: it is about 40 lines, dev-only, and #86 needs it too.
+- GitHub documents `queue: max`: up to 100 runs wait, and it can't be combined with `cancel-in-progress: true`.
+- Slice 2's own PR runs `main`'s script, so it shows only the notice. The first real run is the next PR event after the merge.
+- The step that looks for `--all` in `main`'s script does nothing once slice 2 is on `main`. It can go in a later change.
+- The conflict comment and the CI review come from the same bot login. `pr-review.yml` counts that bot's comments to prove a review was posted, so it now ignores the conflict marker. A new bot comment needs the same.
+- `AGENTS.md` has 31 bytes left under its cap. The next addition needs a trim first.

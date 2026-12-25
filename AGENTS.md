@@ -237,3 +237,4 @@ The loop: when a slice is finished and reviewed, the agent opens the PR with the
 - A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.
 - When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
 - This repository uses SHA-256 object IDs: `actions/checkout` must be v7 or later.
+- `pr-conflicts.yml` comments on PRs that conflict with each other; it never goes red for that.
