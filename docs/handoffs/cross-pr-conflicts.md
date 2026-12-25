@@ -47,7 +47,7 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 | #   | State     | Branch                       | PR   |
 | --- | --------- | ---------------------------- | ---- |
 | 1   | merged    | claude/project-thread-1m5wvs | #121 |
-| 2   | in review | claude/project-thread-r3eai2 |      |
+| 2   | in review | claude/project-thread-r3eai2 | #122 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
