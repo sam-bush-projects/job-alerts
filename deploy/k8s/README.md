@@ -134,7 +134,7 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
    kubectl apply -k deploy/k8s
    ```
 
-   Once the worker is running, do steps 2 and 4 of [Worker egress](#worker-egress): save the probe script, then check that `home network` is blocked.
+   Once the worker is running, save the probe script from step 2 of [Worker egress](#worker-egress) and do step 4, which checks that `home network` is blocked. There is no "before" result on a first deploy.
 
 ## Worker egress
 

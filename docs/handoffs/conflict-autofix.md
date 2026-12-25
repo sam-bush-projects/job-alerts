@@ -45,25 +45,40 @@ First, a docs PR with the spec, its index row, this file and the leftovers below
 - For slice 2: Portfolio's live test hasn't passed yet. On 2026-12-25 its Claude step failed in two runs before Claude did any work (cause not confirmed). Read how that ended before slice 2.
 - Slice 1 changes `.github/`, `.claude/` and `packages/harness/`, so the agent can't queue its PR unless Sam asks.
 
+### Slice 4 plan
+
+Approved 2026-12-25 by Sam. AC-11 and AC-12, about 200 core lines. Files in order:
+
+1. `packages/harness/src/spec-index.test.ts` (new, red), `describe('conflict-autofix')`.
+   - AC-11: the real index passes. A copy with two rows swapped, a padded row, or no `<!-- prettier-ignore -->` fails with a message naming the problem. So do a padded header and two rows for the same spec.
+   - AC-12: in a temp SHA-256 repo, two branches each add a row in slug order, apart from each other, and run Prettier before committing. They merge with no conflict. A control with both rows in the same gap must conflict.
+   - AC-12: README Workflow step 1 and `write-spec` step 11 say "in slug order".
+2. `packages/harness/src/spec-index.ts` (new): `checkSpecIndex(readme: string): string[]`, one message per problem, each saying how to fix it. It reads the raw lines, because `table()` in `specs.ts` trims the padding away.
+3. `docs/specs/README.md`: rows sorted, unpadded, with the comment; "in rough build order" becomes "in slug order". Only the `conflict-autofix` status text changes.
+4. Docs: `write-spec` step 11, `packages/harness/AGENTS.md`, and ai-bootstrap#84 to `adapted` in `docs/template-sync.md`. No root `AGENTS.md` change.
+
+Risks: two new specs whose names sort next to each other still conflict (accepted in the spec). An open PR that edits the index conflicts once with the re-sort. `pnpm format` no longer tidies the index.
+
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-98sjpa |     |
-| 2   | not started |                              |     |
-| 3   | not started |                              |     |
-| 4   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | merged      | claude/project-thread-98sjpa | #129 |
+| 2   | not started |                              |      |
+| 3   | not started |                              |      |
+| 4   | in review   | claude/project-thread-wo0nfr | #130 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/conflict-autofix.md`, in a new session, after slice 1's PR has merged. Slice 4 is independent and can go first.
+Start line: `Build slice 2 of docs/specs/conflict-autofix.md`, in a new session, from latest `main`. Slices 1 and 4 are built.
 
 Read: the spec, this file, and Portfolio's `scripts/push-merge.sh` and `conflict-autofix.yml` (sam-bush-projects/Portfolio), with the result of its live test. Slice 2 needs its own short plan, approved by Sam.
 
 Lessons:
 
+- The spec index is checked now (`spec-index.ts`): add or edit a row in slug order, as one unpadded line. `pnpm format` doesn't fix it; the failure message shows the corrected line.
 - AC-6's tool list alone doesn't keep Claude from changing the copied `push-merge.sh`: `git diff --output` and `Edit` can write outside the checkout. Portfolio denies both in `--settings`. Slice 2's plan must add that, with a test.
 - `conflict-autofix-fixture.ts` has the temp repo and PR objects for slices 2 and 3 too.
 - Job `find` already writes the `prs` output. Slice 2 adds it to the job's `outputs:` and drops the "Nothing is changed yet" line.
