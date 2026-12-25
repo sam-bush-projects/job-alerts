@@ -1,4 +1,4 @@
-/** Spec: docs/specs/conflict-autofix.md (AC-3). The parsed workflow, and its list step run offline. */
+/** Spec: docs/specs/conflict-autofix.md (AC-3, AC-6, AC-7). Parsed workflows, steps run offline. */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -9,7 +9,7 @@ import { env, makeRepo, pr, REPO, removeTemps, temp } from './conflict-autofix-f
 
 const YML = join(REPO_ROOT, '.github/workflows/conflict-autofix.yml');
 const load = () => parse(readFileSync(YML, 'utf8'));
-type Step = Partial<Record<'id' | 'name' | 'uses' | 'run', string>> & {
+type Step = Partial<Record<'id' | 'name' | 'uses' | 'run' | 'if', string>> & {
   with?: Record<string, unknown>;
   env?: object;
 };
@@ -155,5 +155,217 @@ describe('conflict-autofix', () => {
       }
     }
     expect(files.length).toBeGreaterThan(1);
+  });
+});
+
+const readYml = (path: string) => parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
+const REVIEW = '.github/workflows/pr-review.yml';
+const actionStep = (steps: Step[]) =>
+  steps.find(({ uses }) => uses?.startsWith('anthropics/claude-code-action@'));
+/** An `if:` or `${{ }}` expression, with the contexts it may read. */
+const expr = (text: string, contexts: Record<string, unknown>) =>
+  new Function(...Object.keys(contexts), `return (${text.replace(/^\$\{\{|\}\}$/g, '')});`)(
+    ...Object.values(contexts),
+  ) as unknown;
+
+/** Runs job `fix`'s shell steps up to the Claude step, on a runner with no git identity. */
+function mergeSteps(changed: string[]) {
+  const [dir, home] = [temp(), temp()];
+  const script = '.github/scripts/push-merge.sh';
+  const git = makeRepo(dir, (git) => {
+    const commit = (files: string[], text: string) => {
+      for (const file of files) {
+        mkdirSync(dirname(join(dir, file)), { recursive: true });
+        writeFileSync(join(dir, file), `${text}\n`);
+      }
+      git('add', '-A');
+      git('commit', '-q', '--no-verify', '-m', text);
+    };
+    commit([script, ...changed], "main's");
+    git('switch', '-q', '-c', 'claude/pr-1');
+    commit([script, 'pr.md', ...changed], "the PR's");
+    git('switch', '-q', 'main');
+    commit(changed.filter((file) => file !== 'f.md').concat('later.md'), 'later');
+  });
+  git('switch', '-q', 'claude/pr-1');
+  writeFileSync(join(home, '.gitconfig'), '[user]\n\tuseConfigOnly = true\n');
+  const fix = load().jobs.fix;
+  const steps: Step[] = fix.steps;
+  const action = actionStep(steps);
+  const outputs: Record<string, { outputs: Record<string, string> }> = {};
+  for (const { id } of steps) if (id) outputs[id] = { outputs: {} };
+  const contexts = {
+    matrix: { pr: { number: 1, branch: 'claude/pr-1', files: changed } },
+    runner: { temp: home },
+    github: { repository: REPO, token: 'stub' },
+    secrets: { GITHUB_TOKEN: 'stub' },
+    steps: outputs,
+    toJSON: JSON.stringify,
+  };
+  const [output, summary] = [join(home, 'output'), join(home, 'summary')];
+  writeFileSync(summary, '');
+  const statuses: (number | null)[] = [];
+  for (const step of steps.slice(0, steps.indexOf(action!))) {
+    if (!step.run || (step.if && !expr(step.if, contexts))) continue;
+    writeFileSync(output, '');
+    const own = Object.entries({ ...fix.env, ...step.env }).map(([key, value]) => [
+      key,
+      String(value).replace(/\$\{\{(.*?)\}\}/g, (_, e: string) => String(expr(e, contexts))),
+    ]);
+    const res = spawnSync('bash', [...BASH, step.run], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...env,
+        ...Object.fromEntries(own),
+        HOME: home,
+        XDG_CONFIG_HOME: home,
+        GIT_CONFIG_NOSYSTEM: '1',
+        RUNNER_TEMP: home,
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    });
+    statuses.push(res.status);
+    for (const [, name = '', value, , block] of readFileSync(output, 'utf8').matchAll(
+      /^([\w-]+)(?:=(.*)|<<(\S+)\n([\s\S]*?)\n\3)$/gm,
+    ))
+      if (step.id) outputs[step.id]!.outputs[name] = value ?? block ?? '';
+  }
+  return {
+    claude: Boolean(action?.if && expr(action.if, contexts)),
+    statuses,
+    summary: readFileSync(summary, 'utf8'),
+    copy: join(home, 'push-merge.sh'),
+  };
+}
+
+describe('conflict-autofix', () => {
+  it('AC-6: fix runs only while switched on, one listed PR at a time, with a read-only job token', () => {
+    const { find, fix } = load().jobs;
+    expect(find.outputs?.prs).toBe('${{ steps.list.outputs.prs }}');
+    expect(fix?.needs && [fix.needs].flat()).toEqual(['find']);
+    const runs = (CONFLICT_AUTOFIX: string | undefined, prs: string) =>
+      Boolean(expr(fix.if, { vars: { CONFLICT_AUTOFIX }, needs: { find: { outputs: { prs } } } }));
+    const one = '[{"number":1}]';
+    expect([runs('on', one), runs(undefined, one), runs('off', one)]).toEqual([true, false, false]);
+    expect([runs('on', ''), runs('on', '[]')]).toEqual([false, false]);
+    expect(fix.strategy).toMatchObject({ 'max-parallel': 1, 'fail-fast': false });
+    expect(fix.strategy.matrix.pr).toMatch(/^\$\{\{ *fromJSON\(needs\.find\.outputs\.prs\) *\}\}$/);
+    expect(fix['timeout-minutes']).toBe(15);
+    expect(fix.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    const steps: Step[] = fix.steps;
+    const checkout = steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+    expect(Number(/@v(\d+)/.exec(checkout?.uses ?? '')?.[1])).toBeGreaterThanOrEqual(7);
+    expect(checkout?.with).toMatchObject({
+      ref: '${{ matrix.pr.branch }}',
+      'fetch-depth': 0,
+      'persist-credentials': false,
+    });
+    for (const { run = '' } of steps) expect(run).not.toMatch(/\$\{\{|\b(pnpm|npm|npx)\b/);
+  });
+
+  it('AC-6: only a text conflict reaches Claude, with push-merge.sh copied from origin/main', () => {
+    const text = mergeSteps(['f.md']);
+    expect([text.claude, ...new Set(text.statuses)]).toEqual([true, 0]);
+    expect(readFileSync(text.copy, 'utf8')).toBe("main's\n");
+    const clean = mergeSteps([]);
+    expect([clean.claude, ...new Set(clean.statuses)]).toEqual([false, 0]);
+  });
+
+  it('AC-6: a conflict under packages/db/migrations skips Claude and asks for a human', () => {
+    const sql = 'packages/db/migrations/0001 "x".sql';
+    for (const changed of [[sql], ['f.md', sql]]) {
+      const result = mergeSteps(changed);
+      expect(result.claude, changed.join()).toBe(false);
+      expect(result.summary).toMatch(/human/i);
+      expect(result.summary).toContain('packages/db/migrations');
+    }
+  });
+
+  it('AC-6: Claude runs as its app, with user settings only, 20 turns and only the listed tools', () => {
+    const { fix } = load().jobs;
+    const action = actionStep(fix?.steps ?? []) as Step & Record<string, unknown>;
+    const pinned = actionStep(readYml(REVIEW).jobs.review.steps)?.uses;
+    expect(action?.uses).toBe(pinned);
+    const { claude_args, prompt, ...inputs } = action.with as Record<string, string>;
+    expect(inputs).toMatchObject({
+      claude_code_oauth_token: '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}',
+      allowed_bots: 'github-merge-queue[bot]',
+    });
+    expect(inputs).not.toHaveProperty('github_token');
+    expect(action['timeout-minutes']).toBe(10);
+    expect({ ...fix.env, ...action.env }).toHaveProperty('BRANCH', '${{ matrix.pr.branch }}');
+    expect(prompt).toContain(
+      'Change them only with the Edit tool: the Write tool and shell redirects are denied.',
+    );
+    expect(prompt).not.toMatch(/matrix\.pr\.(files|branch)/);
+    const args = [...(claude_args ?? '').matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(
+      (m) => m[1] ?? m[2] ?? m[3] ?? '',
+    );
+    const value = (flag: string) =>
+      args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+    expect(args).toContain('--strict-mcp-config');
+    expect(
+      ['--setting-sources', '--max-turns', '--model', '--effort', '--permission-mode'].map(value),
+    ).toEqual(['user', '20', 'sonnet', 'medium', 'default']);
+    // `Bash(git add:*)` and `Bash(git add *)` mean the same.
+    const tools = value('--allowedTools')?.split(',');
+    expect(tools?.map((tool) => tool.trim().replace(/:\*\)$/, ' *)')).sort()).toEqual(
+      [
+        ...['Read', 'Edit', 'Grep', 'Glob'],
+        ...['status', 'diff', 'log', 'show', 'add'].map((name) => `Bash(git ${name} *)`),
+        'Bash(bash ${{ runner.temp }}/push-merge.sh)',
+      ].sort(),
+    );
+    const { sandbox, permissions } = JSON.parse(value('--settings') ?? '{}');
+    expect(sandbox?.enabled).toBe(false);
+    for (const tool of ['pnpm', 'npm', 'npx', 'node'])
+      expect(permissions.deny).toContainEqual(
+        expect.stringMatching(new RegExp(`^Bash\\(${tool}[ :]`)),
+      );
+    const edits = ['/${{ runner.temp }}', '.git', '~/.config', '~/.claude', '~/work/_*'];
+    expect(permissions.deny).toEqual(
+      expect.arrayContaining([
+        ...edits.map((path) => `Edit(${path}/**)`),
+        'Edit(~/.gitconfig)',
+        'Bash(git *--output*)',
+      ]),
+    );
+  });
+
+  it('AC-6: docs/models.md has the row of the workflow', () => {
+    expect(readFileSync(join(REPO_ROOT, 'docs/models.md'), 'utf8')).toMatch(
+      /^\| `\.github\/workflows\/conflict-autofix\.yml` +\| sonnet +\| medium +\|/m,
+    );
+  });
+
+  it('AC-7: the review accepts claude[bot], and the autofix comment is not a review', () => {
+    const steps: Step[] = readYml(REVIEW).jobs.review.steps;
+    expect(actionStep(steps)?.with?.allowed_bots).toBe('claude[bot]');
+    const { run = 'exit 99' } = steps.find(({ name }) => name === 'Require the review comment')!;
+    const dir = temp();
+    const gh = `#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" != --jq ] || jq="$2"; shift; done
+jq -r "$jq" '${dir}/comments.json'
+`;
+    writeFileSync(join(dir, 'gh'), gh, { mode: 0o755 });
+    const status = (...bodies: string[]) => {
+      const user = { login: 'github-actions[bot]' };
+      const comments = bodies.map((body) => ({ body, user, created_at: '2026-12-25T01:00:00Z' }));
+      writeFileSync(join(dir, 'comments.json'), JSON.stringify(comments));
+      return spawnSync('bash', [...BASH, run], {
+        env: {
+          ...env,
+          PATH: `${dir}${delimiter}${env.PATH}`,
+          SINCE: '2026-12-25T00:00:00Z',
+          REPO,
+          PR: '1',
+        },
+      }).status;
+    };
+    const autofix = '<!-- conflict-autofix -->\nClaude could not merge';
+    expect(status(autofix, '## Review: no findings')).toBe(0);
+    expect(status(autofix)).toBe(1);
   });
 });

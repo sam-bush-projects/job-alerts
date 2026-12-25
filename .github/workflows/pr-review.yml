@@ -58,6 +58,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # conflict-autofix.yml pushes as the Claude app; the action refuses unlisted bots.
+          allowed_bots: claude[bot]
           prompt: |
             ${{ steps.reviewer.outputs.body }}
 
@@ -91,9 +93,9 @@ jobs:
           SINCE: ${{ steps.start.outputs.at }}
           REPO: ${{ github.repository }}
         run: |
-          # pr-conflicts.yml comments as the same bot: its comment is not a review.
+          # pr-conflicts.yml and conflict-autofix.yml comment as the same bot: not reviews.
           count="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and .created_at >= \"$SINCE\" and (.body | startswith(\"<!-- pr-conflicts -->\") | not))] | length" |
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and .created_at >= \"$SINCE\" and (.body | startswith(\"<!-- pr-conflicts -->\") | not) and (.body | startswith(\"<!-- conflict-autofix -->\") | not))] | length" |
             awk '{ n += $1 } END { print n + 0 }')"
           if [ "$count" -eq 0 ]; then
             echo "::error::The reviewer posted no comment"

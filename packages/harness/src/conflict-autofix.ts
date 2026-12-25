@@ -54,7 +54,10 @@ function isPullRequest(value: unknown): boolean {
     Number(pr?.number) > 0 &&
     typeof pr?.head?.ref === 'string' &&
     typeof pr.base?.repo?.full_name === 'string' &&
-    Array.isArray(pr.labels)
+    typeof pr.draft === 'boolean' &&
+    typeof pr.auto_merge === 'object' &&
+    Array.isArray(pr.labels) &&
+    pr.labels.every((label: { name?: unknown } | null) => typeof label?.name === 'string')
   );
 }
 

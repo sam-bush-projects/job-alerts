@@ -7,7 +7,7 @@ set -euo pipefail
 
 # Only our own lines reach stderr, so a failure is always exactly one.
 exec 3>&2 2>/dev/null
-reason="$(realpath "$0").reason" tmp="" ref="" finished=""
+reason="$(realpath "$0").reason" tmp="" ref="" uploaded="" finished=""
 
 refuse() {
   finished=1
@@ -19,7 +19,9 @@ short() { printf '%s' "$1" | tr -s '\r\n' ' ' | tail -c 200; }
 push() { git -c core.hooksPath=/dev/null push -q --no-verify origin "$1"; }
 cleanup() {
   trap - EXIT
-  [ -z "$ref" ] || push ":$ref" >/dev/null 2>&1 || true
+  if [ -n "$ref" ] && ! push ":$ref" >/dev/null 2>&1 && [ -n "$uploaded" ]; then
+    echo "push-merge: could not delete $ref" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" || true
+  fi
   [ -z "$tmp" ] || rm -rf "$tmp"
   [ -n "$finished" ] || refuse "unexpected failure"
 }
@@ -64,6 +66,21 @@ for file in "${workflows[@]}"; do
     refuse "$(printf '%q' "$file") is a workflow changed on both sides, which needs a human"
 done
 
+# What each side renamed to each path. If the other side adds a file there, or renames another one
+# to it, git reports the conflict like two adds.
+git merge-base --all "$head" "$base" >"$tmp/bases" || refuse "git merge-base failed"
+mapfile -t ancestors <"$tmp/bases"
+declare -A sources=()
+for side in "$head" "$base"; do
+  for ancestor in "${ancestors[@]}"; do
+    git diff-tree -r -M --diff-filter=R --name-status -z "$ancestor" "$side" >"$tmp/renames" || refuse "git diff-tree failed"
+    # Each entry is "R<similarity>", the old path, the new path.
+    while IFS= read -r -d '' _ && IFS= read -r -d '' from && IFS= read -r -d '' to; do
+      sources[$side:$to]+="$from//"
+    done <"$tmp/renames"
+  done
+done
+
 empty=$(git hash-object -t tree /dev/null) || refuse "git hash-object failed"
 marker='^(<{7}|={7}|>{7}|\|{7})( |'$'\r''?$)'
 for file in "${!conflicted[@]}"; do
@@ -79,6 +96,8 @@ for file in "${!conflicted[@]}"; do
   for side in "$head" "$base"; do
     git cat-file -e "$side:$file" || refuse "$name was deleted or renamed on one side, which needs a human"
   done
+  [ "${sources[$head:$file]:-}" = "${sources[$base:$file]:-}" ] ||
+    refuse "$name was deleted or renamed on one side, which needs a human"
   # A binary file has no markers, so staging it would drop one side unnoticed.
   for side in "$head" "$base" "$tree"; do
     stat=$(git --literal-pathspecs diff-tree -r --numstat --no-renames "$empty" "$side" -- "$file") ||
@@ -101,6 +120,7 @@ local_sha=$(git -c user.name=conflict-autofix -c user.email=conflict-autofix@use
   commit-tree --no-gpg-sign "$tree" -p "$head" -p "$base" -m "$message") || refuse "git commit-tree failed"
 ref="refs/conflict-autofix/$local_sha"
 out=$(push "$local_sha:$ref" 2>&1) || refuse "could not upload the merge: $(short "$out")" "GitHub: "
+uploaded=1
 
 # No author or committer: GitHub signs only when they are left out.
 jq -n --arg message "$message" --arg tree "$tree" --arg head "$head" --arg base "$base" \
