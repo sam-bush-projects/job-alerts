@@ -79,7 +79,7 @@ Changes after approval, accepted by Sam with the build plan on 2026-12-22 (`/mnt
 
 - [x] 1. How do you deploy to the cluster: plain `kubectl apply -k`, Helm, or GitOps (Argo CD or Flux)? Default: a plain Kustomize base in `deploy/k8s/`, which Argo CD and Flux can both point at unchanged.
 - [x] 2. Where do Postgres and Redis run? Default: you provide them (in-cluster operators like CloudNativePG, or managed services), and the apps only get `DATABASE_URL` and `REDIS_URL` from the Secret.
-- [x] 3. Which Ingress controller and public host? Default: no `ingressClassName` in the base, so the cluster default applies, and host `jobs.samuelbush.me`, with TLS left to your cert-manager setup through an annotation you add.
+- [x] 3. Which Ingress controller and public host? Default: no `ingressClassName` in the base, so the cluster default applies, and host `jobs.samuelbush.me`, with TLS left to your cert-manager setup through an annotation you add (the TLS part is replaced by question 9).
 - [x] 4. Can the cluster pull from GHCR? Default: images are public, since the repo has no secrets in it. If the repo stays private, you add an `imagePullSecret` named `ghcr` in the namespace and the Deployments reference it.
 - [x] 5. CPU architecture? Default: `linux/amd64` and `linux/arm64` both built, in case the cluster has ARM nodes.
 - [x] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.

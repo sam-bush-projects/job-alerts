@@ -65,6 +65,8 @@ By default Traefik replaces `X-Forwarded-For` with the address of whoever connec
    select created_at, request_ip from sign_in_token order by created_at desc limit 1;
    ```
 
+If a pod address still shows, check that both Traefik's `trustedIPs` and `TRUST_PROXY` in `api.yaml` cover it.
+
 Use the pod range only. Never set `forwardedHeaders.insecure`, which believes the header from anyone.
 
 ## Prerequisites
