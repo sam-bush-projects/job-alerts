@@ -128,13 +128,13 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
 
    The log ends with `Migrations applied.` If the wait times out, read the log and don't go on. The Job doesn't retry: fix the cause, then delete it with `kubectl -n job-alerts delete job job-alerts-migrate` and apply it again.
 
-5. Start the apps. This includes the worker's NetworkPolicy, so first read [Worker egress](#worker-egress): check the network plugin, and change the policy if Postgres or Redis runs outside the namespace or has other labels or ports.
+5. Start the apps. This includes the NetworkPolicies, so first read [Worker egress](#worker-egress) and [Network policies](#network-policies): check the network plugin and labels, and change the policies if Postgres or Redis runs outside the namespace or has other labels or ports.
 
    ```bash
    kubectl apply -k deploy/k8s
    ```
 
-   Once the worker is running, save the probe scripts and set `gw` from step 2 of [Worker egress](#worker-egress), then do step 4, which checks that `home network` is blocked. There is no "before" result on a first deploy, so the router result counts only for a port you know is open.
+   Once the worker is running, save the probe scripts and set `gw` from step 2 of [Worker egress](#worker-egress), then do step 4, which checks that `home network` is blocked. Then do steps 2 (expect `blocked`) and 4 of [Network policies](#network-policies). There is no "before" result on a first deploy, so the router result counts only for a port you know is open.
 
 ## Worker egress
 
@@ -227,7 +227,7 @@ Do these steps before your next `kubectl apply -k deploy/k8s`, which includes th
 
    Every pod prints `no answer` (or `failed`) for `home network` and every router port, and `postgres`, `redis` and `internet` as `connected`. The log command prints two `worker ready` lines, one per pod. If it prints fewer, wait a few seconds and run it again. If only a router port says `connected`, check the `except` list in `worker-egress.yaml`. If `home network` still says `connected`, the policy may not be enforced (step 1).
 
-5. To undo the policy, if the worker lost a connection it needs:
+5. To undo the policy, if the worker lost a connection it needs. If [Network policies](#network-policies) are applied, undo those first, or the worker loses every connection:
 
    ```bash
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
@@ -236,6 +236,70 @@ Do these steps before your next `kubectl apply -k deploy/k8s`, which includes th
    The next `kubectl apply -k deploy/k8s` brings it back unless you remove it from `kustomization.yaml`.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
+
+## Network policies
+
+Spec: [`docs/specs/network-policies.md`](../../docs/specs/network-policies.md). `network-policies.yaml` blocks every connection to and from pods in `job-alerts`, then allows what the API, Postgres, Redis and the migration Job need. A pod without a rule, such as a throwaway test pod or a backup job, has no network.
+
+Apply [Worker egress](#worker-egress) first and check it, or the default deny cuts the worker off. Then do these steps before your next `kubectl apply -k deploy/k8s`, which includes these policies.
+
+1. Check what the policies select:
+
+   ```bash
+   kubectl -n job-alerts get pods --show-labels
+   kubectl -n job-alerts get endpointslices
+   kubectl -n traefik get pods -l app.kubernetes.io/name=traefik -o wide
+   kubectl -n kube-system get pods -l k8s-app=kube-dns
+   ```
+
+   The Postgres pod must have `app=postgres` and the Redis pod `app=redis`, on ports 5432 and 6379, and no other pod may need the network. Traefik's pods must be listed with `10.244.x.x` addresses (on the host network, the policy can't match them). The last command must list the DNS pods. If anything differs, change the policies first (with the spec's table and `network-policies.test.ts`).
+
+2. Probe from another namespace (AC-4). It changes nothing:
+
+   ```bash
+   kubectl -n default run netpol-probe --rm -i --restart=Never --image=busybox:1.37 -- sh -c '
+   for target in api:job-alerts-api:80 postgres:postgres:5432 redis:redis:6379; do
+     IFS=: read -r name service port <<END
+   $target
+   END
+     if nc -z -w 5 "$service.job-alerts" "$port"; then echo "$name: open"; else echo "$name: blocked"; fi
+   done'
+   ```
+
+   All three print `open`. A target that is `blocked` before applying proves nothing afterwards: fix that first. `bad address` means that the name wasn't found, so that result doesn't count either.
+
+3. Apply, then run the probe from step 2 again. All three print `blocked`:
+
+   ```bash
+   kubectl apply -f deploy/k8s/network-policies.yaml
+   ```
+
+4. Check that the app still works (AC-5). The restart also pulls the newest `:main` images, so if `main` has a migration you haven't run, do step 1 of [Roll out a new image](#roll-out-a-new-image) first. Put your address in the sign-in request:
+
+   ```bash
+   kubectl -n job-alerts rollout restart deploy/job-alerts-api deploy/job-alerts-worker
+   kubectl -n job-alerts rollout status deploy/job-alerts-api
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker
+   curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
+   curl -sS -X POST https://jobs.samuelbush.me/auth/sign-in \
+     -H 'content-type: application/json' -d '{"email":"you@example.com"}'
+   kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
+   kubectl apply -f deploy/k8s/jobs/migrate.yaml
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
+   kubectl -n job-alerts logs job/job-alerts-migrate
+   ```
+
+   Both rollouts finish, `healthz` prints `200`, the sign-in email arrives within 5 minutes and the Job logs `Migrations applied.`
+
+5. To undo, which leaves the worker's policy in place (new connections can fail for a moment while it runs):
+
+   ```bash
+   kubectl delete -f deploy/k8s/network-policies.yaml
+   ```
+
+   The next `kubectl apply -k deploy/k8s` brings the policies back unless you remove the file from `kustomization.yaml`.
+
+As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 
 ## Check the deploy (AC-9)
 
@@ -294,7 +358,7 @@ Known limit: Kubernetes always allows traffic between a pod and its own node, so
 
 After a merge to `main` and a finished `images` workflow run:
 
-`kubectl apply -k deploy/k8s` includes the worker's NetworkPolicy. Before you run it for the first time with the policy, follow [Worker egress](#worker-egress). If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule first.
+`kubectl apply -k deploy/k8s` includes the NetworkPolicies. Before you run it for the first time with them, follow [Worker egress](#worker-egress), then [Network policies](#network-policies). If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule first.
 
 1. Only if the release adds a migration, read its SQL and run it **before** the rollout. A finished Job can't be changed, so delete it first:
 
