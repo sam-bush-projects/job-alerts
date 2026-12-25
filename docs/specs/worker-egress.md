@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [worker, harness]
 ---
@@ -84,8 +84,18 @@ To undo the policy: `kubectl -n job-alerts delete networkpolicy job-alerts-worke
 
 Sam approved the spec on 2026-12-25 with the defaults.
 
-- [x] 1. Does the cluster's network plugin enforce NetworkPolicy? Default: a human checks it with `kubectl get daemonsets -A`. If it is plain Flannel, a human first adds the policy controller that Flannel documents (`kube-network-policies`), and this policy isn't applied until AC-4's probe can pass. The answer for Sam's cluster is not known yet; it doesn't change what ships.
+- [x] 1. Does the cluster's network plugin enforce NetworkPolicy? Default: a human checks it with `kubectl get daemonsets -A`. If it is plain Flannel, a human first adds the policy controller that Flannel documents (`kube-network-policies`), and this policy isn't applied until AC-4's probe can pass. Answer (2026-12-25): the cluster runs Cilium in its `default` policy mode, which enforces it.
 - [x] 2. Should the worker reach public sites only on ports 80 and 443? Default: no, every TCP port, so a career page on another port keeps working.
+
+## Live procedure results
+
+Run by Sam on 2026-12-25 UTC (about 20:05) on the control node, with the policy as merged in #134 (`b91cde5`).
+
+- **AC-4:** passed. The cluster runs Cilium (`enable-policy: default`, `policy-cidr-match-mode` unset). The Postgres, Redis and `kube-dns` pods had the labels and ports the policy selects.
+  - Before, the probe printed `connected` for all four targets in both worker pods.
+  - The policy was applied with `kubectl apply -f` on the merged file's raw GitHub URL, and the worker was restarted with `kubectl -n job-alerts rollout restart deploy/job-alerts-worker`.
+  - After, in both new pods, `home network` printed `no answer`, and `postgres`, `redis` and `internet` printed `connected`. Both pods logged `worker ready`.
+  - **Added check, the home router.** By default, Cilium never matches an `ipBlock` rule to a cluster node, so it would block the `home network` target, a control node, even without the `except` list. A second probe from the same pods (`~/router-probe.js` in `deploy/k8s/README.md`, Worker egress, step 2) therefore connected to the control node's default gateway, which is outside the cluster. Before: ports 53 and 80 `connected`, 443 refused. After: `no answer` on all three. This shows that a private address outside the cluster is blocked. AC-3 covers the full list of ranges.
 
 ## Dependencies
 
