@@ -107,7 +107,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`posting-extraction`](posting-extraction.md)         | MVP         | worker, shared            | implemented                                                                    |
 | [`keyword-matching`](keyword-matching.md)             | MVP         | shared                    | implemented                                                                    |
 | [`alert-email`](alert-email.md)                       | MVP         | worker, shared            | implemented                                                                    |
-| [`auth-magic-link`](auth-magic-link.md)               | MVP         | api, worker, shared, db   | approved (all done but AC-18, manual)                                          |
+| [`auth-magic-link`](auth-magic-link.md)               | MVP         | api, worker, shared, db   | implemented                                                                    |
 | [`watch-management`](watch-management.md)             | MVP         | api, worker, shared       | approved (AC-1 to AC-22, AC-24 done; wired with auth-magic-link; AC-23 manual) |
 | [`kubernetes-deploy`](kubernetes-deploy.md)           | MVP         | api, worker, db, harness  | implemented                                                                    |
 | [`worker-egress`](worker-egress.md)                   | MVP         | worker, harness           | draft                                                                          |
