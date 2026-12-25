@@ -4,11 +4,11 @@ Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md)
 
 ## Images
 
-`.github/workflows/images.yml` publishes `ghcr.io/sam-bush-projects/job-alerts-api`, `job-alerts-web` and `job-alerts-worker` on every push to `main`, tagged `main` and with the commit SHA. GHCR creates new packages as private: after a package's first publish, set it to public in its package settings. For a new package such as `job-alerts-web`, do that **before** the next `kubectl apply -k deploy/k8s`, or its pods can't pull the image and `/` stops answering.
+`.github/workflows/images.yml` publishes `ghcr.io/sam-bush-projects/job-alerts-api`, `job-alerts-web` and `job-alerts-worker` on every push to `main`, tagged `main` and with the commit SHA. GHCR creates new packages as private: after a package's first publish, set it to public in its package settings. For a new package such as `job-alerts-web`, do that **before** the next deploy, or its pods can't pull the image and `/` stops answering.
 
 To build an image locally: `docker build --target worker .` (also: `--target api` and `--target web`).
 
-The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-out-a-new-image).
+The manifests use `:main`. [Deploy a version](#deploy-a-version) sets the images of one commit instead.
 
 ## API
 
@@ -22,7 +22,7 @@ The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-ou
 
 `web.yaml` holds the dashboard's Deployment (2 replicas, probed on `GET /sign-in`) and Service (port 80 to 3000). It reads no Secret, because the browser calls the API on the same host. Its NetworkPolicy lets only Traefik connect to it.
 
-To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then run `kubectl apply -k deploy/k8s` and [check the dashboard](#check-the-dashboard-ac-23).
+To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then [deploy a version](#deploy-a-version) and [check the dashboard](#check-the-dashboard-ac-23).
 
 ## Public access
 
@@ -140,13 +140,15 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
    kubectl apply -k deploy/k8s
    ```
 
+   Use `apply -k` only for this first deploy, because it puts every app back on `:main`. After it, [deploy a version](#deploy-a-version).
+
    Once the worker is running, save the probe scripts and set `gw` from step 2 of [Worker egress](#worker-egress), then do step 4, which checks that `home network` is blocked. Then do steps 2 (expect `blocked`) and 4 of [Network policies](#network-policies). There is no "before" result on a first deploy, so the router result counts only for a port you know is open.
 
 ## Worker egress
 
 Spec: [`docs/specs/worker-egress.md`](../../docs/specs/worker-egress.md). `worker-egress.yaml` limits what the worker pods can connect to: cluster DNS, Postgres, Redis and public IPv4 addresses over TCP. Private addresses and all IPv6 are blocked, so a career page's host name can't lead the worker into your home network.
 
-Do these steps before your next `kubectl apply -k deploy/k8s`, which includes the policy. The probe in steps 2 and 4 is the live check for AC-4.
+Do these steps before your next [deploy](#deploy-a-version), which includes the policy. The probe in steps 2 and 4 is the live check for AC-4.
 
 1. Check that the cluster enforces NetworkPolicy. Kubernetes gives no error when it doesn't.
 
@@ -239,7 +241,7 @@ Do these steps before your next `kubectl apply -k deploy/k8s`, which includes th
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
    ```
 
-   The next `kubectl apply -k deploy/k8s` brings it back unless you remove it from `kustomization.yaml`.
+   Any deploy brings it back unless you first remove it from `kustomization.yaml` on `main`.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
@@ -247,7 +249,7 @@ Known limit: Kubernetes always allows traffic between a pod and its own node, so
 
 Spec: [`docs/specs/network-policies.md`](../../docs/specs/network-policies.md). `network-policies.yaml` blocks every connection to and from pods in `job-alerts`, then allows what the API, Postgres, Redis and the migration Job need. A pod without a rule, such as a throwaway test pod or a backup job, has no network.
 
-Apply [Worker egress](#worker-egress) first and check it, or the default deny cuts the worker off. Then do these steps before your next `kubectl apply -k deploy/k8s`, which includes these policies.
+Apply [Worker egress](#worker-egress) first and check it, or the default deny cuts the worker off. Then do these steps before your next [deploy](#deploy-a-version), which includes these policies.
 
 1. Check what the policies select:
 
@@ -280,7 +282,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    kubectl apply -f deploy/k8s/network-policies.yaml
    ```
 
-4. Check that the app still works (AC-5). The restart also pulls the newest `:main` images, so if `main` has a migration you haven't run, do step 1 of [Roll out a new image](#roll-out-a-new-image) first. Put your address in the sign-in request:
+4. Check that the app still works (AC-5). On an app still on `:main`, the restart pulls the newest image, so if `main` has a migration you haven't run, [deploy a version](#deploy-a-version) first. The migration Job runs the image that the worker runs now. Put your address in the sign-in request:
 
    ```bash
    kubectl -n job-alerts rollout restart deploy/job-alerts-api deploy/job-alerts-worker
@@ -289,8 +291,9 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
    curl -sS -X POST https://jobs.samuelbush.me/auth/sign-in \
      -H 'content-type: application/json' -d '{"email":"you@example.com"}'
+   image=$(kubectl -n job-alerts get deploy job-alerts-worker -o jsonpath='{.spec.template.spec.containers[0].image}')
    kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
-   kubectl apply -f deploy/k8s/jobs/migrate.yaml
+   sed "s|image: .*job-alerts-worker:main$|image: ${image:?}|" deploy/k8s/jobs/migrate.yaml | kubectl apply -f -
    kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
    kubectl -n job-alerts logs job/job-alerts-migrate
    ```
@@ -303,7 +306,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
-   The next `kubectl apply -k deploy/k8s` brings the policies back unless you remove the file from `kustomization.yaml`.
+   Any deploy brings the policies back unless you first remove the file from `kustomization.yaml` on `main`.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 
@@ -368,40 +371,41 @@ As with the worker's policy, anything running directly on a node can still reach
 4. `curl https://jobs.samuelbush.me/healthz` still answers `{"status":"ok"}`.
 5. Open the unsubscribe link of an old alert email. The API's page still appears.
 
-## Roll out a new image
+## Deploy a version
 
-After a merge to `main` and a finished `images` workflow run:
+Before the first run, follow [Worker egress](#worker-egress), then [Network policies](#network-policies), because a deploy includes the policies. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule on `main` first.
 
-`kubectl apply -k deploy/k8s` includes the NetworkPolicies. Before you run it for the first time with them, follow [Worker egress](#worker-egress), then [Network policies](#network-policies). If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule first.
+On the control node, in a clean checkout with full history (not a shallow clone):
 
-1. Only if the release adds a migration, read its SQL and run it **before** the rollout. A finished Job can't be changed, so delete it first:
-
-   ```bash
-   kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
-   kubectl apply -f deploy/k8s/jobs/migrate.yaml
-   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
-   kubectl -n job-alerts logs job/job-alerts-migrate
-   ```
-
-2. Restart the Deployments, which pulls `:main` again:
+1. Get the newest `main`, and wait until the `images` workflow run of that commit has finished:
 
    ```bash
-   kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api deploy/job-alerts-web
+   git fetch origin && git switch --detach origin/main
    ```
 
-To pin a release instead, set the commit SHA tag (this needs the standalone `kustomize`, and edits `kustomization.yaml`) and apply:
+2. Read the SQL of any new migration in `packages/db/migrations`.
+3. Deploy:
+
+   ```bash
+   deploy/k8s/deploy.sh
+   ```
+
+It runs the migration Job and applies the Kustomization with the images of the checked-out commit, then waits for the rollouts and `/healthz`. It exits 1 at the first failure.
+
+After a failed migration, read the log, then delete the Job before the next try:
 
 ```bash
-(cd deploy/k8s && kustomize edit set image \
-  ghcr.io/sam-bush-projects/job-alerts-worker:<sha> \
-  ghcr.io/sam-bush-projects/job-alerts-api:<sha> \
-  ghcr.io/sam-bush-projects/job-alerts-web:<sha>)
-kubectl apply -k deploy/k8s
+kubectl -n job-alerts logs job/job-alerts-migrate
+kubectl -n job-alerts delete job job-alerts-migrate
 ```
 
-The migration Job isn't in the Kustomization, so pin it separately: `sed 's/:main$/:<sha>/' deploy/k8s/jobs/migrate.yaml | kubectl apply -f -`.
+To go back, revert the change on `main` and deploy that. In an emergency, `kubectl -n job-alerts rollout undo deploy/job-alerts-<api|web|worker>` restores the previous version until the next deploy, so don't deploy again before the revert has merged.
 
-After changing the Secret (step 3 of the first deploy), run the `rollout restart` above: running pods keep the old values.
+After changing the Secret (step 3 of the first deploy), restart the Deployments, because running pods keep the old values:
+
+```bash
+kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api deploy/job-alerts-web
+```
 
 ## Check: a missing variable stops the worker (AC-10)
 
@@ -416,10 +420,10 @@ Run this after the first deploy. The worker is down while you run it.
      --from-env-file="$HOME/job-alerts-test.env" --dry-run=client -o yaml | kubectl apply -f -
    ```
 
-2. Start the worker (`apply` also restores 2 replicas):
+2. Start the worker:
 
    ```bash
-   kubectl apply -k deploy/k8s
+   kubectl -n job-alerts scale deploy/job-alerts-worker --replicas=2
    ```
 
 3. Check the worker once its pods show `CrashLoopBackOff` (before the first restart the exit code is under `state`, not `lastState`). The exit code is `1`, and the log is `Invalid or missing environment variables: RESEND_API_KEY`, with no value of any variable:

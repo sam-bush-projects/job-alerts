@@ -41,7 +41,7 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 
 ### Slice 4 (AC-4, AC-6, AC-7, AC-8)
 
-Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling and one shared rollout budget in `deploy.sh`, `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources.
+Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling, one shared rollout budget and a real 60-second limit on `/healthz` in `deploy.sh` (12 hanging tries take 115 seconds now), `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources, except the three dev-only `package.json` files the spec names.
 
 ### Slice 5 (AC-9, AC-10)
 
@@ -56,20 +56,25 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
-| 3   | not started |        |     |
-| 4   | not started |        |     |
-| 5   | not started |        |     |
+| #   | State       | Branch                       | PR  |
+| --- | ----------- | ---------------------------- | --- |
+| 1   | in review   | claude/project-thread-36gsp8 |     |
+| 2   | not started |                              |     |
+| 3   | not started |                              |     |
+| 4   | not started |                              |     |
+| 5   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/auto-deploy.md`, once this file is on `main`.
+Start line: `Build slice 2 of docs/specs/auto-deploy.md`, in a new session, once slice 1's PR has merged.
 
-Read: the spec, this file, `deploy/k8s/`, and `packages/harness/src/conflict-autofix-fixture.ts` for the temp repo.
+Read: the spec, this file, `packages/harness/src/auto-deploy.test.ts` (it already derives the Deployments from the Kustomization) and `.claude/hooks/guard-merge.ts`.
 
-Lessons: `kubectl wait`, `delete` and `rollout status` select a named object with a `metadata.name` field selector, so a Role with `resourceNames` allows them (checked in the kubectl source).
+Lessons:
+
+- `kubectl wait`, `delete` and `rollout status` select a named object with a `metadata.name` field selector, so a Role with `resourceNames` allows them (checked in the kubectl source).
+- The real `kubectl kustomize` v1.38 builds the overlay that `deploy.sh` writes. `dl.k8s.io` is reachable from the cloud environment, so check slice 2's manifests with it too.
+- Tests run with Node 26 only: with another version, two hook tests fail because `run.sh` finds no Node.
+- Every slice runs near the size cap once docs count. Slice 1's tests are two thirds of it.

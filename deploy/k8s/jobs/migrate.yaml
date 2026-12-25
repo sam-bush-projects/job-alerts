@@ -1,5 +1,5 @@
-# Applies pending database migrations. Left out of kustomization.yaml on purpose: a human applies it
-# after reviewing the migration, before rolling out a new image (../README.md).
+# Applies pending database migrations. Left out of kustomization.yaml on purpose: ../deploy.sh creates it
+# before the rollout, and a human runs that after reviewing the migration (../README.md).
 apiVersion: batch/v1
 kind: Job
 metadata:
