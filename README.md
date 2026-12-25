@@ -357,7 +357,7 @@ These are on purpose. Don't work around them; if one blocks real work, raise it 
 
 ## Local development
 
-Day-to-day commands, once [Getting started](#getting-started) is done. The dashboard opens `/sign-in` until you have opened an emailed sign-in link. [AGENTS.md](AGENTS.md) lists every command.
+Day-to-day commands, once [Getting started](#getting-started) is done. The dashboard opens `/sign-in` until you have opened an emailed sign-in link. [AGENTS.md](AGENTS.md) lists the commands.
 
 ```bash
 docker compose up -d --wait         # start Postgres and Redis

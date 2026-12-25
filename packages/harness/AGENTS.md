@@ -35,7 +35,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
 - `context-budget.ts`: `checkContextBudget`: the `AGENTS.md size` row in `AGENTS.md` Limits, no skill or agent line that tells the model to read root `AGENTS.md`, and each `.claude/rules/*.md` has `paths:` globs that match tracked files and is named in `AGENTS.md`.
-- `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-4 (size cap, re-reads, short Status, rule files; AC-5 is a live procedure).
+- `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-4 and AC-6 (size cap, re-reads, short Status, rule files, the 18,000-byte and 200-line limits and `.claude/rules/pr.md`; AC-5 is a live procedure).
 - `models.ts`: `checkModels`: the Agents table in `docs/models.md` against the agent files' `model` and `effort`, and `--model` and `--effort` in Claude workflows.
 - `models.test.ts`: the `model-selection` spec's AC-1 to AC-4 (AC-5 is a live procedure).
 - `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
@@ -45,7 +45,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? With `--all --json`, which pairs of them conflict (`.github/workflows/pr-conflicts.yml`). Node built-ins only.
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
 - `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).
-- `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
+- `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/pr.md` (queue wording), `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 
