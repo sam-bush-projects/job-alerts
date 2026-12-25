@@ -26,6 +26,18 @@ Purpose: take finished, approved-spec work to an open pull request with a review
    - Can't resolve (it needs a product decision, any conflict is in `packages/db/migrations`, or the merge fails because `main` changed `.claude/`): `git merge --abort` (if there is no merge to abort, `git reset -q` then `git restore .`), stop, and ask the human to run `git merge origin/main` in the worktree from their own terminal.
    - Stacked slice: `main` comes in through the parent. Update the parent branch first (merge `main`, check, review, push), then run `git merge --no-edit <parent branch>` in the slice's branch. If the parent PR is queued or belongs to another session, don't push to it: wait for it to merge, then merge `main` as above and use it as the base.
 
+   Then, just before the push, check for conflicts with other open PRs: list them, fetch their heads, and simulate each merge. No open PRs: skip the other two commands.
+
+   ```bash
+   gh api 'repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100' --jq '.[].number'
+   git fetch origin +refs/pull/<n>/head:refs/remotes/origin/pr/<n> ...
+   pnpm pr:conflicts origin/pr/<n> ...
+   ```
+
+   - Exit 0: push.
+   - Exit 1: push anyway. List each conflict under the PR's Risks (`Conflicts with #<n> in <paths>. Whichever merges second merges main again.`) and name the PRs in the report, so the human can pick the merge order.
+   - Exit 2, or a failed `gh` or `git fetch`: push, and list the error under the PR's Risks as a skipped check.
+
    Then `git push origin <branch>` (no `-u`, which writes `.git/config` too). Never push to `main`. The push is gated by the `review-gate` hook: run the `reviewer` subagent (spec path and base ref only) on the final content first. A fix after the review needs a new review before the next push. Fix the review's should-fix findings now, or list each one you leave under the PR's Risks with a reason or a follow-up: findings that stay in a session get merged unread.
 
 3. Open the PR with `gh pr create` (for a stacked slice, add `--base <previous slice branch>`), using the body from `.github/pull_request_template.md`: spec path, the `Slice: <n> of <m>` line from the spec's Slices table, AC → test table, commands run with results, migrations, risks. Keep a line `Spec: docs/specs/<name>.md` in the body; the reviewer workflow reads the path from it. Under Risks, list every setup step a human must do for the change to work: repository secrets, labels, settings or rulesets. Also under Risks, fill in the `Slice size: <n> core lines` line from step 1, with why the slice is one concern if it is over target or shows a size sign (`docs/specs/README.md`, Slice rules). Fill in the `Reviewer should-fix findings not fixed here` line from step 2.
@@ -61,7 +73,7 @@ gh pr ready <n> --undo
 gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/convert_to_draft
 ```
 
-Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `git merge --no-edit origin/main` (a stacked slice: through its parent), run `pnpm check` and the `reviewer`, then push. CI runs on drafts; the CI reviewer skips them. Don't wait for it. Once `check`, `e2e` and `integration` are green, mark the PR ready with `gh pr ready <n>` (cloud thread: the same `gh api` call, ending in `ready_for_review`). That starts a new CI review. Go on with step 5 only once that `review` run has finished and its comment is newer than your push; until then stop, and the next event or session goes on. Until that run finishes, the old, skipped run counts as passed. `pnpm pr:queue` refuses a draft. If either draft call fails, tell the human and don't queue the PR. If you stop before the fix is done, leave the PR draft and say that in the report. The same holds for a local session whose checks haven't finished.
+Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `git merge --no-edit origin/main` (a stacked slice: through its parent), run `pnpm check` and the `reviewer`, then run step 2's commands ending in `pnpm pr:conflicts`, then push. CI runs on drafts; the CI reviewer skips them. Don't wait for it. Once `check`, `e2e` and `integration` are green, mark the PR ready with `gh pr ready <n>` (cloud thread: the same `gh api` call, ending in `ready_for_review`). That starts a new CI review. Go on with step 5 only once that `review` run has finished and its comment is newer than your push; until then stop, and the next event or session goes on. Until that run finishes, the old, skipped run counts as passed. `pnpm pr:queue` refuses a draft. If either draft call fails, tell the human and don't queue the PR. If you stop before the fix is done, leave the PR draft and say that in the report. The same holds for a local session whose checks haven't finished.
 
 ## Never
 
@@ -90,6 +102,7 @@ Fix the cause and commit it. Then, as in step 2, `git fetch origin main` and `gi
 - CI at this moment: check <state>, e2e <state>, integration <state>
 - Reviewer: <comment link, open blocking findings or "none", or "not posted yet">
 - Should-fix findings listed under the PR's Risks: <list or "none">
+- Conflicting open PRs: <each PR and its paths, or "none", or why the check was skipped>
 - Queue: <the `pr-queue:` line, or "not queued: <the step 6 reason>">
 - Stopped / reason: <reason or "None"> (if you may not queue it, a human merges or asks you to queue it)
 - Next session: <the handoff's start line, or "None">

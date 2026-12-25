@@ -84,7 +84,7 @@ No rule is dropped. Text moves as it is, except the short lines left behind.
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-42sske | #117 |
-| 2   | in review   | claude/project-thread-1bvy80 | #119 |
+| 2   | merged      | claude/project-thread-1bvy80 | #119 |
 | 3   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
