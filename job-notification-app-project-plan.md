@@ -93,7 +93,7 @@ One TypeScript monorepo, three deployable pieces (web, API, worker), one Postgre
 | Extraction order | 1. hiring-platform JSON feeds, 2. schema.org JobPosting markup, 3. CSS-selector rules, 4. LLM-assisted extraction | Cheapest and most reliable methods first |
 | Email | Resend to start; Amazon SES if volume grows | Resend's free tier covers 3,000 emails a month and $20 a month buys 50,000 ([Dupple](https://dupple.com/learn/best-transactional-email-services)); SES is far cheaper at volume ([DevToolReviews](https://www.devtoolreviews.com/reviews/resend-vs-postmark-vs-amazon-ses-vs-sendgrid-2026)) |
 | Auth | Better Auth or Auth.js with email magic links | No password storage |
-| Hosting | Vercel for web; the owner's highly available Kubernetes cluster for API and worker (`docs/specs/kubernetes-deploy.md`); Postgres and Redis wherever the owner chooses | Long-running workers do not fit serverless functions |
+| Hosting | The owner's highly available Kubernetes cluster for web, API and worker (`docs/specs/kubernetes-deploy.md`, `docs/specs/watch-dashboard.md`); Postgres and Redis wherever the owner chooses | Long-running workers do not fit serverless functions |
 | Observability | Pino logs, Sentry for errors, a per-watch health table | You need to know when a page stopped parsing |
 
 A scraping etiquette layer belongs in the worker from day one: read and honour robots.txt, identify the bot in the User-Agent, rate-limit per domain, and cache with ETag and Last-Modified headers so unchanged pages cost almost nothing.

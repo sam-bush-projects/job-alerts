@@ -1,0 +1,74 @@
+# The dashboard (apps/web). It holds no secrets: the browser calls the API on the same host.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-alerts-web
+  namespace: job-alerts
+  labels:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: job-alerts
+        app.kubernetes.io/component: web
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: job-alerts
+                    app.kubernetes.io/component: web
+      containers:
+        - name: web
+          image: ghcr.io/sam-bush-projects/job-alerts-web:main
+          # `main` moves, so a restart must pull it again.
+          imagePullPolicy: Always
+          env:
+            # Kubernetes sets HOSTNAME to the pod name, and server.js listens on it.
+            - name: HOSTNAME
+              value: 0.0.0.0
+            - name: PORT
+              value: '3000'
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /sign-in
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /sign-in
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-alerts-web
+  namespace: job-alerts
+spec:
+  selector:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

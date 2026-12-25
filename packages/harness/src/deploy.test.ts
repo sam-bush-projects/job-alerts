@@ -91,18 +91,62 @@ function expectSpreadByNode(template: unknown) {
   expect(spreads, 'preferred anti-affinity on hostname selects its own pods').toBe(true);
 }
 
-/** The manifest of one kind in api.yaml. */
-function apiManifest(kind: string) {
-  const found = yaml('deploy/k8s/api.yaml').filter((doc) => at(doc, 'kind') === kind);
-  expect(found, `api.yaml holds one ${kind}`).toHaveLength(1);
+/** The manifest of one kind in an app's file. */
+function manifest(kind: string, app = 'api') {
+  const found = yaml(`deploy/k8s/${app}.yaml`).filter((doc) => at(doc, 'kind') === kind);
+  expect(found, `${app}.yaml holds one ${kind}`).toHaveLength(1);
   expect(at(found[0], 'metadata.namespace'), `${kind} namespace`).toBe('job-alerts');
   return found[0];
 }
 
-function apiContainer() {
-  const containers = list(apiManifest('Deployment'), 'spec.template.spec.containers');
+function containerOf(app = 'api') {
+  const containers = list(manifest('Deployment', app), 'spec.template.spec.containers');
   expect(containers).toHaveLength(1);
   return containers[0];
+}
+
+/** A probe or Service may name the port instead of numbering it. */
+const portNumber = (container: unknown, port: unknown) =>
+  at(
+    list(container, 'ports').find((item) => at(item, 'name') === port),
+    'containerPort',
+  ) ?? port;
+
+function budgets() {
+  return readdirSync(join(REPO_ROOT, 'deploy/k8s'), { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.ya?ml$/.test(file))
+    .flatMap((file) => yaml(join('deploy/k8s', file)))
+    .filter((doc) => at(doc, 'kind') === 'PodDisruptionBudget');
+}
+
+function expectOneBudget(app: string) {
+  const template = at(manifest('Deployment', app), 'spec.template');
+  const own = budgets().filter((doc) => selects(at(doc, 'spec.selector.matchLabels'), template));
+  expect(own, `one budget selects the ${app} pods`).toHaveLength(1);
+  expect(own[0]).toMatchObject({
+    apiVersion: 'policy/v1',
+    metadata: { namespace: 'job-alerts' },
+    spec: { minAvailable: 1 },
+  });
+}
+
+/** No stage copies an env file, and those in the given directories never enter the context. */
+function expectNoEnvFiles(dirs: string[]) {
+  const owned = Object.values(dockerStages()).flatMap((stage) => stage.own);
+  const copies = argsOf(owned, 'COPY|ADD');
+  expect(copies.length).toBeGreaterThan(0);
+  for (const args of copies) {
+    const operands = args.replace(/^(--\S+\s+)+/, '');
+    const ops: string[] = operands[0] === '[' ? JSON.parse(operands) : operands.split(/\s+/);
+    for (const file of ops.slice(0, -1).map((source) => basename(source))) {
+      if (file !== '.env.example') expect(file).not.toMatch(/^\.env($|[.*?[])/);
+    }
+  }
+  for (const file of ['.env', '.env.local', '.env.production']) {
+    for (const dir of dirs) {
+      expect(isIgnored(dir + file), `${dir}${file} must be ignored`).toBe(true);
+    }
+  }
 }
 
 const envValue = (container: unknown, name: string) =>
@@ -124,21 +168,7 @@ describe('kubernetes-deploy', () => {
     for (const run of argsOf(lines('Dockerfile'), 'RUN')) {
       expect(run).not.toMatch(/\bpnpm\b[^&|;]*\sdeploy\b/);
     }
-    const owned = Object.values(stages).flatMap((stage) => stage.own);
-    const copies = argsOf(owned, 'COPY|ADD');
-    expect(copies.length).toBeGreaterThan(0);
-    for (const args of copies) {
-      const operands = args.replace(/^(--\S+\s+)+/, '');
-      const ops: string[] = operands[0] === '[' ? JSON.parse(operands) : operands.split(/\s+/);
-      for (const file of ops.slice(0, -1).map((source) => basename(source))) {
-        if (file !== '.env.example') expect(file).not.toMatch(/^\.env($|[.*?[])/);
-      }
-    }
-    for (const file of ['.env', '.env.local', '.env.production']) {
-      for (const dir of ['', 'apps/api/', 'apps/worker/', 'packages/db/']) {
-        expect(isIgnored(dir + file), `${dir}${file} must be ignored`).toBe(true);
-      }
-    }
+    expectNoEnvFiles(['', 'apps/api/', 'apps/worker/', 'packages/db/']);
     expect(isIgnored('.env.example'), '.env.example is re-included').toBe(false);
   });
 
@@ -228,7 +258,7 @@ describe('kubernetes-deploy', () => {
     if (!/github\.event_name\s*!=\s*'push'/.test(buildIf)) {
       expect(buildIf).toMatch(/^(?=.*pull_request)(?=.*merge_group)/s);
     }
-    expect(inputs(build, 'target')).toEqual(APPS);
+    expect(inputs(build, 'target')).toEqual(expect.arrayContaining(APPS));
     expect(inputs(build, 'push').filter((push) => push !== 'false')).toEqual([]);
     expect(inputs(build, 'outputs').join()).not.toMatch(/registry|push=true/);
     const runs = list(build, 'steps').map((step) => at(step, 'run'));
@@ -239,16 +269,16 @@ describe('kubernetes-deploy', () => {
     expect(at(publish, 'if')).not.toContain('||');
     // A skipped `needs` job would skip publish too.
     if ([at(publish, 'needs')].flat().includes('build')) expect(at(build, 'if')).toBeUndefined();
-    expect(inputs(publish, 'target')).toEqual(APPS);
+    expect(inputs(publish, 'target')).toEqual(expect.arrayContaining(APPS));
     expect(new Set(inputs(publish, 'push'))).toEqual(new Set(['true']));
     const names = APPS.flatMap((app) => [`${app}:\${{ github.sha }}`, `${app}:main`]);
     const tags = names.map((name) => IMAGE + name);
-    expect(inputs(publish, 'tags')).toEqual(tags.sort());
+    expect(inputs(publish, 'tags')).toEqual(expect.arrayContaining(tags));
   });
 
   it('AC-4: api.yaml is a probed 2-replica Deployment behind a Service and an Ingress', () => {
     expect(at(yaml('deploy/k8s/kustomization.yaml')[0], 'resources')).toContain('api.yaml');
-    const deployment = apiManifest('Deployment');
+    const deployment = manifest('Deployment');
     const labels = { 'app.kubernetes.io/name': 'job-alerts', 'app.kubernetes.io/component': 'api' };
     expect(deployment).toMatchObject({
       apiVersion: 'apps/v1',
@@ -257,31 +287,26 @@ describe('kubernetes-deploy', () => {
     });
     const template = at(deployment, 'spec.template');
     expectSpreadByNode(template);
-    const container = apiContainer();
+    const container = containerOf();
     expect(at(container, 'image')).toMatch(new RegExp(`^${IMAGE}api(?:[:@].+)?$`));
     const secrets = list(container, 'envFrom').map((source) => at(source, 'secretRef.name'));
     expect(secrets).toContain('job-alerts');
     expect(envValue(container, 'HOST')).toBe('0.0.0.0');
     expect(envValue(container, 'PORT')).toBe('3001');
-    // A probe or Service may name the port instead of numbering it.
-    const number = (port: unknown) =>
-      at(
-        list(container, 'ports').find((item) => at(item, 'name') === port),
-        'containerPort',
-      ) ?? port;
     for (const probe of ['readinessProbe', 'livenessProbe']) {
       expect(at(container, `${probe}.httpGet.path`), probe).toBe('/healthz');
-      expect(number(at(container, `${probe}.httpGet.port`)), probe).toBe(3001);
+      const port = at(container, `${probe}.httpGet.port`);
+      expect(portNumber(container, port), probe).toBe(3001);
     }
-    const service = apiManifest('Service');
+    const service = manifest('Service');
     expect(selects(at(service, 'spec.selector'), template), 'Service selects the pods').toBe(true);
     const [port] = list(service, 'spec.ports');
     expect(at(port, 'port')).toBe(80);
-    expect(number(at(port, 'targetPort'))).toBe(3001);
-    const rules = list(apiManifest('Ingress'), 'spec.rules');
+    expect(portNumber(container, at(port, 'targetPort'))).toBe(3001);
+    const rules = list(manifest('Ingress'), 'spec.rules');
     expect(rules.map((rule) => at(rule, 'host'))).toEqual(['jobs.samuelbush.me']);
-    const [path] = list(rules[0], 'http.paths');
-    expect(at(path, 'path')).toBe('/');
+    // `/` goes to web (watch-dashboard AC-22).
+    const path = list(rules[0], 'http.paths').find((item) => at(item, 'path') === '/healthz');
     expect(at(path, 'backend.service.name')).toBe(at(service, 'metadata.name'));
     const backendPort = at(path, 'backend.service.port');
     expect([80, at(port, 'name')]).toContain(at(backendPort, 'number') ?? at(backendPort, 'name'));
@@ -289,26 +314,11 @@ describe('kubernetes-deploy', () => {
 
   it('AC-5: the worker and API each have one PodDisruptionBudget with minAvailable 1', () => {
     expect(at(yaml('deploy/k8s/kustomization.yaml')[0], 'resources')).toContain('pdb.yaml');
-    const docs = readdirSync(join(REPO_ROOT, 'deploy/k8s'), { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.ya?ml$/.test(file))
-      .flatMap((file) => yaml(join('deploy/k8s', file)));
-    const budgets = docs.filter((doc) => at(doc, 'kind') === 'PodDisruptionBudget');
-    expect(budgets).toHaveLength(2);
-    for (const app of APPS) {
-      const [deployment] = yaml(`deploy/k8s/${app}.yaml`);
-      const template = at(deployment, 'spec.template');
-      const own = budgets.filter((doc) => selects(at(doc, 'spec.selector.matchLabels'), template));
-      expect(own, `one budget selects the ${app} pods`).toHaveLength(1);
-      expect(own[0]).toMatchObject({
-        apiVersion: 'policy/v1',
-        metadata: { namespace: 'job-alerts' },
-        spec: { minAvailable: 1 },
-      });
-    }
+    for (const app of APPS) expectOneBudget(app);
   });
 
   it('AC-11: api.yaml trusts X-Forwarded-For from the private ranges only', () => {
-    expect(envValue(apiContainer(), 'TRUST_PROXY')).toBe('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16');
+    expect(envValue(containerOf(), 'TRUST_PROXY')).toBe('10.0.0.0/8,172.16.0.0/12,192.168.0.0/16');
   });
 
   it('AC-7: the migration Job runs migrate.ts from the worker image, outside the Kustomization', () => {
@@ -344,6 +354,106 @@ describe('kubernetes-deploy', () => {
       'kubectl -n job-alerts logs deploy/job-alerts-worker',
     ]) {
       expect(readme).toContain(command);
+    }
+  });
+});
+
+describe('watch-dashboard', () => {
+  const TARGETS = ['api', 'web', 'worker'];
+
+  it('AC-20: the web stage runs as uid 10001, copies no env file and serves the build', () => {
+    const { own = [], all = [] } = dockerStages()['web'] ?? {};
+    expect(argsOf(own, 'USER').at(-1), 'web USER').toMatch(/^10001(:\d+)?$/);
+    expectNoEnvFiles(['apps/web/']);
+    expect(JSON.parse(argsOf(all, 'CMD').at(-1) ?? 'null')).toEqual(['node', 'server.js']);
+    expect(argsOf(all, 'WORKDIR').at(-1)).toBe('/app/apps/web');
+    // The standalone output leaves the static files out.
+    expect(argsOf(own, 'COPY').join('\n')).toMatch(/\.next\/static\/?\s+\S*\.next\/static\/?$/m);
+  });
+
+  it('AC-20: images.yml builds web on pull requests and pushes it only from main', () => {
+    const [parsed] = yaml(IMAGES);
+    const { build, publish } = map(parsed, 'jobs');
+    expect(map(parsed, 'on')).toHaveProperty('pull_request');
+    expect(at(parsed, 'on.push.branches')).toEqual(['main']);
+    expect(inputs(build, 'target')).toEqual(TARGETS);
+    expect(inputs(build, 'push').filter((push) => push !== 'false')).toEqual([]);
+    expect(at(publish, 'if')).toMatch(/github\.event_name\s*==\s*'push'/);
+    expect(inputs(publish, 'target')).toEqual(TARGETS);
+    const names = TARGETS.flatMap((app) => [`${app}:\${{ github.sha }}`, `${app}:main`]);
+    expect(inputs(publish, 'tags')).toEqual(names.map((name) => IMAGE + name).sort());
+  });
+
+  it('AC-21: web.yaml is a probed 2-replica Deployment behind a Service', () => {
+    expect(at(yaml('deploy/k8s/kustomization.yaml')[0], 'resources')).toContain('web.yaml');
+    const deployment = manifest('Deployment', 'web');
+    expect(deployment).toMatchObject({ apiVersion: 'apps/v1', spec: { replicas: 2 } });
+    const template = at(deployment, 'spec.template');
+    expectSpreadByNode(template);
+    const container = containerOf('web');
+    expect(at(container, 'image')).toMatch(new RegExp(`^${IMAGE}web(?:[:@].+)?$`));
+    // Kubernetes sets HOSTNAME to the pod name, and server.js listens on it.
+    expect(envValue(container, 'HOSTNAME')).toBe('0.0.0.0');
+    expect(envValue(container, 'PORT')).toBe('3000');
+    for (const probe of ['readinessProbe', 'livenessProbe']) {
+      expect(at(container, `${probe}.httpGet.path`), probe).toBe('/sign-in');
+      const port = at(container, `${probe}.httpGet.port`);
+      expect(portNumber(container, port), probe).toBe(3000);
+    }
+    for (const amount of ['requests.cpu', 'requests.memory', 'limits.cpu', 'limits.memory']) {
+      expect(at(container, `resources.${amount}`), amount).toBeTruthy();
+    }
+    const service = manifest('Service', 'web');
+    const selector = at(service, 'spec.selector');
+    expect(selects(selector, template), 'Service selects the web pods').toBe(true);
+    const apiPods = at(manifest('Deployment'), 'spec.template');
+    expect(selects(selector, apiPods), 'web Service leaves the API pods').toBe(false);
+    const apiSelector = at(manifest('Service'), 'spec.selector');
+    expect(selects(apiSelector, template), 'API Service leaves the web pods').toBe(false);
+    const [port] = list(service, 'spec.ports');
+    expect(portNumber(container, at(port, 'targetPort') ?? at(port, 'port'))).toBe(3000);
+  });
+
+  it('AC-21: web.yaml refers to no Secret', () => {
+    const objects = yaml('deploy/k8s/web.yaml').flatMap(objectsIn);
+    // Covers envFrom, env valueFrom, volumes, projected volumes and pull secrets.
+    const found = objects.flatMap(Object.keys).filter((key) => /secret/i.test(key));
+    expect(found).toEqual([]);
+    expect(objects).not.toContainEqual(expect.objectContaining({ kind: 'Secret' }));
+  });
+
+  it('AC-21: pdb.yaml gains a budget that keeps one web pod', () => {
+    expect(budgets()).toHaveLength(3);
+    expectOneBudget('web');
+  });
+
+  it('AC-22: the Ingress sends the API prefixes to the API and / to web, on one host', () => {
+    const rules = list(manifest('Ingress'), 'spec.rules');
+    expect(rules.map((rule) => at(rule, 'host'))).toEqual(['jobs.samuelbush.me']);
+    const api = manifest('Service');
+    const web = manifest('Service', 'web');
+    const routes = list(rules[0], 'http.paths').map((path) => {
+      const name = at(path, 'backend.service.name');
+      const service = [api, web].find((item) => at(item, 'metadata.name') === name);
+      const [port] = list(service, 'spec.ports');
+      const backend = at(path, 'backend.service.port');
+      expect([at(port, 'port'), at(port, 'name')]).toContain(
+        at(backend, 'number') ?? at(backend, 'name'),
+      );
+      return `${String(at(path, 'pathType'))} ${String(at(path, 'path'))} ${String(name)}`;
+    });
+    const toApi = ['/auth', '/watches', '/unsubscribe', '/healthz'].map(
+      (path) => `Prefix ${path} ${String(at(api, 'metadata.name'))}`,
+    );
+    const toWeb = `Prefix / ${String(at(web, 'metadata.name'))}`;
+    expect(routes.sort()).toEqual([...toApi, toWeb].sort());
+  });
+
+  // Supports the manual AC-23: it proves only that the procedure is written down.
+  it('AC-23: README.md writes down the check after deploying (text check only)', () => {
+    const readme = read('deploy/k8s/README.md');
+    for (const text of ['AC-23', '/sign-in', 'First check due']) {
+      expect(readme).toContain(text);
     }
   });
 });
