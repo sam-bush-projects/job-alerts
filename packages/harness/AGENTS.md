@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`.
 
 ## Commands
 
@@ -53,6 +53,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 - `worker-egress.test.ts`: the `worker-egress` spec's AC-1 to AC-3: `deploy/k8s/worker-egress.yaml`, with its blocked ranges compared to `apps/worker/src/fetch/url-guard.ts` read as text (AC-4 is a live procedure).
+- `network-policies.test.ts`: the `network-policies` spec's AC-1 to AC-3: `deploy/k8s/network-policies.yaml` against the pod labels in the manifests (AC-4 and AC-5 are live procedures; a text check that the README holds their commands).
 
 ## Conventions
 

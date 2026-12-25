@@ -6,3 +6,4 @@ resources:
   - api.yaml
   - pdb.yaml
   - worker-egress.yaml
+  - network-policies.yaml
