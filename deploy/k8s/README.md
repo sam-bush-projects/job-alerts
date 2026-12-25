@@ -1,26 +1,32 @@
 # Kubernetes deployment
 
-Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). This deploys the worker and the API, with a Job for database migrations. Applying is a human step. Run every command from the repository root.
+Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). This deploys the worker, the API and web, with a Job for database migrations. Applying is a human step. Run every command from the repository root.
 
 ## Images
 
-`.github/workflows/images.yml` publishes `ghcr.io/sam-bush-projects/job-alerts-api` and `job-alerts-worker` on every push to `main`, tagged `main` and with the commit SHA. GHCR creates new packages as private: after the first publish, set both to public in their package settings.
+`.github/workflows/images.yml` publishes `ghcr.io/sam-bush-projects/job-alerts-api`, `job-alerts-web` and `job-alerts-worker` on every push to `main`, tagged `main` and with the commit SHA. GHCR creates new packages as private: after a package's first publish, set it to public in its package settings. For a new package such as `job-alerts-web`, do that **before** the next `kubectl apply -k deploy/k8s`, or its pods can't pull the image and `/` stops answering.
 
-To build an image locally: `docker build --target worker .` (also: `--target api`).
+To build an image locally: `docker build --target worker .` (also: `--target api` and `--target web`).
 
 The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-out-a-new-image).
 
 ## API
 
-`api.yaml` holds the API Deployment (2 replicas, probed on `GET /healthz`), its Service (port 80 to 3001) and an Ingress for `jobs.samuelbush.me`. `pdb.yaml` keeps one API pod and one worker pod running during node drains.
+`api.yaml` holds the API Deployment (2 replicas, probed on `GET /healthz`), its Service (port 80 to 3001) and the Ingress for `jobs.samuelbush.me`, which sends `/auth`, `/watches`, `/unsubscribe` and `/healthz` to the API and everything else to web. `pdb.yaml` keeps one API, one web and one worker pod running during node drains.
 
 - **Public address:** visitors reach `jobs.samuelbush.me` through a Cloudflare Tunnel (see [Public access](#public-access)). Don't point DNS at the Ingress controller or open a router port: that publishes your home IP address.
 - **`APP_URL`:** in the Secret, it must be `https://jobs.samuelbush.me`, because the unsubscribe links in alert emails point at the API.
 - **`TRUST_PROXY`:** the API believes `X-Forwarded-For` only from these ranges, so the per-IP sign-in limit counts each visitor, not Traefik. `api.yaml` lists the private IPv4 ranges, which covers Traefik inside the cluster. It works only if Traefik passes the header on: see [Pass visitor addresses through Traefik](#pass-visitor-addresses-through-traefik). Anyone who reaches the API pods from a private address without going through Traefik can set their own `X-Forwarded-For`, so keep the API Service `ClusterIP`.
 
+## Web
+
+`web.yaml` holds the dashboard's Deployment (2 replicas, probed on `GET /sign-in`) and Service (port 80 to 3000). It reads no Secret, because the browser calls the API on the same host. Its NetworkPolicy lets only Traefik connect to it.
+
+To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then run `kubectl apply -k deploy/k8s` and [check the dashboard](#check-the-dashboard-ac-23).
+
 ## Public access
 
-Traffic takes this route: visitor → Cloudflare (HTTPS) → tunnel → `cloudflared` pods → Traefik → the Ingress `job-alerts-api` → the API. The tunnel connects outward from the cluster, so no router port is open and DNS shows Cloudflare's addresses, not yours. Cloudflare holds the certificate, so the Ingress has no `tls` section and needs no cert-manager.
+Traffic takes this route: visitor → Cloudflare (HTTPS) → tunnel → `cloudflared` pods → Traefik → the Ingress `job-alerts-api` → the API or web. The tunnel connects outward from the cluster, so no router port is open and DNS shows Cloudflare's addresses, not yours. Cloudflare holds the certificate, so the Ingress has no `tls` section and needs no cert-manager.
 
 The tunnel is the one that serves `samuelbush.me`. Its `cloudflared` pods run in the `portfolio` namespace and are deployed from the [portfolio repository](https://github.com/sbush92/portfolio), not from here. If they stop, both sites go offline.
 
@@ -354,6 +360,14 @@ As with the worker's policy, anything running directly on a node can still reach
 
    An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the port-forward and `unset DATABASE_URL`.
 
+## Check the dashboard (AC-23)
+
+1. Open `https://jobs.samuelbush.me/` in a private window. It lands on `/sign-in`.
+2. Sign in through the emailed link. It lands on `/`.
+3. Add a watch. Within 2 minutes its label is no longer "First check due".
+4. `curl https://jobs.samuelbush.me/healthz` still answers `{"status":"ok"}`.
+5. Open the unsubscribe link of an old alert email. The API's page still appears.
+
 ## Roll out a new image
 
 After a merge to `main` and a finished `images` workflow run:
@@ -369,10 +383,10 @@ After a merge to `main` and a finished `images` workflow run:
    kubectl -n job-alerts logs job/job-alerts-migrate
    ```
 
-2. Restart both Deployments, which pulls `:main` again:
+2. Restart the Deployments, which pulls `:main` again:
 
    ```bash
-   kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api
+   kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api deploy/job-alerts-web
    ```
 
 To pin a release instead, set the commit SHA tag (this needs the standalone `kustomize`, and edits `kustomization.yaml`) and apply:
@@ -380,7 +394,8 @@ To pin a release instead, set the commit SHA tag (this needs the standalone `kus
 ```bash
 (cd deploy/k8s && kustomize edit set image \
   ghcr.io/sam-bush-projects/job-alerts-worker:<sha> \
-  ghcr.io/sam-bush-projects/job-alerts-api:<sha>)
+  ghcr.io/sam-bush-projects/job-alerts-api:<sha> \
+  ghcr.io/sam-bush-projects/job-alerts-web:<sha>)
 kubectl apply -k deploy/k8s
 ```
 

@@ -11,6 +11,10 @@ export default function config(phase: string): NextConfig {
     // `next dev` would otherwise write its own blocks into AGENTS.md.
     agentRules: false,
     experimental: { agentUpgrade: false },
+    // The cluster image runs the traced server, without the workspace's node_modules.
+    output: 'standalone',
+    // The image is built on one architecture for two, so the optimizer's native library won't do.
+    images: { unoptimized: true },
     ...(phase === PHASE_DEVELOPMENT_SERVER && {
       rewrites: async () =>
         API_PREFIXES.map((prefix) => ({

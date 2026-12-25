@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - worker.yaml
   - api.yaml
+  - web.yaml
   - pdb.yaml
   - worker-egress.yaml
   - network-policies.yaml
