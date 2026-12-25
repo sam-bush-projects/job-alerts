@@ -18,9 +18,9 @@ const cells = (line: string) =>
 const slugOf = (cell: string) =>
   /\]\(([^)]+)\.md\)/.exec(cell)?.[1] ?? /`([^`]+)`/.exec(cell)?.[1] ?? cell;
 
-/** The line with one space around each cell and `---` separators. */
-function unpadded(line: string): string {
-  const parts = cells(line).map((c) => (/^:?-+:?$/.test(c) ? c.replace(/-+/, '---') : c));
+/** The line with one space around each cell. The separator line's cells become `---`. */
+function unpadded(line: string, isSeparator: boolean): string {
+  const parts = cells(line).map((c) => (isSeparator ? c.replace(/-+/, '---') : c));
   return `| ${parts.join(' | ')} |`;
 }
 
@@ -39,8 +39,8 @@ export function checkSpecIndex(readme: string): string[] {
   }
 
   const tableLines = lines.filter((line) => line.trimStart().startsWith('|'));
-  for (const line of tableLines) {
-    const fixed = unpadded(line);
+  for (const [i, line] of tableLines.entries()) {
+    const fixed = unpadded(line, i === 1);
     if (line === fixed) continue;
     const name = slugOf(cells(line)[0] ?? '');
     problems.push(

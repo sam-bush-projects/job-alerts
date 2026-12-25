@@ -40,28 +40,27 @@ The MCP servers are in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Appr
 
 ## Deploy
 
-The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md). Nobody has recorded a deploy yet.
+The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md). First deployed and checked on 2026-12-25 (`docs/specs/kubernetes-deploy.md`, Live procedure results).
 
-| Step                                                                         | Where                        | State       |
-| ---------------------------------------------------------------------------- | ---------------------------- | ----------- |
-| Make the two GHCR packages public, or add a pull secret                      | Images; First deploy, step 1 | not checked |
-| Point `jobs.samuelbush.me` at the Ingress controller, with TLS               | API                          | not checked |
-| Postgres 18 or later and Redis with `noeviction`, reachable from the cluster | Prerequisites                | not checked |
-| Verify `alerts.samuelbush.me` in Resend and create an API key                | Prerequisites                | not checked |
-| First deploy: namespace, Secret, migrations, apps                            | First deploy                 | not run     |
+| Step                                                                         | Where                        | State                                                    |
+| ---------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------- |
+| Make the two GHCR packages public, or add a pull secret                      | Images; First deploy, step 1 | done 2026-12-25                                          |
+| Point `jobs.samuelbush.me` at the Ingress controller, with TLS               | API                          | done 2026-12-25                                          |
+| Postgres 18 or later and Redis with `noeviction`, reachable from the cluster | Prerequisites                | Postgres done 2026-12-25; Redis `noeviction` not checked |
+| Verify `alerts.samuelbush.me` in Resend and create an API key                | Prerequisites                | done 2026-12-25                                          |
+| First deploy: namespace, Secret, migrations, apps                            | First deploy                 | done 2026-12-25                                          |
 
 ## Pending live procedures
 
 A spec stays `approved` until these are recorded in it. This lists shipped slices only. "Pending since" is the UTC date the procedure could first run, usually the merge. When you run one, write the date, command and result in the spec, then remove its row here in the same PR.
 
-| Spec                     | Criterion   | Needs                                                                                                                               | Pending since | State                                                                                     |
-| ------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
-| `agent-commits`          | AC-5        | `pnpm retro:collect` where `gh` is signed in, after an agent PR without trailers merged                                             | 2026-12-17    | pending                                                                                   |
-| `pre-push-review`        | AC-10       | A local Claude Code session with the hooks loaded, on a scratch branch                                                              | 2026-12-17    | pending                                                                                   |
-| `vertical-slices`        | AC-13       | `pnpm retro:collect --since 2026-12-17` where `gh` is signed in                                                                     | 2026-12-22    | pending                                                                                   |
-| `review-assignment`      | AC-5        | `gh api repos/sam-bush-projects/job-alerts/codeowners/errors --jq '.errors \| length'`, and an agent PR with no requested reviewers | 2026-12-23    | seen passing 2026-12-24 (0 errors; #99 and #101 request nobody); not recorded in the spec |
-| `kubernetes-deploy`      | AC-9, AC-10 | The first deploy (above), then the two checks in `deploy/k8s/README.md`                                                             | 2026-12-23    | pending                                                                                   |
-| `auth-magic-link`        | AC-18       | A real Resend key in `.env` on your machine                                                                                         | 2026-12-23    | pending                                                                                   |
-| `watch-management`       | AC-23       | A real Resend key and sending domain in `.env` on your machine, and a page that lists a new job                                     | 2026-12-13    | pending                                                                                   |
-| `session-per-slice`      | AC-6        | The next spec with two or more open slices, each slice built in a new session started with only the handoff's start line            | 2026-12-24    | pending                                                                                   |
-| `merge-main-before-push` | AC-5        | A local Claude Code session with the hooks loaded, on a scratch branch from `origin/main~1`                                         | 2026-12-24    | pending                                                                                   |
+| Spec                     | Criterion | Needs                                                                                                                               | Pending since | State                                                                                     |
+| ------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| `agent-commits`          | AC-5      | `pnpm retro:collect` where `gh` is signed in, after an agent PR without trailers merged                                             | 2026-12-17    | pending                                                                                   |
+| `pre-push-review`        | AC-10     | A local Claude Code session with the hooks loaded, on a scratch branch                                                              | 2026-12-17    | pending                                                                                   |
+| `vertical-slices`        | AC-13     | `pnpm retro:collect --since 2026-12-17` where `gh` is signed in                                                                     | 2026-12-22    | pending                                                                                   |
+| `review-assignment`      | AC-5      | `gh api repos/sam-bush-projects/job-alerts/codeowners/errors --jq '.errors \| length'`, and an agent PR with no requested reviewers | 2026-12-23    | seen passing 2026-12-24 (0 errors; #99 and #101 request nobody); not recorded in the spec |
+| `auth-magic-link`        | AC-18     | A real Resend key in `.env` on your machine                                                                                         | 2026-12-23    | pending                                                                                   |
+| `watch-management`       | AC-23     | A real Resend key and sending domain in `.env` on your machine, and a page that lists a new job                                     | 2026-12-13    | pending                                                                                   |
+| `session-per-slice`      | AC-6      | The next spec with two or more open slices, each slice built in a new session started with only the handoff's start line            | 2026-12-24    | pending                                                                                   |
+| `merge-main-before-push` | AC-5      | A local Claude Code session with the hooks loaded, on a scratch branch from `origin/main~1`                                         | 2026-12-24    | pending                                                                                   |
