@@ -39,7 +39,7 @@ The agent reports instead of queueing when any of these holds:
 - A setup step listed under the PR's Risks must happen before the merge.
 - `pnpm slice:size` exits 1 and the human hasn't approved that PR.
 - The PR approves a spec or changes an approved spec's criteria, and the human hasn't approved that change.
-- The PR changes the agents' own limits: anything in `.claude/`, `.github/` or `packages/harness/`; `packages/retro/src/core-lines.ts`, which decides what `slice:size` counts; the `check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue` and `slice:size` scripts in `package.json`; `eslint.config.js`, `vitest.config.ts`, `vitest.workspace-projects.ts`, `tsconfig.json` and `tsconfig.base.json`; or the Limits, Guardrails, Boundaries or Pull requests rules in `AGENTS.md`. A human queues it, or asks the agent to.
+- The PR changes the agents' own limits: anything in `.claude/`, `.github/` or `packages/harness/`; `packages/retro/src/core-lines.ts`, which decides what `slice:size` counts; the `check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue`, `slice:size` and `review:verdicts` scripts in `package.json`; `eslint.config.js`, `vitest.config.ts`, `vitest.workspace-projects.ts`, `tsconfig.json` and `tsconfig.base.json`; or the Limits, Guardrails, Boundaries or Pull requests rules in `AGENTS.md`. A human queues it, or asks the agent to.
 - It is a retro's PR. A retro edits rules, so a human queues it, or asks the agent to.
 
 Should-fix findings listed under Risks don't stop it. The agent names them in its report when it queues the PR, so they aren't merged unread.
@@ -110,6 +110,7 @@ Slices 1, 2 and 4 match template PRs #75, #80 and #82. Slice 3 was added on 2026
 - 2026-12-23 (Sam, later the same day): PRs need no approval, and an agent queues its own PR once CI passes, without being asked. This replaces "only PRs I ask for". The `migration-reviewed` label and spec approval stay human steps. `pnpm pr:queue` stays in the `ask` rules, so a local session still prompts; cloud threads don't.
 - 2026-12-24 (Sam): approved the slice 3 plan. The own-limits list also covers all of `packages/harness/`, `core-lines.ts` and the `check` script, so an agent can't loosen a size rule or a rule test and queue that PR itself. Retro PRs always wait for a human. Slice 3 may touch four specs in one PR, because three of them only get a one-line correction.
 - 2026-12-24 (Sam): approved the slice 4 plan. The own-limits list also covers the `format:check`, `lint`, `typecheck` and `test` scripts, `eslint.config.js`, `vitest.config.ts`, `vitest.workspace-projects.ts`, `tsconfig.json` and `tsconfig.base.json`. Slice 4 may touch two specs in one PR (`pr-loop` too). `pnpm run pr:queue` and `node packages/harness/src/bin/pr-queue.ts` join the `ask` rules. When the queue rule names no merge method, `pr:queue` gives only that reason, without "check the PR page", because nothing was sent.
+- 2026-12-25: the own-limits list also covers the `review:verdicts` script, so an agent can't weaken the security review check (`review-verdicts`) and queue that PR itself. No criterion changes.
 
 ## Dependencies
 
