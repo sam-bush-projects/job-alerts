@@ -117,7 +117,7 @@ describe('grill-me', () => {
     const rules: [string, RegExp[]][] = [
       [
         'a brief is used only when it says status: agreed',
-        [/\bbrief\b/i, /status: agreed/, /\b(only|agreed brief|when|if)\b/i],
+        [/\bbrief\b/i, /status: agreed/, /\bonly\b/i],
       ],
       [
         "the brief's assumptions become open questions",

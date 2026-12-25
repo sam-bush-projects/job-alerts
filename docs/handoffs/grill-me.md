@@ -35,9 +35,9 @@ Approved 2026-12-25 by Sam, with the spec. Answers: as in the spec's Decisions. 
 
 ## Slices
 
-| #   | State     | Branch                         | PR  |
-| --- | --------- | ------------------------------ | --- |
-| 1   | in review | `claude/project-thread-fezy6r` |     |
+| #   | State     | Branch                         | PR   |
+| --- | --------- | ------------------------------ | ---- |
+| 1   | in review | `claude/project-thread-fezy6r` | #144 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
