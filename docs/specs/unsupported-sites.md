@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [db, worker, shared, api, web]
 ---
@@ -84,7 +84,9 @@ Size sign: slice 1 touches more than 4 source files, because one status passes t
 
 ## Open questions
 
-- [ ] 1. A "Check now" button would let a user retry an unsupported watch after support ships. Default: no. Deleting and adding the watch again does the same, because it has no history to lose.
+None open. Sam approved the spec on 2026-12-25 with every default below.
+
+- [x] 1. A "Check now" button would let a user retry an unsupported watch after support ships. Default: no. Deleting and adding the watch again does the same, because it has no history to lose.
 
 ## Dependencies
 
@@ -92,4 +94,4 @@ Size sign: slice 1 touches more than 4 source files, because one status passes t
 - `watch-management` (approved): slice 2 adds the 24-hour rule to its schedule (AC-2 there keeps 30 minutes for every other watch).
 - `watch-dashboard` (approved): gains one row in its state table, and its delayed rule (AC-8 there) gets the exception.
 - `posting-extraction` (implemented): supplies `unsupported-page`. It doesn't change.
-- `platform-feeds` (draft): independent. Either can be built first.
+- `platform-feeds` (approved): independent. Either can be built first.

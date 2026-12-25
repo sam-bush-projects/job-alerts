@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [shared, worker, api, web]
 ---
@@ -144,8 +144,10 @@ Until slice 5, a single-job link is accepted and then fails its checks, as it do
 
 ## Open questions
 
-- [ ] 1. Greenhouse also hosts boards on `job-boards.eu.greenhouse.io`, but its documentation names no EU feed. Default: leave them unsupported until someone wants to watch one.
-- [ ] 2. A captured feed is committed to the repository with the company's real job titles and descriptions. Default: yes, one small company per platform, with any personal data (such as a recruiter's name or email address) removed and noted.
+None open. Sam approved the spec on 2026-12-25 with every default below.
+
+- [x] 1. Greenhouse also hosts boards on `job-boards.eu.greenhouse.io`, but its documentation names no EU feed. Default: leave them unsupported until someone wants to watch one.
+- [x] 2. A captured feed is committed to the repository with the company's real job titles and descriptions. Default: yes, one small company per platform, with any personal data (such as a recruiter's name or email address) removed and noted.
 
 ## Dependencies
 
@@ -154,5 +156,5 @@ Until slice 5, a single-job link is accepted and then fails its checks, as it do
 - `watch-check` (implemented): its rules don't change. Only the address it fetches does.
 - `watch-management` (approved): slice 5 adds the single-job refusal to its URL rules.
 - `watch-dashboard` (approved): slice 5 extends the add form and the watch item.
-- `unsupported-sites` (draft): independent. Either can be built first.
+- `unsupported-sites` (approved): independent. Either can be built first.
 - The project plan: this spec's PR moves the hiring-platform row from v1 to MVP.
