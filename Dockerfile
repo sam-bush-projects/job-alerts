@@ -10,6 +10,8 @@ ARG PNPM_VERSION=12.26.0
 # What `pnpm install` reads, shared by the builds that install.
 FROM scratch AS manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# `pnpm install` fails without the files named in `patchedDependencies`.
+COPY patches patches
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
