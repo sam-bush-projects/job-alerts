@@ -97,7 +97,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`model-selection`](model-selection.md) | Foundations | harness | implemented |
 | [`monorepo-bootstrap`](monorepo-bootstrap.md) | Foundations | shared, db, worker | implemented |
-| [`network-policies`](network-policies.md) | MVP | harness | approved (AC-4 and AC-5 pending after merge) |
+| [`network-policies`](network-policies.md) | MVP | harness | implemented |
 | [`page-fetching`](page-fetching.md) | MVP | worker, db | implemented |
 | [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
 | [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |

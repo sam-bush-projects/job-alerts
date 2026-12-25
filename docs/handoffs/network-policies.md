@@ -24,14 +24,14 @@ Risks: a wrong Traefik, Postgres or Redis label takes the API down, so the runbo
 
 ## Slices
 
-| #   | State     | Branch                  | PR  |
-| --- | --------- | ----------------------- | --- |
-| 1   | in review | claude/network-policies |     |
+| #   | State  | Branch                  | PR   |
+| --- | ------ | ----------------------- | ---- |
+| 1   | merged | claude/network-policies | #135 |
 
 ## Next session
 
-Start line: None. Every slice is built when slice 1 merges.
+Start line: None. The slice is merged, and AC-4 and AC-5 are recorded in the spec.
 
-Read: AC-4 and AC-5 in the spec, and their rows under Pending live procedures in `docs/setup.md`.
+Read: nothing.
 
 Lessons: Sam's cluster runs Cilium, which enforces NetworkPolicy. By default its `ipBlock` rules don't match pods or nodes, so flows inside the cluster need label selectors.
