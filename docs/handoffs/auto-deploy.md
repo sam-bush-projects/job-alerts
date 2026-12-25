@@ -41,7 +41,7 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 
 ### Slice 4 (AC-4, AC-6, AC-7, AC-8)
 
-Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling and one shared rollout budget in `deploy.sh`, `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources, except the three dev-only `package.json` files the spec names.
+Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling, one shared rollout budget and a real 60-second limit on `/healthz` in `deploy.sh` (12 hanging tries take 115 seconds now), `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources, except the three dev-only `package.json` files the spec names.
 
 ### Slice 5 (AC-9, AC-10)
 

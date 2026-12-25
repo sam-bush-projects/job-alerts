@@ -241,7 +241,7 @@ Do these steps before your next [deploy](#deploy-a-version), which includes the 
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
    ```
 
-   Any deploy brings it back unless you remove it from `kustomization.yaml`.
+   Any deploy brings it back unless you first remove it from `kustomization.yaml` on `main`.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
@@ -306,7 +306,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
-   Any deploy brings the policies back unless you remove the file from `kustomization.yaml`.
+   Any deploy brings the policies back unless you first remove the file from `kustomization.yaml` on `main`.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 
@@ -373,7 +373,7 @@ As with the worker's policy, anything running directly on a node can still reach
 
 ## Deploy a version
 
-Before the first run, follow [Worker egress](#worker-egress), then [Network policies](#network-policies), because a deploy includes the policies. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule first.
+Before the first run, follow [Worker egress](#worker-egress), then [Network policies](#network-policies), because a deploy includes the policies. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule on `main` first.
 
 On the control node, in a clean checkout with full history (not a shallow clone):
 

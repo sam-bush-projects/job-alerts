@@ -26,8 +26,8 @@ for app in "${apps[@]}"; do
   image=$(kubectl -n "$ns" get deploy "job-alerts-$app" --ignore-not-found \
     -o 'jsonpath={.spec.template.spec.containers[0].image}') || fail "cannot read the image of $app"
   tag=${image##*:}
-  # A tag such as main, or no Deployment yet, says nothing about which commit runs.
-  [[ $tag =~ ^[0-9a-f]{64}$ && $tag != "$head" ]] || continue
+  # A tag such as main, a digest or no Deployment yet says nothing about which commit runs.
+  [[ $image != *@* && $tag =~ ^[0-9a-f]{64}$ && $tag != "$head" ]] || continue
   git cat-file -e "$tag^{commit}" 2>/dev/null ||
     fail "$app runs commit $tag, which this clone doesn't know: run git fetch"
   if git merge-base --is-ancestor "$head" "$tag"; then
@@ -41,6 +41,17 @@ failed=$(kubectl -n "$ns" get job "$job" --ignore-not-found \
   -o 'jsonpath={.status.conditions[?(@.type=="Failed")].status}') || fail "cannot read the last migration Job"
 [[ $failed != True ]] ||
   fail "the last migration failed: read '$logs', then run 'kubectl -n $ns delete job $job'"
+
+# Written before anything changes, so a failure here leaves the cluster as it was.
+overlay=$(mktemp -d "$root/deploy/.overlay.XXXXXX") || fail "cannot create the overlay directory"
+trap 'rm -rf "$overlay"' EXIT
+{
+  printf '%s\n' 'apiVersion: kustomize.config.k8s.io/v1beta1' 'kind: Kustomization' \
+    'resources:' '  - ../k8s' 'images:'
+  for app in "${apps[@]}"; do
+    printf "  - name: %s\n    newTag: '%s'\n" "$registry/job-alerts-$app" "$head"
+  done
+} >"$overlay/kustomization.yaml" || fail "cannot write the overlay"
 
 # Foreground: returns only when the old pod is gone, so two migrations never run side by side.
 kubectl -n "$ns" delete job "$job" --ignore-not-found --cascade=foreground --timeout=60s ||
@@ -56,15 +67,6 @@ if ! kubectl -n "$ns" wait --for=condition=complete "job/$job" --timeout=270s; t
   fail "the migration did not complete: read '$logs'"
 fi
 
-overlay=$(mktemp -d "$root/deploy/.overlay.XXXXXX") || fail "cannot create the overlay directory"
-trap 'rm -rf "$overlay"' EXIT
-{
-  printf '%s\n' 'apiVersion: kustomize.config.k8s.io/v1beta1' 'kind: Kustomization' \
-    'resources:' '  - ../k8s' 'images:'
-  for app in "${apps[@]}"; do
-    printf "  - name: %s\n    newTag: '%s'\n" "$registry/job-alerts-$app" "$head"
-  done
-} >"$overlay/kustomization.yaml" || fail "cannot write the overlay"
 kubectl apply -k "$overlay" || fail "cannot apply the Kustomization"
 
 for app in "${apps[@]}"; do

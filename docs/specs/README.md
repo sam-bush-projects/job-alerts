@@ -84,7 +84,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved (slice 1 of 5 done) |
-| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1 and 4 of 4 done) |
+| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1, 2 and 4 of 5 done) |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
@@ -105,6 +105,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
+| [`review-verdicts`](review-verdicts.md) | Foundations | harness | approved |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
 | [`skills`](skills.md) | Foundations | harness | implemented |
 | [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
