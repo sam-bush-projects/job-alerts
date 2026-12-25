@@ -44,10 +44,10 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-1m5wvs |     |
-| 2   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | in review   | claude/project-thread-1m5wvs | #121 |
+| 2   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
@@ -62,4 +62,3 @@ Lessons:
 - `skills.test.ts` reads a backticked path with a slash in a skill as a repo file. Keep refs such as the PR heads inside full commands or code blocks.
 - Slice 2 has 127 bytes left in `AGENTS.md` for its Pull requests line.
 - `merge-tree.ts` came with slice 1 although it is a helper: it is about 40 lines, dev-only, and #86 needs it too.
-- `git merge-tree` prints a path with special characters quoted (`core.quotePath`), so the escaping of `|` in slice 2 works on that quoted form.

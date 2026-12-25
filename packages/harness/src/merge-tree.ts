@@ -14,7 +14,9 @@ export interface GitResult {
 export function git(cwd: string, args: string[]): GitResult {
   const res = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
   if (res.error) throw new MergeTreeError(`git ${args[0]}: ${res.error.message}`);
-  return { status: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+  // No status: a signal killed git. That must not read as exit 1, "conflicts".
+  if (res.status === null) throw new MergeTreeError(`git ${args[0]} was killed by ${res.signal}`);
+  return { status: res.status, stdout: res.stdout, stderr: res.stderr };
 }
 
 /** The error for a git call that failed: its first stderr line. */
@@ -33,7 +35,8 @@ export function requireMergeTree(cwd: string): void {
 
 /** The conflicted paths of merging `ref` into `base`, or null when it merges cleanly. */
 export function conflictPaths(cwd: string, base: string, ref: string): string[] | null {
-  const res = git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', base, ref]);
+  const merge = ['merge-tree', '--write-tree', '--name-only', '--no-messages', base, ref];
+  const res = git(cwd, ['-c', 'core.quotePath=false', ...merge]);
   if (res.status === 0) return null;
   if (res.status !== 1) throw failure('merge-tree', res);
   // The first line is the merged tree's ID.

@@ -35,7 +35,7 @@ Since: 2026-12-13
 | #46         | adapted | #62  |                                                                                   |
 | #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.               |
 | #48         | adapted | #67  | `template-sync` slice 1.                                                          |
-| #49         | pending |      | `cross-pr-conflicts` slice 1: TypeScript here; a repeated ref counts once.        |
+| #49         | adapted | #121 | `cross-pr-conflicts` slice 1: TypeScript here; a repeated ref counts once.        |
 | #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.                 |
 | #52         | adapted | #107 | `session-per-slice` slice 1.                                                      |
 | #53         | adapted | #62  |                                                                                   |
