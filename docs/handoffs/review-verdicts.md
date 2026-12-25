@@ -45,9 +45,9 @@ Left out: the template's `README.md` copy steps and `add-package` edit. This rep
 
 ## Slices
 
-| #   | State     | Branch                         | PR  |
-| --- | --------- | ------------------------------ | --- |
-| 1   | in review | `claude/project-thread-7fcicn` |     |
+| #   | State     | Branch                         | PR   |
+| --- | --------- | ------------------------------ | ---- |
+| 1   | in review | `claude/project-thread-7fcicn` | #149 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
