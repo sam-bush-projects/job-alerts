@@ -82,7 +82,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`agent-commits`](agent-commits.md) | Foundations | retro, harness | approved (AC-5 pending after merge) |
 | [`agent-queue`](agent-queue.md) | Foundations | harness | implemented |
 | [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
-| [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | approved (all done but AC-18, manual) |
+| [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1 and 4 of 4 done) |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |

@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [api, worker, shared, db]
 ---
@@ -147,3 +147,11 @@ None open. The numbers in AC-21 (60 requests a minute) were drafted on 2026-12-2
 - `alert-email` (implemented): the Resend sender and its failure rules.
 - `monorepo-bootstrap` (implemented): the `user` table and its `lower(email)` index.
 - `watch-dashboard` (not written): the sign-in screens that call these routes.
+
+## Live procedure results
+
+- AC-18, done 2026-12-25 by Sam, on the deployed app at `https://jobs.samuelbush.me` with a real Resend key instead of `pnpm dev`:
+  - `POST /auth/sign-in` → the email arrived within about a minute (Sam's recollection, not timed).
+  - Browser: opened the link and pressed Sign in → landed on `<APP_URL>/`, which answers "not found" until the dashboard is deployed. `GET /watches` in the same browser then answered with a list, not a 401, which needs the `ja_session` cookie.
+  - Opened the same link again → the "already used" page.
+  - curl, with another link: `POST /auth/verify/<token>` → 303, and its cookie created a watch through `POST /watches`.
