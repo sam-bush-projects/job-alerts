@@ -12,7 +12,7 @@ const BRANCH = 'claude/pr-1';
 const CI = '.github/workflows/ci.yml';
 afterEach(removeTemps);
 
-type Gone = 'edit' | 'delete' | 'rename';
+type Gone = 'edit' | 'delete' | 'rename' | 'add' | 'other'; // a new moved.md, or one renamed from other.md
 interface Setup {
   both?: string[]; // changed on both sides, so they conflict
   gone?: [Gone, Gone]; // what the PR, then main, does to gone.md
@@ -37,23 +37,26 @@ function merging({ both = ['index.md'], gone, splitCi, mainOnly = [] }: Setup = 
       git('add', '-A');
       git('commit', '-q', '--no-verify', '-m', text);
     };
-    const change = (how?: Gone) => {
+    const change = (side: string, how?: Gone) => {
       if (how === 'delete') git('rm', '-q', 'gone.md');
       if (how === 'rename') {
         git('mv', 'gone.md', 'moved.md');
-        write('moved.md', 'renamed'); // clashes with an edit on the other side
+        write('moved.md', `by ${side}`); // clashes with the other side's change
       }
       if (how === 'edit') write('gone.md', 'edited');
+      if (how === 'other') git('mv', 'other.md', 'moved.md');
+      if (how === 'add') write('moved.md', `added by ${side}`);
     };
     const ci = (top: string, end: string) => splitCi && write(CI, `${top}${LINES}\n${end}`);
     ci('a', 'z');
+    write('other.md', '1\n2\n3\n4\n5\n6');
     commit([...both, ...mainOnly, 'gone.md', 'keep.md'], 'base');
     git('switch', '-q', '-c', BRANCH);
-    change(gone?.[0]);
+    change('pr', gone?.[0]);
     ci('pr', 'z');
     commit([...both, 'pr.md'], 'pr');
     git('switch', '-q', 'main');
-    change(gone?.[1]);
+    change('main', gone?.[1]);
     ci('a', 'main');
     commit([...both, ...mainOnly], 'main');
   });
@@ -81,7 +84,10 @@ function merging({ both = ['index.md'], gone, splitCi, mainOnly = [] }: Setup = 
     hook,
     reason: () => readFileSync(`${copy}.reason`, 'utf8'),
     resolve: () => {
-      const left = ['gone.md', 'moved.md'].filter((name) => gone && existsSync(join(dir, name)));
+      const unmerged = sha('diff', '--name-only', '--diff-filter=U').split('\n');
+      const left = ['gone.md', 'moved.md'].filter(
+        (name) => unmerged.includes(name) && existsSync(join(dir, name)),
+      );
       [...both, ...left].forEach((name) => write(name, 'resolved'));
       git('add', '-A');
     },
@@ -155,6 +161,18 @@ const github = (name: string, reason: RegExp, over: Partial<Refusal>): Refusal =
   ...{ name, reason, github: true },
   ...over,
 });
+/** Git pairs the rename, so moved.md is an add/add conflict: stages 2 and 3 only. */
+const renameAdd = (pr: Gone, main: Gone): Refusal => ({
+  ...gone(pr, main, { both: [] }),
+  reason: /moved\.md.*deleted or renamed on one side/,
+  prepare: (m) => {
+    const renamer = pr === 'rename' ? 'MERGE_HEAD...HEAD' : 'HEAD...MERGE_HEAD';
+    expect(m.sha('diff', '--name-status', '-M', renamer)).toMatch(/^R\d+\tgone\.md\tmoved\.md$/m);
+    expect(m.sha('ls-files', '-u').match(/ [123]\t\S+/g)).toEqual([' 2\tmoved.md', ' 3\tmoved.md']);
+    expect(m.sha('ls-files', 'gone.md')).toBe('');
+    m.resolve();
+  },
+});
 const REFUSED: Refusal[] = [
   { name: 'an unmerged file', reason: /index\.md.*unmerged/, prepare: () => {} },
   { name: 'an unstaged edit', reason: /index\.md.*unstaged/, prepare: unstaged },
@@ -194,6 +212,9 @@ const REFUSED: Refusal[] = [
   gone('delete', 'rename'),
   gone('rename', 'edit', { both: [] }),
   gone('edit', 'rename', { both: [] }),
+  renameAdd('rename', 'add'),
+  renameAdd('add', 'rename'),
+  renameAdd('rename', 'other'),
   github('an upload git refuses', /upload/, { prepare: noUpload }),
   github('a refused commit', /commit.*422/, { env: { GITHUB_REPOSITORY: 'o/x' } }),
   github('an unverified commit', /verif|sign/, { env: { STUB_VERIFIED: 'false' } }),
@@ -237,6 +258,40 @@ describe('conflict-autofix', () => {
     const result = m.push({}, 'docs');
     expect(result.status, result.stderr).toBe(0);
   });
+
+  it.each<[string, [Gone, Gone]]>([
+    ['both sides add', ['add', 'add']],
+    ['both sides rename to and edit differently', ['rename', 'rename']],
+  ])('AC-5: accepts a file that %s', (_, gone) => {
+    const m = merging({ both: [], gone });
+    m.resolve();
+    const before = m.tip();
+    const result = m.push();
+    expect(result.status, result.stderr).toBe(0);
+    expect(m.tip()).not.toBe(before);
+  });
+
+  it.each([true, false])(
+    'AC-4: still succeeds, and says so, when the temporary ref stays (step summary: %s)',
+    (withSummary) => {
+      const m = merging();
+      m.resolve();
+      // Rejects only the deletion: the new object ID is all zeros.
+      m.hook(
+        'update',
+        'case "$1" in refs/conflict-autofix/*) [ -n "$(echo "$3" | tr -d 0)" ];; esac',
+      );
+      const summary = join(temp(), 'summary');
+      writeFileSync(summary, 'before\n');
+      const result = m.push(withSummary ? { GITHUB_STEP_SUMMARY: summary } : {});
+      expect([result.status, result.stderr]).toEqual([0, '']);
+      const ref = m.temporary().split('\t')[1];
+      const line = `push-merge: could not delete ${ref}`;
+      expect(ref).toMatch(/^refs\/conflict-autofix\/[0-9a-f]{64}$/);
+      expect(result.stdout.split('\n').filter((text) => text.includes('delete'))).toEqual([line]);
+      if (withSummary) expect(readFileSync(summary, 'utf8')).toBe(`before\n${line}\n`);
+    },
+  );
 
   it.each(REFUSED)(
     'AC-5: refuses $name, with one line, its .reason, and nothing moved or left behind',

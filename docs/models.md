@@ -10,13 +10,14 @@ Models are aliases (`opus`, `sonnet`, `haiku`), never full IDs, so the tables do
 
 `pnpm check` fails when an agent file or a Claude workflow differs from its row.
 
-| Runs                              | Model  | Effort | Why                                                                                       |
-| --------------------------------- | ------ | ------ | ----------------------------------------------------------------------------------------- |
-| `planner`                         | opus   | medium | Turns a spec into decisions every later step follows. A wrong plan costs the whole slice. |
-| `test-writer`                     | sonnet | medium | Well-scoped: the criteria and the AC → test map are given.                                |
-| `implementer`                     | sonnet | medium | Well-scoped: an approved plan, failing tests and `pnpm check` say when it is done.        |
-| `reviewer`                        | opus   | high   | Last check before a push. It must find what the author missed.                            |
-| `.github/workflows/pr-review.yml` | opus   | high   | The same job as `reviewer`. Must be explicit: the CI token's default is Sonnet.           |
+| Runs                                     | Model  | Effort | Why                                                                                       |
+| ---------------------------------------- | ------ | ------ | ----------------------------------------------------------------------------------------- |
+| `planner`                                | opus   | medium | Turns a spec into decisions every later step follows. A wrong plan costs the whole slice. |
+| `test-writer`                            | sonnet | medium | Well-scoped: the criteria and the AC → test map are given.                                |
+| `implementer`                            | sonnet | medium | Well-scoped: an approved plan, failing tests and `pnpm check` say when it is done.        |
+| `reviewer`                               | opus   | high   | Last check before a push. It must find what the author missed.                            |
+| `.github/workflows/pr-review.yml`        | opus   | high   | The same job as `reviewer`. Must be explicit: the CI token's default is Sonnet.           |
+| `.github/workflows/conflict-autofix.yml` | sonnet | medium | Small and well-scoped: keep both sides of a few conflicted files, then CI checks it.      |
 
 ## Sessions
 
