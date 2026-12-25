@@ -586,6 +586,11 @@ describe('conflict-autofix', () => {
     const cases: [string, Given][] = [
       ['turns', { claude: 'failure', log: [outOfTurns] }],
       ['turns, default log path', { claude: 'failure', log: [outOfTurns], defaultLog: true }],
+      // The action also fails a success that took more turns than allowed, with no conclusion.
+      [
+        'one turn too many',
+        { claude: '', log: [{ ...outOfTurns, subtype: 'success', num_turns: 21 }] },
+      ],
       ['time', { claude: '', ago: 601 }],
     ];
     for (const [why, given] of cases) labelled(lastStep()(given), why);
@@ -595,7 +600,7 @@ describe('conflict-autofix', () => {
     const text = JSON.stringify(outOfTurns);
     const quoted = [
       { type: 'assistant', message: { content: [{ type: 'text', text }] } },
-      { type: 'result', subtype: 'error_during_execution', result: text },
+      { type: 'result', subtype: 'error_during_execution', result: text, num_turns: 3 },
     ];
     const cases: [string, Given][] = [
       ['no log', { claude: 'failure' }],

@@ -186,7 +186,8 @@ jobs:
               exit 1
             fi
             # Out of turns or out of time (10 minutes) is the PR's failure; a token, quota or outage is not.
-            turns=$(jq 'any(.[]; .type == "result" and .subtype == "error_max_turns")' \
+            # The action also fails a success that took more turns than --max-turns (20).
+            turns=$(jq 'any(.[]; .type == "result" and (.subtype == "error_max_turns" or .num_turns > 20))' \
               "$log" 2>/dev/null) || turns=false
             if [ "$CONCLUSION" != success ] && (($(date +%s) - STARTED < 595)) && [ "$turns" != true ]; then
               echo "::error::the Claude step failed, #$PR is not labelled"
