@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/cross-pr-conflicts.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`.
 
 ## Commands
 
@@ -45,6 +45,8 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? With `--all --json`, which pairs of them conflict (`.github/workflows/pr-conflicts.yml`). Node built-ins only.
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
 - `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).
+- `conflict-autofix.ts`: `conflictAutofix()`, run by `src/bin/conflict-autofix.ts --list`: which open PRs conflict with `origin/main` and may be fixed (`.github/workflows/conflict-autofix.yml`). Node built-ins only.
+- `conflict-autofix.test.ts`, `conflict-autofix-workflow.test.ts`: the `conflict-autofix` spec's AC-1 to AC-3, with the temp dirs, git repo and PR objects in `conflict-autofix-fixture.ts`.
 - `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/pr.md` (queue wording), `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).

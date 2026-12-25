@@ -3,9 +3,10 @@ paths:
   - '.github/**'
   - 'docs/setup.md'
   - '.claude/skills/open-pr/SKILL.md'
-  - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree}.ts'
-  - 'packages/harness/src/bin/{pr-queue,pr-conflicts}.ts'
-  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment}.test.ts'
+  - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree,conflict-autofix}.ts'
+  - 'packages/harness/src/bin/{pr-queue,pr-conflicts,conflict-autofix}.ts'
+  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment,conflict-autofix,conflict-autofix-workflow}.test.ts'
+  - 'packages/harness/src/conflict-autofix-fixture.ts'
 ---
 
 # Pull requests
@@ -23,3 +24,4 @@ Detail behind the Pull requests section of `AGENTS.md`. Specs: `docs/specs/pr-lo
 - When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
 - This repository uses SHA-256 object IDs: `actions/checkout` must be v7 or later.
 - `pr-conflicts.yml` comments on PRs that conflict with each other; it never goes red for that.
+- `conflict-autofix.yml` lists, after each merge, the open PRs that conflict with `main` in its run summary; it changes no PR yet (spec: `docs/specs/conflict-autofix.md`).

@@ -14,7 +14,7 @@ First, a docs PR with the spec, its index row, this file and the leftovers below
 
 1. `docs/specs/conflict-autofix.md`, its row in `docs/specs/README.md`, and this file.
 2. `docs/template-sync.md`: rows for #69, #84 and #85 as `pending`. Issues #86, #112 and #113 stay open.
-3. Leftovers from #127: #86 to `adapted`, `#127` in `docs/template-sync.md`; slice 3 to `merged` in `docs/handoffs/context-budget.md`.
+3. Leftovers from #127: ai-bootstrap#86 to `adapted`, `#127` in `docs/template-sync.md`; slice 3 to `merged` in `docs/handoffs/context-budget.md`.
 
 ### Slice 1, files in order
 
@@ -47,19 +47,25 @@ First, a docs PR with the spec, its index row, this file and the leftovers below
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
-| 3   | not started |        |     |
-| 4   | not started |        |     |
+| #   | State       | Branch                       | PR  |
+| --- | ----------- | ---------------------------- | --- |
+| 1   | in review   | claude/project-thread-98sjpa |     |
+| 2   | not started |                              |     |
+| 3   | not started |                              |     |
+| 4   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/conflict-autofix.md`, in a new session.
+Start line: `Build slice 2 of docs/specs/conflict-autofix.md`, in a new session, after slice 1's PR has merged. Slice 4 is independent and can go first.
 
-Read: the spec, this plan, and `packages/harness/src/pr-conflicts.ts`.
+Read: the spec, this file, and Portfolio's `scripts/push-merge.sh` and `conflict-autofix.yml` (sam-bush-projects/Portfolio), with the result of its live test. Slice 2 needs its own short plan, approved by Sam.
 
-Lessons: none yet.
+Lessons:
+
+- AC-6's tool list alone doesn't keep Claude from changing the copied `push-merge.sh`: `git diff --output` and `Edit` can write outside the checkout. Portfolio denies both in `--settings`. Slice 2's plan must add that, with a test.
+- `conflict-autofix-fixture.ts` has the temp repo and PR objects for slices 2 and 3 too.
+- Job `find` already writes the `prs` output. Slice 2 adds it to the job's `outputs:` and drops the "Nothing is changed yet" line.
+- The workflow test runs `if:` and the concurrency group as JavaScript, so those use only `github.*`, `==`, `&&`, `||` and `format()`.
+- In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` and commit in a full checkout.
