@@ -10,7 +10,7 @@ packages: [api, worker, db, harness]
 
 The worker and API only run on a developer's laptop (`pnpm dev`), so alerts stop when the laptop is off. Sam runs a highly available Kubernetes cluster and wants the API and worker deployed there, with the Resend key and other settings in a Kubernetes Secret instead of a `.env` file.
 
-The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choices) names Railway or Fly.io for the API, worker, Postgres and Redis. This spec replaces that row's API and worker hosting with Sam's cluster. The plan row is updated in the same PR. Web hosting (Vercel) is unchanged.
+The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choices) names Railway or Fly.io for the API, worker, Postgres and Redis. This spec replaces that row's API and worker hosting with Sam's cluster. The plan row is updated in the same PR. Web runs in the same cluster since `watch-dashboard` slice 6.
 
 ## Scope
 
@@ -26,7 +26,7 @@ The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choice
 **Out (and where it goes instead):**
 
 - Running Postgres and Redis in the cluster. The apps take `DATABASE_URL` and `REDIS_URL` from the Secret, and where those point is Sam's choice (open question 2). A later spec can add them if wanted.
-- Deploying `apps/web`. It doesn't exist yet. Its hosting belongs to the `watch-dashboard` spec.
+- Deploying `apps/web`. It didn't exist yet. The `watch-dashboard` spec deploys it, to the same cluster.
 - Automatic rollout to the cluster (Argo CD, Flux, `kubectl` from CI). Not planned until the deploy method is chosen (open question 1). Applying stays a human step.
 - Secret management tooling (Sealed Secrets, External Secrets, SOPS). Not planned. The Secret is created by hand with `kubectl create secret`.
 - Sentry and metrics. These go with the plan's Observability row.
@@ -54,11 +54,11 @@ Test file: `packages/harness/src/deploy.test.ts` (override per criterion if need
 - **AC-1:** Given the API is running, when a client sends `GET /healthz` with no cookie or token, then the response is 200 with body `{"status":"ok"}`, and the handler doesn't call the database. Test file: `apps/api/src/health.test.ts`.
 - **AC-2:** Given the root `Dockerfile`, when it is parsed, then it has stages named `api` and `worker`, each final stage sets `USER` to a non-root uid, neither copies a file matching `.env` or `.env.*` other than `.env.example`, and each `CMD` runs `node src/main.ts`. CI also runs `docker build --target api .` and `docker build --target worker .`, and both exit 0 (`images.yml`, pull_request job).
 - **AC-3:** Given `deploy/k8s/worker.yaml`, when it is parsed, then it is a Deployment in namespace `job-alerts` with `replicas: 2`, a preferred `podAntiAffinity` on `kubernetes.io/hostname`, `envFrom` with `secretRef.name: job-alerts`, CPU and memory requests and limits, and an image from `ghcr.io/sam-bush-projects/job-alerts-worker`.
-- **AC-4:** Given `deploy/k8s/api.yaml`, when it is parsed, then it holds a Deployment with `replicas: 2`, the same anti-affinity and `envFrom`, env `HOST=0.0.0.0` and `PORT=3001`, and readiness and liveness probes on `GET /healthz` port 3001, plus a Service mapping port 80 to 3001 and an Ingress that routes to that Service.
-- **AC-5:** Given the manifests in `deploy/k8s/`, when they are parsed, then there is exactly one PodDisruptionBudget for each of the worker and API, each with `minAvailable: 1` and a selector that matches its Deployment's pod labels.
+- **AC-4:** Given `deploy/k8s/api.yaml`, when it is parsed, then it holds a Deployment with `replicas: 2`, the same anti-affinity and `envFrom`, env `HOST=0.0.0.0` and `PORT=3001`, and readiness and liveness probes on `GET /healthz` port 3001, plus a Service mapping port 80 to 3001 and an Ingress that routes `/healthz` to that Service (`watch-dashboard` AC-22 lists the Ingress paths; `/` goes to web).
+- **AC-5:** Given the manifests in `deploy/k8s/`, when they are parsed, then there is exactly one PodDisruptionBudget for each of the worker and API, each with `minAvailable: 1` and a selector that matches its Deployment's pod labels. Web has its own (`watch-dashboard` AC-21).
 - **AC-6:** Given `deploy/k8s/secret.example.env` and the worker and API env schemas, when they are compared, then the example's keys equal the union of both schemas' keys except `HOST`, `PORT` and `TRUST_PROXY` (set in the API manifest), every value is a placeholder (`RESEND_API_KEY` starts `re_placeholder`), and no file under `deploy/` holds a `kind: Secret` with `data` or `stringData`.
 - **AC-7:** Given `deploy/k8s/jobs/migrate.yaml`, when it is parsed, then it is a Job that runs `node packages/db/src/bin/migrate.ts` from the worker image with `envFrom` on Secret `job-alerts` and `restartPolicy: Never`, and `deploy/k8s/kustomization.yaml` does not list it.
-- **AC-8:** Given `.github/workflows/images.yml`, when it is parsed, then it triggers on `pull_request`, `merge_group` and `push` to `main`, uses `actions/checkout` v7 or later, has `packages: write` only on the push job, and pushes both images tagged with `${{ github.sha }}` only on `push` to `main`.
+- **AC-8:** Given `.github/workflows/images.yml`, when it is parsed, then it triggers on `pull_request`, `merge_group` and `push` to `main`, uses `actions/checkout` v7 or later, has `packages: write` only on the push job, and pushes the `api` and `worker` images tagged with `${{ github.sha }}` only on `push` to `main` (`watch-dashboard` AC-20 adds `web`).
 - **AC-9:** Given a cluster with the Secret created and the migration Job finished, when a human runs `kubectl apply -k deploy/k8s`, then both worker pods log `worker ready`, both API pods become Ready, `curl https://<ingress host>/healthz` returns 200, and a watch added with `pnpm watch:add` against the cluster's database leads to an alert email from `jobs@alerts.samuelbush.me` within 5 minutes of the first check that finds a new matching posting (watches are checked every 30 minutes; the runbook shows how to make a test watch due now). Manual: the procedure and exact commands are in `deploy/k8s/README.md`.
 - **AC-10:** Given the Secret is missing `RESEND_API_KEY`, when the worker pod starts, then the container exits with code 1, its log names `RESEND_API_KEY` and contains no other variable's value, and the API pods are unaffected and stay Ready. Manual: `kubectl -n job-alerts logs deploy/job-alerts-worker` after removing the key from a test Secret, with commands in `deploy/k8s/README.md`.
 - **AC-11:** Given `TRUST_PROXY=10.0.0.0/8`, when a request arrives from `10.1.2.3` with `X-Forwarded-For: 203.0.113.7`, then `request.ip` is `203.0.113.7`; given `TRUST_PROXY` unset, the same request's `request.ip` is `10.1.2.3`; and `deploy/k8s/api.yaml` sets `TRUST_PROXY` on the API container. Test files: `apps/api/src/trust-proxy.test.ts` and `packages/harness/src/deploy.test.ts`.
@@ -99,7 +99,7 @@ Run by Sam on 2026-12-25 UTC on the cluster, from the control node, with the `:m
 ## Dependencies
 
 - `alert-email` (worker env: `RESEND_API_KEY`, `ALERT_FROM_EMAIL`, `APP_URL`, `UNSUBSCRIBE_SECRET`).
-- `watch-management` (unsubscribe links point at the API, so `APP_URL` is the API's public URL until `apps/web` exists).
+- `watch-management` (unsubscribe links point at the API, so `APP_URL` must reach them; in the cluster, web and API share one host: `watch-dashboard`).
 - `watch-check` (the `schedule-checks` scheduler that makes 2 worker replicas safe).
 - `guardrails` (no production credentials in the repo; migrations reviewed by a human before the Job runs).
 - `pr-loop` (`images.yml` triggers on `merge_group` so it can be made a required check).

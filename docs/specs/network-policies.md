@@ -40,6 +40,8 @@ This replaces the `worker-egress` Out item that says policies for the API, Postg
 | Migration Job | nobody                               | Postgres TCP 5432, cluster DNS UDP and TCP 53                 |
 | Worker        | nobody                               | unchanged: `worker-egress`                                    |
 
+Web (`watch-dashboard` slice 6) came later. Its policy is in `web.yaml`: from Traefik on TCP 3000, to nothing.
+
 - **Selectors.** Traefik is `app.kubernetes.io/name: traefik` in namespace `traefik`. Cluster DNS is `k8s-app: kube-dns` in `kube-system`. Postgres is `app: postgres` and Redis is `app: redis`, both in this namespace. The API, worker and Job use their `app.kubernetes.io/name` and `app.kubernetes.io/component` labels.
 - **The API makes no other connection.** It queues sign-in emails in Redis, and the worker sends them through Resend, so blocking the API from the internet stops no email.
 - **Port 3001, not 80.** A policy applies to the pod's port, after the Service has translated it.

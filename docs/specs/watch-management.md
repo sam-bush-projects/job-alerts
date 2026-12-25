@@ -142,7 +142,7 @@ Decisions 1 to 7 were resolved with the product owner on 2026-12-13 (the drafted
 4. **A user can watch the same URL twice**, for example with different keywords. Blocking it needs a unique index and a migration.
 5. **Jobs posted while a watch was paused count as new on resume**, so matching ones arrive in one email. Alerts left unsent at the pause go out too.
 6. **One scheduling job reads the database**, not one BullMQ repeatable job per watch as the plan's stack table says. Per-watch schedules would need Redis and Postgres kept in step on every create, pause and delete.
-7. **`APP_URL` points at the API until the web app exists.** Once `apps/web` exists, it forwards `/unsubscribe/*` to the API.
+7. **`APP_URL` points at the API until the web app exists.** In the cluster, the Ingress, not `apps/web`, sends `/unsubscribe/*` to the API (`watch-dashboard`, One host for web and API).
 
 8. **`@fastify/rate-limit` for the flood limit** (AC-24), as on the sign-in routes (`auth-magic-link` Decision 5). Sam approved it and the 120 on 2026-12-24, to fix CodeQL's "Missing rate limiting" alert. It counts in memory, so each API replica allows its own 120, and a burst across the end of a window can briefly double that. 120 is twice the sign-in limit, to leave room for the dashboard's requests.
 

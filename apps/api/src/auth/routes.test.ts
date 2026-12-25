@@ -149,6 +149,17 @@ async function flood() {
   return { ...context, ip, token };
 }
 
+/** setup() after 20 links, for different addresses, from 20 /64s of one /56. */
+async function fillOneNetwork() {
+  const context = setup();
+  for (let i = 0; i < 20; i++) {
+    const subnet = (0x100 + i).toString(16); // 2001:db8:5:100::1 to 2001:db8:5:113::1
+    await context.signIn({ email: `u${i}@example.com` }, `2001:db8:5:${subnet}::1`);
+  }
+  expect(context.jobs).toHaveLength(20);
+  return context;
+}
+
 describe('auth-magic-link', () => {
   it("AC-1: a new address gets 202 { ok: true } and one job with the new row's id", async () => {
     const { rows, jobs, signIn } = setup();
@@ -520,5 +531,41 @@ describe('auth-magic-link', () => {
     vi.advanceTimersByTime(60_000);
     expect((await signIn({ email: 'b@example.com' }, ip)).statusCode).toBe(202);
     expect(jobs).toHaveLength(3);
+  });
+
+  it('AC-22: the 21st link from one IPv6 /56 gets the same 202 and no job, unlike the next /56', async () => {
+    const { jobs, signIn } = await fillOneNetwork();
+
+    // The last address of the /56, in a /64 that has asked for nothing.
+    const last = '2001:db8:5:1ff:ffff:ffff:ffff:ffff';
+    const held = await signIn({ email: 'u20@example.com' }, last);
+
+    expect([held.statusCode, held.json()]).toEqual([202, { ok: true }]);
+    expect(jobs).toHaveLength(20);
+    await signIn({ email: 'u20@example.com' }, '2001:db8:5:200::1');
+    expect(jobs).toHaveLength(21);
+  });
+
+  it('AC-22: an IPv6 request is stored as its /56 network', async () => {
+    const { rows } = await fillOneNetwork();
+
+    expect(rows.map((row) => row.requestIp)).toEqual(Array<string>(20).fill('2001:db8:5:100::'));
+  });
+
+  it('AC-22: an IPv4 client shares one count in its plain and IPv4-mapped forms', async () => {
+    const { jobs, signIn } = setup();
+    const forms = ['203.0.113.7', '::ffff:203.0.113.7'];
+    for (let i = 0; i < 20; i++) await signIn({ email: `u${i}@example.com` }, forms[i % 2]);
+    expect(jobs).toHaveLength(20);
+
+    for (const form of forms) {
+      const held = await signIn({ email: 'u20@example.com' }, form);
+      expect([held.statusCode, held.json()]).toEqual([202, { ok: true }]);
+    }
+
+    expect(jobs).toHaveLength(20);
+    // Mapped clients are not lumped together as one IPv6 network.
+    await signIn({ email: 'u20@example.com' }, '::ffff:198.51.100.9');
+    expect(jobs).toHaveLength(21);
   });
 });

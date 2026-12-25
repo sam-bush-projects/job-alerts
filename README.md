@@ -111,7 +111,7 @@ A broken, blocked, or unreliably changing page should update watch health rather
 - **Fetching:** Plain HTTP first, Playwright only for JavaScript-rendered pages
 - **Email:** Resend
 - **Testing:** Vitest and Playwright
-- **Hosting:** Vercel for web; Railway or Fly.io for API, worker, PostgreSQL, and Redis
+- **Hosting:** a Kubernetes cluster for web, API and worker; PostgreSQL and Redis wherever the owner chooses
 
 The plan deliberately favors a single TypeScript monorepo so web and worker code can share types and validation.
 
