@@ -1,6 +1,7 @@
 # Has Claude merge main into each open PR that conflicts with it, while the variable
-# CONFLICT_AUTOFIX is `on`. Spec: docs/specs/conflict-autofix.md. A merge starts `CI` on main, and
-# that run starts this one (workflow_run): claude-code-action rejects `push` events.
+# CONFLICT_AUTOFIX is `on`, and labels and comments on a PR that wasn't fixed. Spec:
+# docs/specs/conflict-autofix.md. A merge starts `CI` on main, and that run starts this one
+# (workflow_run): claude-code-action rejects `push` events.
 name: conflict-autofix
 
 on:
@@ -67,10 +68,12 @@ jobs:
       fail-fast: false
       matrix:
         pr: ${{ fromJSON(needs.find.outputs.prs) }}
-    # The push uses the Claude app's token (id-token). The job token can only read the code.
+    # The push uses the Claude app's token (id-token). The job token can't change code: it reads it,
+    # and labels and comments on a PR that wasn't fixed.
     permissions:
       contents: read
       id-token: write
+      pull-requests: write
     env:
       BRANCH: ${{ matrix.pr.branch }}
     steps:
@@ -88,27 +91,37 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          main_sha=$(git rev-parse origin/main)
           if git merge --no-commit --no-ff origin/main; then
             echo "conflict-autofix: main merges cleanly now, nothing pushed" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+          files=$(git diff --name-only --diff-filter=U -z | jq -Rsc 'split("\u0000")[:-1]')
+          if [ "$files" = '[]' ]; then
             echo "::error::git merge failed without a conflict"
             exit 1
           fi
+          # main's copy, outside the checkout, so the PR can't change what runs.
+          git show origin/main:.github/scripts/push-merge.sh > "$RUNNER_TEMP/push-merge.sh"
+          # For the last step, which needs them even when Claude is skipped.
+          {
+            echo "main_sha=$main_sha"
+            echo "started=$(date +%s)"
+            echo "files=$files"
+          } >> "$GITHUB_OUTPUT"
           # Two branches' migrations can't be combined by editing text.
           if [ -n "$(git diff --name-only --diff-filter=U -- packages/db/migrations)" ]; then
             echo "conflict-autofix: #$PR conflicts under packages/db/migrations, which needs a human" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # main's copy, outside the checkout, so the PR can't change what runs.
-          git show origin/main:.github/scripts/push-merge.sh > "$RUNNER_TEMP/push-merge.sh"
           echo "conflict=true" >> "$GITHUB_OUTPUT"
       # No github_token: the action then acts as the Claude GitHub App, whose push starts the PR's CI
       # and whose commits GitHub signs.
       - name: Resolve the conflicts
         id: claude
         if: steps.merge.outputs.conflict == 'true'
+        # The last step decides whether a failure here is the PR's fault.
+        continue-on-error: true
         timeout-minutes: 10
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
@@ -138,3 +151,64 @@ jobs:
             --max-turns 20
             --permission-mode default
             --allowedTools "Read,Edit,Grep,Glob,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(bash ${{ runner.temp }}/push-merge.sh)"
+      # Runs after every conflict, also one that skipped Claude (a migration).
+      - name: Label the PR if main is not in it
+        if: always() && steps.merge.outputs.main_sha != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ matrix.pr.number }}
+          MAIN_SHA: ${{ steps.merge.outputs.main_sha }}
+          FILES: ${{ steps.merge.outputs.files }}
+          TRIED: ${{ steps.merge.outputs.conflict }} # empty if the merge step kept it from Claude
+          CONCLUSION: ${{ steps.claude.outputs.conclusion }} # empty if Claude never finished
+          STARTED: ${{ steps.merge.outputs.started }}
+          LOG: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$MAIN_SHA...$BRANCH" --jq .merge_base_commit.sha)
+          if [ "$base" = "$MAIN_SHA" ]; then
+            echo "conflict-autofix: merged main into #$PR" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          reason=""
+          # A conflict that only a human may fix always gets the label.
+          if [ "$TRIED" = true ]; then
+            # The action hides this. The prefix and the split `##[` keep a line from being read as a workflow command.
+            log=${LOG:-$RUNNER_TEMP/claude-execution-output.json}
+            jq -r '.[] | select(.type == "result") | (.permission_denials[]? | "denied: \(.tool_name) \(.tool_input)"), "said: \(.result // .subtype)"
+              | .[:1000] | gsub("##\\["; "# #[") | split("[\r\n]+"; "")[] | "claude \(.)"' "$log" 2>/dev/null || true
+            # push-merge.sh leaves its last refusal here. If GitHub refused, the PR isn't at fault.
+            if [ -f "$RUNNER_TEMP/push-merge.sh.reason" ]; then
+              IFS= read -r reason < "$RUNNER_TEMP/push-merge.sh.reason" || true
+            fi
+            if [[ $reason == "GitHub: "* ]]; then
+              echo "::error::#$PR is not labelled. $reason"
+              exit 1
+            fi
+            # Out of turns or out of time (10 minutes) is the PR's failure; a token, quota or outage is not.
+            turns=$(jq 'any(.[]; .type == "result" and .subtype == "error_max_turns")' \
+              "$log" 2>/dev/null) || turns=false
+            if [ "$CONCLUSION" != success ] && (($(date +%s) - STARTED < 595)) && [ "$turns" != true ]; then
+              echo "::error::the Claude step failed, #$PR is not labelled"
+              exit 1
+            fi
+          fi
+          echo "conflict-autofix: could not fix #$PR" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$reason" ]; then
+            printf '\nLast push-merge refusal:\n\n    %s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # The names go in an indented code block, where Markdown and @mentions do nothing.
+          names=$(jq -r '.[] | "    " + gsub("[\r\n]"; " ")' <<< "$FILES")
+          body=$(printf '%s\n' '<!-- conflict-autofix -->' 'Could not merge `main` into this branch automatically. Conflicted files:' '' \
+            "$names" '' "Details: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" '' 'Merge `main` by hand (`open-pr`), then remove the `conflict-autofix-failed` label.')
+          # Only the workflow's own comment: anyone can write one with the marker.
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- conflict-autofix -->"))) | .id')
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+          # Last, so a labelled PR always has its comment.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f 'labels[]=conflict-autofix-failed' > /dev/null

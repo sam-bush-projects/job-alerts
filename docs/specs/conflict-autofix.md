@@ -106,6 +106,10 @@ Approved by the maintainer on 2026-12-25, with the slice 1 plan and these answer
 - 2026-12-25 (with the slice 2 plan): `push-merge.sh` saves its last refusal in `<its own path>.reason`, starting with `GitHub: ` if GitHub refused. Slice 3's last step reads it, so a problem on GitHub's side doesn't label the PR.
 - 2026-12-25 (slice 5): job `fix` passes `allowed_bots: github-merge-queue[bot]`, because the merge queue's merges start the run and the action refuses unlisted bots.
 - 2026-12-25 (slice 5): `push-merge.sh` also refuses a rename onto a path that the other side adds or renames another file to. It counts as "renamed on one side", but git reports it as an add/add conflict.
+- 2026-12-25 (slice 3): `push-merge.sh` still succeeds when it can't delete the temporary ref, and says so in the job summary.
+- 2026-12-25 (slice 3): job `fix`'s job token gets `pull-requests: write`, for the label and the comment.
+- 2026-12-25 (slice 3): a migration conflict is labelled and commented, though Claude never ran.
+- 2026-12-25 (slice 3): the last step prints what Claude was denied and said.
 
 ## Dependencies
 
