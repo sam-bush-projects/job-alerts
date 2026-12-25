@@ -1,9 +1,11 @@
 /**
- * Spec: docs/specs/context-budget.md (slices 1 and 2: AC-1 to AC-4).
+ * Spec: docs/specs/context-budget.md (slices 1 to 3: AC-1 to AC-4 and AC-6).
  *
  * `src/context-budget.ts` exports `checkContextBudget(root): string[]`, one
  * `context-budget: <problem>` message per problem. A `.claude/rules/*.md` file needs a `paths:` list of globs that match
- * files in `git ls-files`, and a mention in AGENTS.md (AC-4; AC-5 is a live procedure).
+ * files in `git ls-files`, and a mention in AGENTS.md (AC-4; AC-5 is a live procedure). This repo's
+ * AGENTS.md is at most 18000 bytes and under 200 lines, with the pull request detail in
+ * `.claude/rules/pr.md` (AC-6).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -72,6 +74,21 @@ function ruleProject(
     expect(res.status, res.stderr).toBe(0);
   }
   return root;
+}
+
+/** The AGENTS.md section names the rule file, and its `paths:` cover every target. */
+function expectRuleFor(title: string, name: string, targets: string[]) {
+  const path = `.claude/rules/${name}.md`;
+  expect(section(readRepo('AGENTS.md'), title)).toContain(path);
+  expect(existsSync(join(REPO_ROOT, path)), path).toBe(true);
+  const head = /^---\n([\s\S]*?)\n---\n/.exec(readRepo(path))?.[1] ?? '';
+  const { paths } = parse(head) as { paths: string[] };
+  for (const target of targets) {
+    expect(
+      paths.some((glob) => matchesGlob(target, glob)),
+      target,
+    ).toBe(true);
+  }
 }
 
 describe('context-budget', () => {
@@ -231,22 +248,30 @@ describe('context-budget', () => {
     ['Hooks', 'hooks', ['.claude/hooks/guard-merge.ts', '.claude/settings.json']],
     ['Guardrails', 'guardrails', ['.claude/settings.json']],
   ])("AC-4: this repo's %s section names its rule file", (title, name, targets) => {
-    const path = `.claude/rules/${name}.md`;
-    expect(section(readRepo('AGENTS.md'), title)).toContain(path);
-    expect(existsSync(join(REPO_ROOT, path)), path).toBe(true);
-    const head = /^---\n([\s\S]*?)\n---\n/.exec(readRepo(path))?.[1] ?? '';
-    const { paths } = parse(head) as { paths: string[] };
-    for (const target of targets) {
-      expect(
-        paths.some((glob) => matchesGlob(target, glob)),
-        target,
-      ).toBe(true);
-    }
+    expectRuleFor(title, name, targets);
   });
 
   it('AC-4: this repo passes, with a size row of at most 23000', async () => {
     const { checkContextBudget } = await load();
     expect(readLimit(readRepo('AGENTS.md'), 'AGENTS.md size')).toBeLessThanOrEqual(23_000);
     expect(checkContextBudget(REPO_ROOT)).toEqual([]);
+  });
+
+  it('AC-6: this repo passes, with a size row of at most 18000', async () => {
+    const { checkContextBudget } = await load();
+    expect(readLimit(readRepo('AGENTS.md'), 'AGENTS.md size')).toBeLessThanOrEqual(18_000);
+    expect(checkContextBudget(REPO_ROOT)).toEqual([]);
+  });
+
+  it("AC-6: this repo's AGENTS.md has fewer than 200 lines", () => {
+    expect(readRepo('AGENTS.md').trimEnd().split('\n').length).toBeLessThan(200);
+  });
+
+  it("AC-6: this repo's Pull requests section names its rule file", () => {
+    expectRuleFor('Pull requests', 'pr', [
+      '.github/workflows/pr-review.yml',
+      'docs/setup.md',
+      '.claude/skills/open-pr/SKILL.md',
+    ]);
   });
 });

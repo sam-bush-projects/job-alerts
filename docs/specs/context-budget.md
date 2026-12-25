@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -71,4 +71,4 @@ Approved by the maintainer on 2026-12-24, with the slice 1 plan and these answer
 
 ## Live procedure results
 
-Filled in after slice 2 merges: date, command, result, link.
+- **AC-5:** 2026-12-25 UTC, passed. Cloud thread on `main` at 79eadee: reading `.claude/hooks/guard-merge.ts` brought the hooks rule file's text into the conversation unasked (noted in [PR #121](https://github.com/sam-bush-projects/job-alerts/pull/121)).

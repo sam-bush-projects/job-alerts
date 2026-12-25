@@ -52,12 +52,17 @@ describe('agent-queue', () => {
   });
 
   it('AC-5: AGENTS.md Pull requests carry the same rule', () => {
-    const text = section(agents, 'Pull requests');
+    const own = section(agents, 'Pull requests');
+    // Every session needs these, so they stay in AGENTS.md; the rest may sit in the rule file.
+    has(
+      own,
+      /the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it/i,
+      /never merge, approve or push to `main`/i,
+    );
+    const text = `${own} ${flat(read('.claude/rules/pr.md'))}`;
     has(
       text,
-      /the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it/i,
       /a human merges any PR an agent may not queue, or asks the agent to queue it/i,
-      /never merge, approve or push to `main`/i,
       /only through `pnpm pr:queue <n>`, and queue a PR they didn't open only when the human asked for that PR/i,
       /the agent adds its own PR once its checks pass \(`pnpm pr:queue <n>`\), a human adds any other or asks an agent to/i,
       /names them in its report when it queues the PR/i,

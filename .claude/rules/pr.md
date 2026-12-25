@@ -1,0 +1,25 @@
+---
+paths:
+  - '.github/**'
+  - 'docs/setup.md'
+  - '.claude/skills/open-pr/SKILL.md'
+  - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree}.ts'
+  - 'packages/harness/src/bin/{pr-queue,pr-conflicts}.ts'
+  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment}.test.ts'
+---
+
+# Pull requests
+
+Detail behind the Pull requests section of `AGENTS.md`. Specs: `docs/specs/pr-loop.md`, `docs/specs/agent-queue.md`.
+
+- The reviewer agent (`.github/workflows/pr-review.yml`) posts one comment. Agents never merge, approve or push to `main`; the `guard-merge` hook denies these. They enable auto-merge only through `pnpm pr:queue <n>`, and queue a PR they didn't open only when the human asked for that PR (`docs/specs/agent-queue.md`).
+- No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
+- `main` uses a GitHub merge queue: the agent adds its own PR once its checks pass (`pnpm pr:queue <n>`), a human adds any other or asks an agent to, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
+- Merge only after every check has finished. Merging while a run is still going, or past a red check, puts what it would have caught on `main` (PR #8, fixed in #9).
+- While an agent fixes an open PR (a red check, a blocking finding), it marks the PR draft, so nobody merges it half-fixed (`open-pr`, Fixing an open PR).
+- Every repository setting (ruleset, secret scanning, secrets, labels) is a human step. Give the exact command and keep its row in `docs/setup.md` current.
+- Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up, and the agent names them in its report when it queues the PR, so they aren't merged unread (`open-pr` steps 2 and 5). Unlisted, they were merged from #32 and #34 and needed a follow-up PR (#41).
+- A PR that adds or removes a language lists the CodeQL default-setup change under Risks: it is a repository setting, so a human makes it.
+- When a required check fails for an infrastructure reason (a missing secret, a broken CI step), fix it in its own PR first. A check that is red by default stops being trusted.
+- This repository uses SHA-256 object IDs: `actions/checkout` must be v7 or later.
+- `pr-conflicts.yml` comments on PRs that conflict with each other; it never goes red for that.
