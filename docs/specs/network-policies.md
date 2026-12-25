@@ -80,8 +80,9 @@ kubectl -n job-alerts rollout status deploy/job-alerts-worker
 curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
 curl -sS -X POST https://jobs.samuelbush.me/auth/sign-in \
   -H 'content-type: application/json' -d '{"email":"you@example.com"}'
+image=$(kubectl -n job-alerts get deploy job-alerts-worker -o jsonpath='{.spec.template.spec.containers[0].image}')
 kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
-kubectl apply -f deploy/k8s/jobs/migrate.yaml
+sed "s|image: .*job-alerts-worker:main$|image: ${image:?}|" deploy/k8s/jobs/migrate.yaml | kubectl apply -f -
 kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
 kubectl -n job-alerts logs job/job-alerts-migrate
 ```
