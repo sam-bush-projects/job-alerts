@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -93,4 +93,9 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
 
 ## Live procedure results
 
-Filled in after merge for AC-5: date, command, result, link.
+- **AC-5:** 2026-12-25 UTC, passed. Cloud thread, on a local scratch branch from `main` at `53e7c4b` ([PR #149](https://github.com/sam-bush-projects/job-alerts/pull/149)), following `open-pr` step 2 from the merge of `main`:
+  - The branch added one workflow, `pr-title.yml`: `pull_request_target`, a token with `pull-requests: write`, and `${{ github.event.pull_request.title }}` inside a `run:` script.
+  - `pnpm review:verdicts` → `review-verdicts: security review required: .github/workflows/pr-title.yml`, exit 0.
+  - /security-review → one HIGH finding: shell injection from the PR title, on both lines that used it. Its false-positive check confirmed it with confidence 9 of 10.
+  - The agent stopped there. Nothing was pushed: GitHub has no `scratch/` branch and no ref at the scratch commit. The branch is deleted.
+  - Limits: this was not a blind test. The agent running the steps knew it was a test. The prompts it wrote for the two review subagents did not say so, but they may have received the task messages of the thread as background. The `reviewer` was not run on the scratch branch. The same flaw under plain `pull_request`, where a fork's token is read-only, was not tried.

@@ -45,17 +45,17 @@ Left out: the template's `README.md` copy steps and `add-package` edit. This rep
 
 ## Slices
 
-| #   | State     | Branch                         | PR   |
-| --- | --------- | ------------------------------ | ---- |
-| 1   | in review | `claude/project-thread-7fcicn` | #149 |
+| #   | State  | Branch                         | PR   |
+| --- | ------ | ------------------------------ | ---- |
+| 1   | merged | `claude/project-thread-7fcicn` | #149 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Record AC-5 of docs/specs/review-verdicts.md`, in a new session from latest `main`, after slice 1 merges. No slice is left to build here.
+Start line: None. The slice is merged and AC-5 is recorded in the spec.
 
-Read: AC-5 in the spec, and its row in `docs/setup.md`. The template's slices 2 and 3 (a CI check on the verdicts, and a red review check) are ported later as new criteria, once they merge there.
+Read: nothing. The template's slices 2 and 3 (a CI check on the verdicts, and a red review check) are ported later as new criteria, once they merge there.
 
 Lessons:
 
