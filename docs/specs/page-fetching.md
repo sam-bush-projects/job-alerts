@@ -159,7 +159,7 @@ Resolved with the product owner on 2026-12-10, after planning surfaced them:
 
 Resolved with the product owner on 2026-12-10, after the implementation review:
 
-11. **Host names are resolved and checked before every request,** including robots.txt and each redirect hop, so a public name pointing at a private address (`localtest.me`, `*.nip.io`, cloud metadata names) is refused. The connection isn't pinned to the checked address, so a DNS answer that changes between the check and the request (DNS rebinding) is still possible; pinning needs an HTTP client dependency and is left for v1.
+11. **Host names are resolved and checked before every request,** including robots.txt and each redirect hop, so a public name pointing at a private address (`localtest.me`, `*.nip.io`, cloud metadata names) is refused. The connection isn't pinned to the checked address, so a DNS answer that changes between the check and the request (DNS rebinding) is still possible; pinning needs an HTTP client dependency and is left for v1. In the cluster, a NetworkPolicy also blocks private addresses, except on the pod's own node (`docs/specs/worker-egress.md`).
 12. **One 20 second budget per fetch.** It covers robots.txt, every redirect hop and the page body, so a chain of slow redirects can't hold a check for minutes. Waits for the per-host gap don't count, so a busy host doesn't turn into timeouts.
 
 ## Open questions

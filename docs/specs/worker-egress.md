@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [worker, harness]
 ---
@@ -82,8 +82,10 @@ To undo the policy: `kubectl -n job-alerts delete networkpolicy job-alerts-worke
 
 ## Open questions
 
-- [ ] 1. Does the cluster's network plugin enforce NetworkPolicy? Default: check with the command in the approval request. If it is plain Flannel, a human first adds the policy controller that Flannel documents (`kube-network-policies`), and this policy isn't applied until AC-4's probe can pass.
-- [ ] 2. Should the worker reach public sites only on ports 80 and 443? Default: no, every TCP port, so a career page on another port keeps working.
+Sam approved the spec on 2026-12-25 with the defaults.
+
+- [x] 1. Does the cluster's network plugin enforce NetworkPolicy? Default: a human checks it with `kubectl get daemonsets -A`. If it is plain Flannel, a human first adds the policy controller that Flannel documents (`kube-network-policies`), and this policy isn't applied until AC-4's probe can pass. The answer for Sam's cluster is not known yet; it doesn't change what ships.
+- [x] 2. Should the worker reach public sites only on ports 80 and 443? Default: no, every TCP port, so a career page on another port keeps working.
 
 ## Dependencies
 
