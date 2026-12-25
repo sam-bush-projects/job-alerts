@@ -9,6 +9,8 @@ WORKDIR /app
 # Keep in step with `packageManager` in package.json.
 RUN npm i -g pnpm@12.26.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# `pnpm install` fails without the files named in `patchedDependencies`.
+COPY patches patches
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/

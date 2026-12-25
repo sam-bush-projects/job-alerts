@@ -4,3 +4,17 @@ packages:
 allowBuilds:
   esbuild: false
   msgpackr-extract: false
+# Security overrides: fixed versions that the parent packages don't allow yet. Remove each one when
+# its parent does (Dependabot alerts, `pnpm why -r <package>`).
+overrides:
+  # cheerio 1.2.0 (the latest) still asks for the vulnerable majors of its parser packages.
+  cheerio>parse5: ^8.1.1
+  cheerio>parse5-htmlparser2-tree-adapter: ^8.0.2
+  cheerio>parse5-parser-stream: ^8.1.1
+  domutils@<4.1.0: ^4.1.2
+  css-what@<8.1.0: ^8.1.0
+  # drizzle-kit's loader (deprecated, no newer release) pins esbuild 0.18.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
+patchedDependencies:
+  # domutils 4 dropped the `isTag` re-export that cheerio-select 2 and css-select 5 call.
+  domutils@4.1.2: patches/domutils@4.1.2.patch

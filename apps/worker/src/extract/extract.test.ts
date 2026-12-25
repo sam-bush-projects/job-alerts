@@ -314,4 +314,18 @@ describe('posting-extraction', () => {
     expect(schemaOrg.postings).toEqual([expected]);
     expect(css.postings).toEqual([expected]);
   });
+
+  // Security regression: with cheerio's own domutils 3, reading this title overflows the stack and
+  // the whole page fails. The overrides in pnpm-workspace.yaml bring the fixed domutils.
+  it('AC-1: a title nested 5,000 elements deep is still read', () => {
+    const depth = 5_000;
+    const title = `${'<div>'.repeat(depth)}Role One${'</div>'.repeat(depth)}`;
+    const body = `<ul class="jobs"><li class="job-card">
+      <a class="job-card__link" href="/j/1">Apply</a><div class="job-card__title">${title}</div>
+    </li></ul>`;
+
+    expect(okPostings(extract({ body, url: RULED_URL, contentType: HTML }))).toEqual([
+      { title: 'Role One', url: 'https://www.example.org/j/1' },
+    ]);
+  });
 });
