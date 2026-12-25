@@ -19,11 +19,11 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
    - One helper says which call is the wait, because slice 4 replaces `kubectl wait` with polling.
 2. `network-policies.test.ts` (red, by `test-writer`): "Network policies" in the runbook and AC-5 of that spec no longer apply `jobs/migrate.yaml` as it is, but create the Job from the worker Deployment's current image. The undo command changes in slice 3.
 3. `deploy/k8s/deploy.sh` (new, executable), about 85 lines:
-   - Refuse uncommitted changes under `deploy/k8s`. Read each Deployment by name (the Role can't list without a name) and compare its tag with `git merge-base --is-ancestor`.
+   - Refuse uncommitted changes under `deploy/k8s`. Read each Deployment by name (the Role can't list without a name) and compare its tag with `git merge-base --is-ancestor`. A Deployment that doesn't exist yet is no reason to stop.
    - Deleting the Job includes waiting for its pod: `kubectl delete job … --ignore-not-found --cascade=foreground --timeout=60s`.
    - `kubectl create` with the image replaced, `kubectl wait` for 270 seconds, an overlay in a temp directory under `deploy/` with a relative path and quoted tags, `rollout status` per Deployment, then `/healthz`. Count tries, not clock time, because `sleep` is a stand-in.
-4. `deploy/k8s/README.md`: "Roll out a new image" becomes "Deploy a version", with its links. The missing-variable check uses `scale --replicas=2`. "First deploy" keeps its two `kubectl apply` commands (`deploy.test.ts` AC-9).
-5. `network-policies` (AC-5 commands), `watch-dashboard` AC-23, `packages/harness/AGENTS.md`, this file.
+4. `deploy/k8s/README.md`: "Roll out a new image" becomes "Deploy a version", with its links. The "Web" section uses `deploy.sh` too. The missing-variable check uses `scale --replicas=2`. "First deploy" keeps its two `kubectl apply` commands (`deploy.test.ts` AC-9).
+5. `network-policies` (AC-5 commands), `watch-dashboard` AC-23 and its row in `docs/setup.md`, `packages/harness/AGENTS.md`, this file.
 
 ### Slice 2 (AC-2, AC-11), files in order
 
@@ -41,7 +41,7 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 
 ### Slice 4 (AC-4, AC-6, AC-7, AC-8)
 
-Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling and one shared rollout budget in `deploy.sh`, `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`.
+Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling and one shared rollout budget in `deploy.sh`, `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources.
 
 ### Slice 5 (AC-9, AC-10)
 
