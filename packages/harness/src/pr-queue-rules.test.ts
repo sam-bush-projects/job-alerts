@@ -65,14 +65,14 @@ describe('agent-queue', () => {
     expect(text).not.toMatch(/never merge, enable auto-merge or approve/i);
   });
 
-  it('AC-5: AGENTS.md lists the command, the ask rule and the known gaps', () => {
+  it('AC-5: AGENTS.md lists the command and ask rule, the guardrails rule file the gaps', () => {
     has(
       section(agents, 'Commands'),
       /pnpm pr:queue <n>[^#]*# queue a ready PR: your own once its checks pass, any other only when the human asked for it/,
     );
     has(agents, /^- `open-pr`:.*queues its own PR once its checks pass/im);
     has(
-      section(agents, 'Guardrails'),
+      flat(read('.claude/rules/guardrails.md')),
       /pr:queue/,
       /push between/i,
       /code_quality/,

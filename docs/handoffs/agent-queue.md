@@ -39,12 +39,12 @@ Slice 4, approved 2026-12-24 by Sam in full, follow-ups included. Slices 1 to 3 
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-xcvwju | #94  |
-| 2   | merged    | claude/project-thread-0awb8h | #99  |
-| 3   | merged    | claude/project-thread-sxfica | #101 |
-| 4   | in review | claude/project-thread-m0xkgj | #118 |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-xcvwju | #94  |
+| 2   | merged | claude/project-thread-0awb8h | #99  |
+| 3   | merged | claude/project-thread-sxfica | #101 |
+| 4   | merged | claude/project-thread-m0xkgj | #118 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

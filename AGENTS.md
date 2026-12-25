@@ -141,41 +141,32 @@ Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 | Core lines per slice           | `packages/harness/src/specs.ts`          | 400                                                     |
 | Core lines per slice, hard cap | `packages/harness/src/slice-size.ts`     | 600                                                     |
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                                                       |
-| AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 27500                                                   |
+| AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 23000                                                   |
 
 When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 
 ## Guardrails
 
-Limits that the operating system, Claude Code's permissions and GitHub enforce (spec: `docs/specs/guardrails.md`).
+Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before you change `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
 
-- **Sandbox:** the Bash sandbox is on in `.claude/settings.json` and fails closed, so a session won't start without its packages. On Linux and WSL2 run `sudo apt-get install bubblewrap socat`. Sandboxed commands write only inside the repo, the temp directory and `~/.local/state/fnm_multishells`, and reach only npm and GitHub hosts; any other host prompts a human.
-- **Excluded commands** run outside the sandbox but still go through permissions and hooks: `docker`, `sg docker`, `git push`, `git fetch`, `git pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role`, `pnpm dev`.
-- **Permission rules:** `allow` for routine read and check commands; `ask` for edits to `.claude/settings.json`, `.claude/hooks/**`, `.claude/agents/**`, `.github/workflows/**` and `packages/db/migrations/**`, and for `pnpm pr:queue`; `deny` for `.env` files (not `.env.example`), `gh pr merge` and `drizzle-kit push`. Bypass permissions mode is disabled.
-- **No production credentials:** none in the repo, a `.env` file or an agent's shell. Credential variables (`GITHUB_MCP_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`) are hidden from sandboxed commands. A harness test scans tracked files for credential shapes. GitHub secret scanning and push protection must be on; `docs/setup.md` has their state and the command.
-- **Migration label:** the required `migration-review` check fails a PR that changes `packages/db/migrations` unless a human added the `migration-reviewed` label after reading the SQL. Agents never add it. The check also fails if an existing migration file is edited or deleted. A push that adds or changes a migration after the label was applied fails the check until a human re-applies the label.
-- **Queueing, known gaps** (`pnpm pr:queue`, spec `docs/specs/agent-queue.md`): on the cloud route, a push between the last read and the queue call isn't caught; the `code_quality` rule shows no check run, so GitHub may hold a PR the script reported as `queued`; the script can't read review comments, so the agent checks for blocking findings; it doesn't check the other stops in `open-pr` step 6 either, and cloud threads have no prompt; a stacked PR retargeted to `main` may have no `CodeQL` check, so it is refused until a new push.
-- **Git inside the sandbox:** `.git/config` and `.claude/` (settings, hooks, skills, agents) are read-only to Bash.
+- **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role` and `pnpm dev` run outside it.
+- **No production credentials** in the repo, a `.env` file or an agent's shell.
+- **Migration label:** only a human adds `migration-reviewed`, after reading the SQL. Agents never add it. Never edit or delete an existing migration file.
+- **Git inside the sandbox:** `.git/config` and `.claude/` are read-only to Bash.
   - Branch with `git switch --no-track -c <branch> origin/main`, and push with `git push origin <branch>` (no `-u`).
-  - `git stash`, a rebase, and a switch to a branch whose `.claude/` files differ all fail halfway. Recover with `git reset -q` then `git restore .`. To set work aside, copy the files to `$TMPDIR`. If a `.claude/` file is in the way, do the other branch's work in a clone under `$TMPDIR`.
-  - Stage named files and commit with `git commit -F <file>`. Never use `git commit -a`: it sets `GIT_INDEX_FILE`, which breaks the hooks tests in the pre-commit check.
-- **CI reviewer:** runs with the sandbox off (`--settings` in `claude_args`, guardrails Decision 7), because GitHub's runners can't start it. It loads `.claude/` from the base branch, so a change to settings or hooks reaches CI only after it merges.
-- **Optional, personal:** to refuse unlisted hosts without asking, set `sandbox.network.strictAllowlist: true` in `~/.claude/settings.json`. Claude Code ignores it in repo settings.
+  - `git stash`, a rebase, and a switch to a branch whose `.claude/` files differ all fail halfway. Recover with `git reset -q` then `git restore .`. To set work aside, copy the files to `$TMPDIR`.
+  - Stage named files and commit with `git commit -F <file>`. Never use `git commit -a`: it breaks the pre-commit check.
 
 ## Hooks
 
-Claude Code hooks in `.claude/settings.json` run scripts from `.claude/hooks/` (spec: `docs/specs/hooks.md`).
+Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each one covers: `.claude/rules/hooks.md`. Read it before you change a hook, or when one blocks something wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
 
-- `guard-env.ts` (before Read/Edit/Write/NotebookEdit/Grep/Bash): denies any access to `.env` and `.env.*` files, except `.env.example`. This is blocked by design. It covers paths, Grep globs, and Bash commands that name a `.env` file directly or through quoting, brace expansion or a dot-file glob (a Bash word whose file name starts with `.` and contains `*?[{` is denied only if, with braces expanded, it can match a `.env` file name: `.e*` and `.[e]nv` are denied; `.eslint*`, `jq '.jobs[]'` and `--template '{{.number}}'` are allowed). `--env-file` flags are allowed. Any internal error blocks the call (exit 2). It prevents accidents; it is not a security boundary (spec Decision 5).
-- `guard-merge.ts` (before Bash): denies `gh pr merge`, auto-merge, `gh pr review --approve`, merge API calls, direct queue calls (`enqueuePullRequest`, `ccr/auto_merge`, any method; the reason names `pnpm pr:queue`), `git push` to `main` or with force flags, and adding the `migration-reviewed` label (`--label`/`--add-label` on `gh pr`/`gh issue` create, new (alias of create) or edit, `gh label` create, edit or clone, and `gh api` writes to a `/labels` path; removing it and reading it are allowed). Merging and migration review are human steps.
-- `after-edit.ts` (after Edit/Write): formats the file with Prettier, then typechecks the owning package. Type errors come back as `file:line` with the TS code.
-- `review-record.ts` (on SubagentStop, `reviewer` only): when the reviewer's verdict is `approve` with no blocking finding, records the working tree's hash in `.claude/reviews/<tree>.json` (ignored by git). Otherwise it warns. It never blocks.
-- `review-gate.ts` (before Bash): denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. Commit, merge `main`, run the `reviewer` (spec path and base ref only), commit fixes for blocking findings, then push. New content needs a new review; a message-only amend doesn't. Push one branch: `--all`, `--mirror` and `--tags` are denied, deletions are allowed, and `git -C` and `cd` are followed. Any git error denies. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`; an agent can't set it, because hooks inherit Claude Code's environment. Specs: `pre-push-review`, `merge-main-before-push`.
-- `stop-check.ts` (on Stop): if the tree has uncommitted changes, runs `pnpm check`. It blocks the stop once on failure, then allows it with a warning.
-
-Each hook runs through `.claude/hooks/run.sh`. Claude Code starts hooks in a bare `/bin/sh` without your shell profile, so the launcher uses `node` from PATH or else finds it through fnm and `.nvmrc`. If a hook can't find Node, the `.env` guard blocks every tool: unlock with `! mv .claude/settings.json .claude/settings.json.off`.
-
-Run `/hooks` in Claude Code to see them. To disable one, remove it from `.claude/settings.json` (a human decision).
+- `guard-env.ts`: denies `.env` and `.env.*` files, except `.env.example`.
+- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, and adding the `migration-reviewed` label.
+- `after-edit.ts`: formats the edited file and typechecks its package.
+- `review-record.ts`: records a passing `reviewer` report for the working tree.
+- `review-gate.ts`: denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. New content needs a new review. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`.
+- `stop-check.ts`: with uncommitted changes, runs `pnpm check`; blocks the stop once on failure.
 
 ## Skills
 

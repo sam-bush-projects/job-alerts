@@ -34,16 +34,16 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
-- `context-budget.ts`: `checkContextBudget`: the `AGENTS.md size` row in `AGENTS.md` Limits, and no skill or agent line that tells the model to read root `AGENTS.md`.
-- `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-3.
+- `context-budget.ts`: `checkContextBudget`: the `AGENTS.md size` row in `AGENTS.md` Limits, no skill or agent line that tells the model to read root `AGENTS.md`, and each `.claude/rules/*.md` has `paths:` globs that match tracked files and is named in `AGENTS.md`.
+- `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-4 (size cap, re-reads, short Status, rule files; AC-5 is a live procedure).
 - `models.ts`: `checkModels`: the Agents table in `docs/models.md` against the agent files' `model` and `effort`, and `--model` and `--effort` in Claude workflows.
 - `models.test.ts`: the `model-selection` spec's AC-1 to AC-4 (AC-5 is a live procedure).
 - `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
 - `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it on their own PR once its checks pass, and on any other only when the human asked for that PR (`open-pr` step 6).
 - `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4, with a fake `gh`.
-- `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
+- `pr-queue-rules.test.ts`: the `agent-queue` spec's AC-5 and AC-6: the rule texts in `AGENTS.md`, `.claude/rules/guardrails.md` (the `pr:queue` known gaps), the skills, the PR template and the docs that repeat them, and the `ask` rules in `.claude/settings.json`; and the `guard-merge` hook run as a child process.
 - `mcp.test.ts`: the `connected-tools` spec's harness criteria (AC-1 to AC-5, AC-8, AC-10): reads `.mcp.json` and `AGENTS.md` only, never starts a server.
-- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it.
+- `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands): reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the two apps' `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 
 ## Conventions
 
