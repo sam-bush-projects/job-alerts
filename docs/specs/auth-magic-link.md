@@ -137,14 +137,6 @@ Resolved with the product owner on 2026-12-17 (the drafted defaults were accepte
 4. **Tokens are stored hashed.** A database leak doesn't give working links or sessions. The worker makes the link token, so the raw value only exists in the worker's memory and the email.
 5. **`@fastify/rate-limit` for the flood limit** (AC-21). Sam chose it on 2026-12-23 over dismissing CodeQL's "Missing rate limiting" alert. It counts in memory, so each API replica allows its own 60, and a burst across the end of a window can briefly double that. That is enough to stop a flood and needs no Redis.
 
-## Live check (AC-18)
-
-Passed on 2026-12-25, run by Sam on the deployed app at `https://jobs.samuelbush.me` with a real Resend key, not on `pnpm dev`.
-
-- The email arrived, and its link signed in. Sam posted one link's token with curl: 303, and the session cookie it set then created a watch through `POST /watches`.
-- With a second link in a browser, Sam pressed Sign in and landed on `<APP_URL>/`, which answers "not found" until the dashboard is deployed. Opening the same link again showed the "already used" page.
-- Not measured: the time from request to email.
-
 ## Open questions
 
 None open. The numbers in AC-21 (60 requests a minute) were drafted on 2026-12-23 and are Sam's to approve with slice 3's PR. The rest was resolved on 2026-12-17 with the drafted defaults: no auth library, the API queues `send-sign-in-link`, a 15-minute single-use link and a 30-day session, open sign-up with the AC-4 rate limits, and old rows kept until v1.
@@ -155,3 +147,11 @@ None open. The numbers in AC-21 (60 requests a minute) were drafted on 2026-12-2
 - `alert-email` (implemented): the Resend sender and its failure rules.
 - `monorepo-bootstrap` (implemented): the `user` table and its `lower(email)` index.
 - `watch-dashboard` (not written): the sign-in screens that call these routes.
+
+## Live procedure results
+
+- AC-18, done 2026-12-25 by Sam, on the deployed app at `https://jobs.samuelbush.me` with a real Resend key instead of `pnpm dev`:
+  - `POST /auth/sign-in` → the email arrived within about a minute (Sam's recollection, not timed).
+  - Browser: opened the link and pressed Sign in → landed on `<APP_URL>/`, which answers "not found" until the dashboard is deployed. `GET /watches` in the same browser then listed the watches, which needs the `ja_session` cookie.
+  - Opened the same link again → the "already used" page.
+  - curl, with another link: `POST /auth/verify/<token>` → 303, and its cookie created a watch through `POST /watches`.
