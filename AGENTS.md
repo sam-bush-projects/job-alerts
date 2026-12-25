@@ -77,7 +77,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
 - **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over adding dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
-- **Schema changes go through new migrations** in `packages/db`. Never edit or delete a migration that may have been applied.
+- **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
 - **Markdown tables:** code that writes text into a table cell escapes `\` first, then `|`.
 
@@ -160,10 +160,10 @@ Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: we
 
 ## Connected tools
 
-MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`), all **read-only** or local. Use them to check facts instead of guessing. Setup is a human step: `docs/setup.md`, Machines and sessions.
+MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to check facts instead of guessing. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
-- `github`: issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Needs `GITHUB_MCP_TOKEN`; never put the token in a file, including `~/.bashrc`.
-- `postgres`: query the local dev database to check what a change wrote. Needs `pnpm db:readonly-role`.
+- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, including `~/.bashrc`.
+- `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
 - `playwright`: look at UI changes on `localhost`. Serve the page first.
 
 ## Definition of done
