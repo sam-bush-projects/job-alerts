@@ -1,0 +1,42 @@
+// Simulates merges in memory with `git merge-tree --write-tree` (git 2.38 or later): no working
+// tree, index or ref changes. Used by pr-conflicts.ts. Node built-ins only.
+import { spawnSync } from 'node:child_process';
+
+export class MergeTreeError extends Error {}
+
+export interface GitResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs git in `cwd`. Returns a non-zero status to the caller; throws only if git can't run. */
+export function git(cwd: string, args: string[]): GitResult {
+  const res = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+  if (res.error) throw new MergeTreeError(`git ${args[0]}: ${res.error.message}`);
+  return { status: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+}
+
+/** The error for a git call that failed: its first stderr line. */
+export function failure(command: string, res: GitResult): MergeTreeError {
+  const first = res.stderr.trim().split('\n')[0] || `exit ${res.status}`;
+  return new MergeTreeError(`git ${command} failed: ${first}`);
+}
+
+/** Throws when git is older than 2.38, the first with `merge-tree --write-tree`. */
+export function requireMergeTree(cwd: string): void {
+  const [, major, minor] = /git version (\d+)\.(\d+)/.exec(git(cwd, ['version']).stdout) ?? [];
+  if (Number(major) < 2 || (Number(major) === 2 && Number(minor) < 38)) {
+    throw new MergeTreeError('needs git 2.38 or later');
+  }
+}
+
+/** The conflicted paths of merging `ref` into `base`, or null when it merges cleanly. */
+export function conflictPaths(cwd: string, base: string, ref: string): string[] | null {
+  const res = git(cwd, ['merge-tree', '--write-tree', '--name-only', '--no-messages', base, ref]);
+  if (res.status === 0) return null;
+  if (res.status !== 1) throw failure('merge-tree', res);
+  // The first line is the merged tree's ID.
+  const paths = res.stdout.split('\n').slice(1);
+  return [...new Set(paths.filter((path) => path !== ''))];
+}

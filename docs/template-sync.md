@@ -35,6 +35,7 @@ Since: 2026-12-13
 | #46         | adapted | #62  |                                                                                   |
 | #47         | skipped |      | Spec only (`cross-pr-conflicts`): ported with its first code slice.               |
 | #48         | adapted | #67  | `template-sync` slice 1.                                                          |
+| #49         | pending |      | `cross-pr-conflicts` slice 1: TypeScript here; a repeated ref counts once.        |
 | #50         | skipped |      | Spec only (`conflict-autofix`): ported with its first code slice.                 |
 | #52         | adapted | #107 | `session-per-slice` slice 1.                                                      |
 | #53         | adapted | #62  |                                                                                   |
@@ -49,6 +50,7 @@ Since: 2026-12-13
 | #63         | skipped |      | Spec only (`evidence-based-recommendations`): ported with its first code slice.   |
 | #65         | skipped |      | This repo already has a merge queue.                                              |
 | #66         | adapted | #90  | `template-sync` slice 3.                                                          |
+| #67         | skipped |      | `cross-pr-conflicts` slice 1 already puts the merge helper in its own file.       |
 | #68         | skipped |      | This repo already has a merge queue.                                              |
 | #70         | skipped |      | Its settings were removed again in #74; its hand-off rule ships with #52.         |
 | #71         | skipped |      | Spec only (`model-selection`): ported with its first code slice.                  |

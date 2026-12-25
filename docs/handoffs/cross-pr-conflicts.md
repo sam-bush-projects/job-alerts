@@ -24,7 +24,7 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 ### Slice 2, files in order
 
 1. The two test files: AC-4 and AC-5. They also cover three parts of the spec's Behaviour that no criterion names: a PR that now conflicts with `main` gets a comment saying it was not checked, a pair where one PR contains the other is left out, and a conflict leaves the job green.
-2. `pr-conflicts.ts`: `--all --json`.
+2. `pr-conflicts.ts`: `--all --json`. A JSON key is the bare number for `origin/pr/<n>`, otherwise the ref name; a test pins this. A test also checks that the bin and its imports use only Node built-ins, because CI runs it with no install.
 3. `.github/workflows/pr-conflicts.yml` (new).
 4. Docs: a line in `AGENTS.md` Pull requests, the AC-6 row in `docs/setup.md`, `packages/harness/AGENTS.md`, and the ledger row for #54. The PR closes #82.
 
@@ -44,19 +44,22 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
+| #   | State       | Branch                       | PR  |
+| --- | ----------- | ---------------------------- | --- |
+| 1   | in review   | claude/project-thread-1m5wvs |     |
+| 2   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/cross-pr-conflicts.md`, in a new session or the same thread, once the PR with the spec and this file has merged.
+Start line: `Build slice 2 of docs/specs/cross-pr-conflicts.md`, in a new session, after slice 1 has merged. Issue #82, template PR 54.
 
-Read: the spec and this file.
+Read: the spec, this file, `packages/harness/src/pr-conflicts.ts`, and the template's `.github/workflows/pr-conflicts.yml`.
 
 Lessons:
 
 - `skills.test.ts` reads a backticked path with a slash in a skill as a repo file. Keep refs such as the PR heads inside full commands or code blocks.
+- Slice 2 has 127 bytes left in `AGENTS.md` for its Pull requests line.
+- `merge-tree.ts` came with slice 1 although it is a helper: it is about 40 lines, dev-only, and #86 needs it too.
+- `git merge-tree` prints a path with special characters quoted (`core.quotePath`), so the escaping of `|` in slice 2 works on that quoted form.

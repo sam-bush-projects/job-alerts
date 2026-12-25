@@ -91,7 +91,7 @@ MVP specs, in rough build order. Write a spec just before you build the feature,
 | [`agent-commits`](agent-commits.md)                   | Foundations | retro, harness            | approved (AC-5 pending after merge)                                            |
 | [`pre-push-review`](pre-push-review.md)               | Foundations | harness                   | approved (AC-10 pending after merge)                                           |
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness                   | approved (AC-5 pending after merge)                                            |
-| [`cross-pr-conflicts`](cross-pr-conflicts.md)         | Foundations | harness                   | approved                                                                       |
+| [`cross-pr-conflicts`](cross-pr-conflicts.md)         | Foundations | harness                   | approved (slice 1 of 2 done)                                                   |
 | [`context-budget`](context-budget.md)                 | Foundations | harness                   | approved (slice 1 of 3 done)                                                   |
 | [`vertical-slices`](vertical-slices.md)               | Foundations | harness, retro            | approved                                                                       |
 | [`slice-sizing`](slice-sizing.md)                     | Foundations | harness                   | implemented                                                                    |
