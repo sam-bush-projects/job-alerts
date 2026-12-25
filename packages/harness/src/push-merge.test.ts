@@ -16,13 +16,14 @@ type Gone = 'edit' | 'delete' | 'rename';
 interface Setup {
   both?: string[]; // changed on both sides, so they conflict
   gone?: [Gone, Gone]; // what the PR, then main, does to gone.md
+  splitCi?: boolean; // each side changes its own end of ci.yml, so it merges cleanly
   mainOnly?: string[]; // only main changes these (and always f.md), so they merge cleanly
 }
 // Only gone.md is this long, so git pairs no other file with it as a rename.
 const LINES = '\nb\nc\nd\ne\nf\ng\nh';
 
 /** A checkout of a PR with `git merge origin/main` in progress and conflicted. */
-function merging({ both = ['index.md'], gone, mainOnly = [] }: Setup = {}) {
+function merging({ both = ['index.md'], gone, splitCi, mainOnly = [] }: Setup = {}) {
   const [origin, dir, bin] = [temp(), temp(), temp()];
   const write = (name: string, text: string) => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -44,12 +45,16 @@ function merging({ both = ['index.md'], gone, mainOnly = [] }: Setup = {}) {
       }
       if (how === 'edit') write('gone.md', 'edited');
     };
+    const ci = (top: string, end: string) => splitCi && write(CI, `${top}${LINES}\n${end}`);
+    ci('a', 'z');
     commit([...both, ...mainOnly, 'gone.md', 'keep.md'], 'base');
     git('switch', '-q', '-c', BRANCH);
     change(gone?.[0]);
+    ci('pr', 'z');
     commit([...both, 'pr.md'], 'pr');
     git('switch', '-q', 'main');
     change(gone?.[1]);
+    ci('a', 'main');
     commit([...both, ...mainOnly], 'main');
   });
   const sha = (...args: string[]) => git(...args).trim();
@@ -177,6 +182,11 @@ const REFUSED: Refusal[] = [
     ...file(CI, /ci\.yml.*workflow/),
     name: "a workflow resolved to main's version",
     prepare: staged(CI, 'main'),
+  },
+  {
+    name: 'a workflow changed on both sides that merges cleanly',
+    reason: /ci\.yml.*workflow/,
+    setup: { splitCi: true },
   },
   gone('edit', 'delete'),
   gone('delete', 'edit'),
