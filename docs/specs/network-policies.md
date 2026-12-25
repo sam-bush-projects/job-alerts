@@ -92,7 +92,7 @@ To undo, leaving the worker's policy in place: `kubectl delete -f deploy/k8s/net
 | --- | ---------------------------- | --------------------------------------------------------------------------------------------------------- | --------------- |
 | 1   | AC-1, AC-2, AC-3, AC-4, AC-5 | Walking skeleton: the five policies in the Kustomization, their checks and the runbook, then a live check | 380             |
 
-One slice, because default deny without the allow rules takes the site down. It is stacked on PR 134 and merges after it, because default deny without the worker's policy would cut the worker off.
+One slice, because default deny without the allow rules takes the site down. It builds on PR 134, because default deny without the worker's policy would cut the worker off.
 
 ## Open questions
 
@@ -104,6 +104,6 @@ Sam approved the spec on 2026-12-25 with the defaults.
 
 ## Dependencies
 
-- [`worker-egress`](worker-egress.md) (PR 134, approved, not merged): must merge and be applied first. Slice 1 also edits its Out item, so the PR touches two specs and `pnpm slice:size` exits 1. Approving this spec accepts that.
+- [`worker-egress`](worker-egress.md) (PR 134, merged 2026-12-25): must be applied on the cluster first. Slice 1 also edits its Out item, so the PR touches two specs and `pnpm slice:size` exits 1. Approving this spec accepts that.
 - [`kubernetes-deploy`](kubernetes-deploy.md): the manifests, labels and runbook this adds to.
 - [`auth-magic-link`](auth-magic-link.md): the per-IP sign-in limit that relies on `X-Forwarded-For`.

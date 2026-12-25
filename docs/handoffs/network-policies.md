@@ -6,7 +6,7 @@ spec: docs/specs/network-policies.md
 
 ## Plan
 
-Approved 2026-12-25 by Sam, together with the spec: one pull request, stacked on PR 134 (`worker-egress`). Answers: all three defaults. No `planner` run: the spec already holds the whole design.
+Approved 2026-12-25 by Sam, together with the spec: one pull request, on top of PR 134 (`worker-egress`). Answers: all three defaults. No `planner` run: the spec already holds the whole design.
 
 Files in order:
 

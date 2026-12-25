@@ -270,7 +270,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
 
    Both rollouts finish, `healthz` prints `200`, the sign-in email arrives within 5 minutes and the Job logs `Migrations applied.`
 
-5. To undo, which leaves the worker's policy in place:
+5. To undo, which leaves the worker's policy in place (new connections can fail for a moment while it runs):
 
    ```bash
    kubectl delete -f deploy/k8s/network-policies.yaml
