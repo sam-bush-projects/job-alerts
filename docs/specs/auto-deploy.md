@@ -1,0 +1,130 @@
+---
+status: approved # draft | approved | implemented | superseded
+phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
+packages: [harness, db]
+---
+
+# Automatic deploys
+
+## Problem
+
+A merge to `main` publishes new images, but Sam must run the migration Job and the rollout by hand on the cluster. The Postgres and Redis manifests exist only as a file on the control node, so the cluster can't be rebuilt from the repo. Sam asked on 2026-12-25 for deploys after each merge, like the Portfolio site, and for that setup to be saved here. Each deploy waits for one click from Sam (open question 1). This extends the plan's Hosting row (`job-notification-app-project-plan.md`), and replaces "applying stays a human step" in `kubernetes-deploy`.
+
+## Scope
+
+**In:**
+
+- In `.github/workflows/images.yml`, on pushes to `main`: a `changed` job that finds out whether anything needs deploying, and a `deploy` job that waits for approval after both images are published.
+- `deploy/k8s/deploy.sh`, which the job runs: migrate, apply, wait, check. A human can run the same script on the control node.
+- `deploy/k8s/deployer.yaml`: a ServiceAccount for CI that can change only what a deploy needs, in namespace `job-alerts` only.
+- `deploy/k8s/data/`: the Postgres and Redis manifests that run on the cluster today, applied by a human.
+- `deploy/k8s/namespace.yaml` gains the Pod Security label `enforce: baseline`, and `worker.yaml` gains `minReadySeconds`.
+- Runbook changes in `deploy/k8s/README.md` and rows in `docs/setup.md`.
+- A change to the `guardrails` spec, in slice 1: its AC-4 and test let workflows use only `GITHUB_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`. They will also allow the three deploy secrets, in `images.yml` only, and its text "There is no production yet" goes.
+- `guard-merge` denies approving a deployment and changing the `production` environment, and `AGENTS.md` Boundaries say that agents never do either.
+- Texts this makes false, in slice 1: the undo steps for the NetworkPolicies in the runbook (see What CI may do); the `kubectl apply -k` in its missing-variable check, which would replace the approved images with `:main`; "applying is a human step" in `AGENTS.md`, `deploy/k8s/README.md` and `deploy/k8s/jobs/migrate.yaml`; "nothing here touches the cluster" in `images.yml`; the migration rules in `packages/db/AGENTS.md` (see Migrations); the runbook section "Roll out a new image"; the Out item and the Migrations paragraph of `kubernetes-deploy`; the `kubectl apply -k` step in `watch-dashboard` AC-23; and the plan's Hosting row. Slice 3 updates the Out item "Manifests for Postgres and Redis" of `network-policies`.
+
+**Out (and where it goes instead):**
+
+- Database backups: a later spec. Today the data is on one node's disk, and deleting the volume claim deletes it.
+- Deploying `apps/web`: `watch-dashboard` slice 6. The web image needs its tag and rollout wait in `deploy.sh`, its object names in `deployer.yaml` and `apps/web` as a counted path. Whichever of the two slices merges second adds them. Slice 1 here writes that into `docs/handoffs/watch-dashboard.md`, and AC-2, AC-3 and AC-6 fail if one is missing.
+- Automatic rollback: not planned. A failed rollout leaves the old pods running (see Behaviour).
+- Undoing a migration: not planned. Fix it with a new migration.
+- Creating or changing the app's Secrets from CI: not planned. They stay a human step, so CI holds no Resend key or database password.
+- Argo CD or Flux: not planned.
+
+## Behaviour
+
+**When it runs.** The `deploy` job needs `changed` and both `publish` jobs, runs only on `push` to `main`, and uses the GitHub environment `production`, which only `main` may use.
+
+**Approval.** Sam is the required reviewer of `production`. GitHub holds the job and its secrets until Sam opens the run and clicks **Approve and deploy**. Sam merges most pull requests, so the environment must not prevent self-review. A deploy that isn't approved within 30 days fails and changes nothing. To make deploys fully automatic later, Sam removes the reviewer; no code changes.
+
+**Several merges.** A waiting deploy must not hold up publishing, so the workflow no longer shares one concurrency group for all pushes to `main`. Each push gets its own group, and the jobs get one each: `publish` per image, and `deploy`. Neither cancels a job that is running. GitHub keeps at most one job pending per group and drops the older one, so waiting deploys may be combined into the newest. GitHub doesn't document whether a job that waits for approval holds its group. If it does, Sam approves or rejects the older deploy before the newer one asks; both orders are safe (see Never backwards).
+
+**Reaching the cluster.** As in the Portfolio repository: the job joins the tailnet with `tailscale/github-action` as `tag:ci`, then uses a kubeconfig for `https://k8s.samuelbush.me:6443`. The secrets are `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` and `KUBECONFIG`, stored in the `production` environment. The Tailscale action is pinned to a full commit SHA, because it runs next to the cluster credentials. The kubeconfig file is removed at the end, also after a failure.
+
+**Skipping.** Most merges here change only docs or tests, and must not ask for a click. The `changed` job reads the repository's deployments to `production` from the GitHub API. It prints `nothing to deploy`, and `deploy` is skipped, only if the newest deployment succeeded and no commit since then touched a file that reaches an image or a manifest. It looks at each commit, not at the difference between the two ends, so a change and its quick revert still count. If the newest one failed, was rejected or is still open, the next merge of any kind asks again. That includes a merge that reverts the failed change: its files equal the last success, but the cluster may already run the failed version. If there is no deployment, its commit is unknown, or the API call fails, it deploys. The paths that count are `.github/workflows/images.yml`, `Dockerfile`, `.dockerignore`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/api`, `apps/worker`, `packages/db`, `packages/shared` and `deploy/k8s`, without `*.md`, `*.test.ts`, `deploy/k8s/data/` and `deployer.yaml`. The jobs check out the full history, because they compare commits.
+
+**Never backwards.** Images are tagged with the full commit SHA, which has 64 characters here, because this repository uses SHA-256. Each run deploys its own commit, so Sam approves exactly what goes live. If a Deployment already runs an image tagged with a later commit, `deploy.sh` prints `a newer commit is already deployed`, changes nothing and exits 1, so the run doesn't count as a successful deploy. If a tag is a commit this clone doesn't know, it also exits 1 and says to run `git fetch`. To go back, revert the change on `main` and approve that deploy. In an emergency a human runs `kubectl rollout undo`, which lasts until the next approved deploy: don't approve one before the revert has merged.
+
+**Steps.** `deploy.sh` deploys the commit that is checked out. It refuses to run if a file under `deploy/k8s` has uncommitted changes, so manifests and images always match. It stops at the first failure:
+
+1. If the last migration Job failed, stop and name the command that shows its log. A person reads the log and deletes the Job before the next try. (Kubernetes deletes a finished Job after a day.) Otherwise delete the old migration Job and wait up to 60 seconds until its pod is gone, then run it again from the worker image of this commit. With no new migration it changes nothing. It must complete within 270 seconds. The Job's own `activeDeadlineSeconds: 300` ends it soon after, so two migrations never run side by side. A failed Job stops the deploy at once. The script prints the pod's status and the command that shows the log, but not the log itself: this repository's Actions logs are public, and a database error can contain an email address. After a timeout Kubernetes deletes the pod and its log soon, and the message says so.
+2. Apply the Kustomization with both images set to this commit, through a temporary overlay as in Portfolio. This needs only `kubectl`.
+3. Wait for the rollouts, up to 300 seconds for all of them together.
+4. Request `https://jobs.samuelbush.me/healthz` until it answers 200, for up to 60 seconds.
+
+**Failure.** Each Deployment has 2 replicas and replaces a pod only when the new one is ready. If a new version can't start, the old pods keep serving and the job goes red. The worker has no probe, so its Deployment gets `minReadySeconds: 15`: a worker that exits at startup never counts as ready.
+
+**Migrations.** A migration runs as part of the approved deploy, without a step of its own. The human review stays where it is enforced: `migration-review` fails the pull request until a human adds the label. The old pods run against the new schema during a rollout, and after a failed one, so a migration must work with the release running on the cluster. A migration that removes something merges only after the release that stopped using it has deployed, because one deploy can carry several merges. `packages/db/AGENTS.md` gains that rule, and says that only the deploy job runs migrations on the cluster.
+
+**What CI may do.** The Role names each object, so CI can't touch Postgres, Redis, their volumes, Secrets or other namespaces directly:
+
+| Objects                                                                           | Verbs                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------- |
+| Deployments, Services, Ingress, PodDisruptionBudgets and NetworkPolicies, by name | get, patch, and list and watch (Deployments) |
+| Job `job-alerts-migrate`                                                          | get, list, watch, patch, delete              |
+| Jobs (Kubernetes can't limit `create` by name)                                    | create                                       |
+| Pods                                                                              | get, list                                    |
+
+A new kind or name in the Kustomization fails with `Forbidden`. A human applies the updated `deployer.yaml` and creates the new object once, before the merge, because CI may change named objects but not create them. For the same reason, undoing a NetworkPolicy now means removing it from the Kustomization on `main`: if it is only deleted on the cluster, the next deploy fails. `namespace.yaml` leaves the Kustomization, because CI can't manage namespaces. The runbook already applies it on its own.
+
+The ServiceAccount's token is a `kubernetes.io/service-account-token` Secret in `deployer.yaml`, without data: Kubernetes fills it in. It doesn't expire. Deleting that Secret revokes it, and applying the file again makes a new one.
+
+This limits accidents, not a determined attacker. Whoever can create a Job or change a Deployment can run any image and mount any Secret or volume in the namespace. A leaked `KUBECONFIG` therefore exposes the app's keys, both passwords and the whole database. It also gives a way into the home network, because CI may change the NetworkPolicies that block it. The API server is reachable only through the tailnet or the home network, so the token alone isn't enough. The Pod Security label stops such a pod from taking over a node, and with it the rest of the cluster.
+
+Agents may queue their own pull requests in this repository, so the approval is where a person looks before a change reaches the cluster. An agent that uses Sam's GitHub login could approve a deployment through the API, which is why `guard-merge` denies it. Like every hook, that prevents accidents and is not a security boundary.
+
+**Postgres and Redis.** `deploy/k8s/data/` holds its own Kustomization with the manifests from the first deploy, unchanged: names `postgres` and `redis`, labels `app: postgres` and `app: redis` (which `worker-egress` selects), the two volume claims, and passwords from Secret `data-auth`. The deploy job never applies it, so no merge can restart or change the database. The runbook gains the script that creates the passwords and settings.
+
+## Acceptance criteria
+
+Test file: `packages/harness/src/auto-deploy.test.ts`. Tests of the scripts run them with stand-ins for `kubectl`, `curl`, `gh` and `sleep` that record each call, so no test waits in real time or reaches the network.
+
+- **AC-1:** Given `images.yml`, when it is parsed, then `deploy` runs only on `push` to `main`, needs `publish`, has environment `production`, `timeout-minutes: 15` and only `contents: read`, pins the Tailscale action to a 40-character commit SHA, removes the kubeconfig in an `if: always()` step, and checks out with `fetch-depth: 0`. The concurrency group of a push run is unique to its commit, `publish` has one group per image and `deploy` has its own, and none of these cancels a running job. No other job references the environment or its three secrets, and no `run:` line contains `${{ secrets.`.
+- **AC-2:** Given `deploy/k8s/deployer.yaml`, when it is parsed, then it has one ServiceAccount, its token Secret without data, one Role and one RoleBinding in namespace `job-alerts`, and no cluster-wide role or wildcard. Every object the Kustomization renders is covered by name with `get` and `patch`. The Role's rules equal the table in What CI may do exactly, so an extra resource such as `pods/exec`, or a missing verb, fails the test. None names the `postgres` or `redis` Deployments or Services. `namespace.yaml` has `pod-security.kubernetes.io/enforce: baseline` and is not in the Kustomization. `worker.yaml` has `minReadySeconds: 15`.
+- **AC-3:** Given a clean checkout of a commit, when `deploy.sh` runs and every step succeeds, then the calls are, in order: delete the migration Job with `--cascade=foreground`, create it with the worker image of that commit, wait for it, apply the Kustomization with both images at that commit, wait for the rollout of every Deployment the Kustomization renders, request `/healthz`. The script exits 0. Given any of these calls fails, then it exits 1, makes none of the later calls and never prints the migration log. Given uncommitted changes under `deploy/k8s`, then it exits 1 and calls nothing. Given an image tag on either Deployment is a later commit than the checked-out one, then it exits 1, prints `a newer commit is already deployed` and changes nothing. Given a tag that is a commit unknown to the clone, then it exits 1 and names `git fetch`. Given a tag that isn't a 64-character SHA, such as `main`, then it deploys. The test uses a temporary repository made with `git init --object-format=sha256`.
+- **AC-4:** Given the migration Job reports `failed`, when `deploy.sh` runs, then at its next check, 5 seconds later at most, it prints the pod's status and the log command, but no log, and exits 1. It never applies the Kustomization. The same holds for a Job that doesn't complete within 270 seconds, and for an old Job that isn't gone after 60 seconds. Given the last migration Job failed before the run, then it exits 1 with the log command and changes nothing. Given the rollouts take longer than 300 seconds together or `/healthz` doesn't return 200 within 60 seconds, then it exits 1 and names the step that failed. `jobs/migrate.yaml` has `activeDeadlineSeconds: 300`.
+- **AC-5:** Given the human setup below is done, when a pull request that changes the API or worker merges, then the `deploy` job waits and nothing on the cluster changes. After Sam approves it, the job is green, both Deployments run images tagged with the merge commit, and `https://jobs.samuelbush.me/healthz` returns 200. Manual: the job log, and `kubectl -n job-alerts get deploy -o wide`.
+- **AC-6:** Given the newest `production` deployment is commit A and succeeded, when the `changed` job runs for commit B, then it prints `nothing to deploy` and `deploy` is skipped if only docs, tests, `deployer.yaml` or `deploy/k8s/data/` changed between them, and `deploy` runs if a file under a counted path changed. Every app with a Deployment in the Kustomization has its `apps/` folder among the counted paths. `deploy` needs `changed`, which has only `contents: read` and `deployments: read`.
+- **AC-7:** Given commit A deployed and the newer deployment of commit B failed, was rejected or is still open, when `changed` runs for commit C, then `deploy` runs, both when C changes only docs and when C reverts B. Given B never got a deployment, then `deploy` runs if any commit after A touched a counted path, also when C reverts B. `deploy` also runs when there is no deployment, when its commit is unknown, or when the API call fails.
+- **AC-8:** Given the deployed app, when a human runs the command in the runbook that sets the worker to an image tag that doesn't exist, then `kubectl rollout status` times out, the old worker pods stay Running and `/healthz` returns 200. `kubectl rollout undo` restores the worker. Manual, with commands in `deploy/k8s/README.md`.
+- **AC-9:** Given `deploy/k8s/data/`, when it is parsed, then it has one Deployment (1 replica, strategy `Recreate`), Service and volume claim each for Postgres (`postgres:18-alpine`, data at `/var/lib/postgresql`) and Redis (`redis:8-alpine`, `--maxmemory-policy noeviction`, `--appendonly yes`, a password). Passwords come only from Secret `data-auth`, the pod labels match the `worker-egress` rules, and the main Kustomization doesn't include it.
+- **AC-10:** Given the cluster as it runs today, when a human runs `kubectl diff -k deploy/k8s/data`, then it prints nothing and exits 0, so saving the manifests changes nothing on the cluster. Manual.
+
+- **AC-11:** Given a Bash payload, when `guard-merge` runs, then it denies a `gh api` call that posts to `…/actions/runs/<id>/pending_deployments`, one that writes to `…/environments/production` or below it, `gh secret` and `gh variable` `set` and `delete` with `--env production` or `-e production`, and a GraphQL call with `approveDeployments`, `updateEnvironment` or `deleteEnvironment`. It allows reading both. `AGENTS.md` Boundaries say that agents never approve a deployment or change that environment. Test file: `packages/harness/src/hooks.test.ts`.
+
+## Human setup
+
+Done by Sam before slice 1 merges, or the first `deploy` job fails. Exact commands come with that pull request, and each step gets a row in `docs/setup.md`.
+
+1. Apply `deploy/k8s/namespace.yaml` and `deploy/k8s/deployer.yaml` from the control node, and build a kubeconfig from the token Secret (not from `kubectl create token`, which expires after about an hour).
+2. Create a Tailscale OAuth client for `tag:ci`. The tag and its access to the API server exist already, from Portfolio.
+3. Create the GitHub environment `production` in this repository: first limit it to `main` and add Sam as required reviewer, with self-review allowed, and only then add the three secrets.
+
+## Slices
+
+| #   | ACs                           | What ships                                                                                                                                   | Est. core lines |
+| --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-2, AC-3, AC-5, AC-11 | Walking skeleton: after a merge to `main` and Sam's click, CI migrates, rolls out and checks the new version. Agents can't approve a deploy. | 400             |
+| 2   | AC-4, AC-6, AC-7, AC-8        | Merges that change nothing on the cluster don't ask for a click, and each failure has a time limit and a clear message.                      | 300             |
+| 3   | AC-9, AC-10                   | The Postgres and Redis manifests in the repo, with their runbook section.                                                                    | 280             |
+
+Size signs: slice 1 changes more than 4 source files, because the job, its script, its access and the manifests only work together. It also corrects the specs named in Scope, so `pnpm slice:size` exits 1 and Sam must approve that pull request's size. The guard on approvals ships with it, so the approval is never without it. If the plan puts slice 1 above 400 lines, the planner splits off `deployer.yaml` (AC-2) first. Until slice 2 merges, every merge asks for a click.
+
+## Open questions
+
+- [ ] 1. Should a person approve each deploy? Default: **yes, one click from Sam in GitHub per deploy**. Sam approved this spec on 2026-12-25 without choosing here. The project's coordinating agent picked one click, the more cautious option, and told Sam so; it is not Sam's own choice yet. The reason is that agents can queue their own pull requests and the database has no backups yet. The alternative is that every merge deploys by itself: Sam leaves out the required reviewer, and nothing else changes.
+- [x] 2. Should migrations run automatically? **Yes** (Sam, 2026-12-25), because each one was already reviewed by a human before the merge. The alternative is to stop the deploy when a migration is pending, and wait for a human to run the Job.
+- [x] 3. Should CI also apply Postgres and Redis changes, as Portfolio does? **No** (Sam, 2026-12-25). Portfolio's database is rebuilt from git at each start, but this one holds users and watches that exist nowhere else.
+
+Changes after Sam's approval: one click instead of automatic deploys, the `changed` job that asks GitHub instead of the cluster, the guard on approvals (AC-11), and tighter wording in AC-1 to AC-7.
+
+## Dependencies
+
+- `kubernetes-deploy` (implemented): the manifests, images and runbook this builds on. Its "applying stays a human step" and its Out item on Postgres and Redis are replaced by this spec.
+- `worker-egress` (implemented): its policy selects the Postgres and Redis labels, and is one of the objects CI may patch.
+- `network-policies` (approved): its five policies are in the Kustomization, so CI may patch them.
+- `guardrails` (implemented): approving this spec approves the change to its AC-4 (see Scope). `migration-review` is the human check of a migration's SQL.
+- `hooks` (implemented): `guard-merge` gains two denials (AC-11).
+- `watch-dashboard` (approved): slice 6 adds the web image to the deploy.
