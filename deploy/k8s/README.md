@@ -59,7 +59,7 @@ By default Traefik replaces `X-Forwarded-For` with the address of whoever connec
      -H 'content-type: application/json' -d '{"email":"you@example.com"}'
    ```
 
-   Then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). The row must be from just now, with your public address and not one from the pod network:
+   Then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). The row must be from just now, with your public address and not one from the pod network. For IPv6 the row shows your address's /56 network (such as `2001:db8:5:100::`), because the hourly limit counts that:
 
    ```sql
    select created_at, request_ip from sign_in_token order by created_at desc limit 1;
