@@ -1,0 +1,315 @@
+/** docs/specs/auto-deploy.md: deploy/k8s/deploy.sh run in a temp repo, with stand-ins on PATH. */
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse, parseAllDocuments } from 'yaml';
+import { REPO_ROOT } from './agents.ts';
+import { env, makeRepo, removeTemps, temp } from './conflict-autofix-fixture.ts';
+
+type Manifest = {
+  kind: string;
+  metadata: { name: string };
+  spec: { template: { spec: { containers: { image: string }[] } } };
+};
+const read = (file: string) => fs.readFileSync(join(REPO_ROOT, 'deploy/k8s', file), 'utf8');
+const docs = (file: string) => parseAllDocuments(read(file)).map((doc) => doc.toJS() as Manifest);
+const kustomization = parse(read('kustomization.yaml')) as { resources: string[] };
+const deployments = kustomization.resources.flatMap(docs).filter((d) => d.kind === 'Deployment');
+const names = deployments.map((d) => d.metadata.name);
+const repoOf = (image: string) => image.replace(/:[^:/]*$/, '');
+const images = deployments.map((d) => repoOf(d.spec.template.spec.containers[0]!.image));
+const WORKER = 'ghcr.io/sam-bush-projects/job-alerts-worker';
+const SECRET = 'SECRET-LOG someone@example.com';
+const LOG_COMMAND = /kubectl [^\n]*logs job\/job-alerts-migrate/;
+/** The one call that waits for the migration. Slice 4 replaces it with polling. */
+const migrationWait = {
+  label: 'wait',
+  args: [/--for[= ]condition=complete/, /job-alerts-migrate/, /--timeout[= ]270s/],
+};
+const reads = [...names.map((n) => `image:${n}`), 'last-job'];
+const rollouts = names.map((n) => `rollout:${n}`);
+const changing = ['delete', 'create', migrationWait.label, 'apply', ...rollouts, 'healthz'];
+
+// kubectl, curl and sleep: each call records a label for what it does, its argv and its stdin.
+const STAND_IN = String.raw`#!/usr/bin/env bash
+cmd=${'${0##*/}'} argv=("$@") words=() dir= stdin= label=unexpected
+if [[ $cmd == kubectl ]]; then
+  while (($#)); do
+    case $1 in
+      -n | --namespace | -o | --output | -l | --selector | --timeout | --for | --cascade) shift ;;
+      -f | --filename) [[ $2 == - ]] && stdin=1; shift ;;
+      -f- | --filename=-) stdin=1 ;;
+      -k | --kustomize) dir=$2; shift ;;
+      --kustomize=*) dir=${'${1#*=}'} ;;
+      -*) ;;
+      *) words+=("$1") ;;
+    esac
+    shift
+  done
+  kind=${'${words[1]-}'}
+  name=${'${words[*]: -1}'}
+  name=${'${name##*/}'}
+  case "${'${words[0]-}'} ${'${kind%%[/.]*}'}" in
+    'get deploy' | 'get deployment' | 'get deployments') label=image:$name ;;
+    'get job' | 'get jobs') label=last-job ;;
+    'get pod' | 'get pods') label=pods ;;
+    'delete job' | 'delete jobs') label=delete ;;
+    'rollout status') label=rollout:$name ;;
+    create* | wait* | apply* | logs*) label=${'${words[0]}'} ;;
+  esac
+else
+  label=$cmd
+  [[ $cmd == curl ]] && label=healthz
+fi
+{ printf '%s\037' "$label" "$cmd" "${'${argv[@]}'}"; printf '\035'; [[ $stdin ]] && cat; printf '\036'; } >> "$STATE/calls"
+failed=
+if [[ $label == "$FAIL" ]]; then
+  printf x >> "$STATE/failed"
+  (($(wc -c < "$STATE/failed") <= FAIL_TIMES)) && failed=1
+fi
+if [[ $cmd == curl ]]; then
+  code=200
+  [[ $failed ]] && code=503
+  [[ " $* " =~ \ (-w|--write-out) ]] && printf '%s' "$code"
+  [[ $failed && " $* " =~ \ (-[a-zA-Z]*f[a-zA-Z]*|--fail(-with-body)?)\  ]] && exit 22
+  exit 0
+fi
+[[ $failed ]] && { echo "error: $label failed" >&2; exit 1; }
+ignore=
+[[ " ${'${argv[*]}'} " == *' --ignore-not-found'* ]] && ignore=1
+case $label in
+  image:*)
+    if [[ -f $STATE/$label ]]; then cat "$STATE/$label"; elif [[ ! $ignore ]]; then exit 1; fi ;;
+  last-job) [[ -f $STATE/job-failed ]] && printf True ;;
+  delete) [[ $ignore ]] || exit 1 ;;
+  apply)
+    cp "$dir/kustomization.yaml" "$STATE/overlay.yaml" && (cd "$dir" && pwd -P) > "$STATE/overlay-dir" ;;
+  logs) echo '${SECRET}' ;;
+esac
+exit 0
+`;
+
+let template = '';
+let bin = '';
+const sha = { head: '', older: '', newer: '' };
+beforeAll(() => {
+  template = temp();
+  const git = makeRepo(template, () => {});
+  fs.cpSync(join(REPO_ROOT, 'deploy/k8s'), join(template, 'deploy/k8s'), { recursive: true });
+  git('add', 'deploy');
+  git('commit', '-q', '--no-verify', '-m', 'deploy');
+  git('commit', '-q', '--no-verify', '--allow-empty', '-m', 'newer');
+  git('switch', '-q', '--detach', 'HEAD^');
+  const rev = (ref: string) => git('rev-parse', ref).trim();
+  Object.assign(sha, { head: rev('HEAD'), older: rev('HEAD^'), newer: rev('main') });
+  bin = temp();
+  for (const name of ['kubectl', 'curl', 'sleep']) {
+    fs.writeFileSync(join(bin, name), STAND_IN, { mode: 0o755 });
+  }
+});
+afterAll(removeTemps);
+
+type Options = {
+  /** Image tag per Deployment, instead of an older commit. `null`: it doesn't exist. */
+  tags?: Record<string, string | null>;
+  fail?: string;
+  failTimes?: number;
+  jobFailed?: boolean;
+  dirty?: string[];
+};
+
+/** Copies the repo, runs deploy.sh from another directory and returns what it did. */
+function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }: Options = {}) {
+  const root = fs.realpathSync(temp());
+  const state = temp();
+  fs.cpSync(template, root, { recursive: true });
+  for (const file of dirty) fs.appendFileSync(join(root, file), '# edited\n');
+  names.forEach((name, i) => {
+    const tag = name in tags ? tags[name] : sha.older;
+    if (tag) fs.writeFileSync(join(state, `image:${name}`), `${images[i]}:${tag}`);
+  });
+  if (jobFailed) fs.writeFileSync(join(state, 'job-failed'), '');
+  const tree = () => [
+    spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: root, env }).stdout.toString(),
+    ...fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => !/^\.git/.test(f)),
+  ];
+  const before = tree().sort();
+  const res = spawnSync('bash', [join(root, 'deploy/k8s/deploy.sh')], {
+    cwd: state,
+    encoding: 'utf8',
+    input: '',
+    timeout: 5000,
+    env: {
+      ...env,
+      PATH: `${bin}:${env.PATH}`,
+      STATE: state,
+      FAIL: fail,
+      FAIL_TIMES: String(failTimes),
+    },
+  });
+  const output = res.stdout + res.stderr;
+  const file = (name: string) =>
+    fs.existsSync(join(state, name)) ? fs.readFileSync(join(state, name), 'utf8') : '';
+  const calls = file('calls')
+    .split('\x1e')
+    .filter(Boolean)
+    .map((record) => {
+      const [head = '', stdin = ''] = record.split('\x1d');
+      const [label = '', cmd = '', ...args] = head.split('\x1f').slice(0, -1);
+      return { label, cmd, args, stdin };
+    });
+  const labels = calls.map((c) => c.label);
+  const overlayDir = file('overlay-dir').trim();
+
+  // What holds for every run.
+  expect(labels, output).not.toContain('unexpected');
+  expect(labels, 'the migration log is never read').not.toContain('logs');
+  expect(output).not.toContain(SECRET);
+  for (const { label, cmd, args } of calls) {
+    if (cmd !== 'kubectl' || label === 'apply') continue;
+    expect(args.join(' '), label).toMatch(/(^| )(-n ?|--namespace[= ])job-alerts( |$)/);
+  }
+  expect(tree().sort(), 'nothing is left in the working tree').toEqual(before);
+  if (overlayDir) expect(fs.existsSync(overlayDir), 'the overlay is removed').toBe(false);
+
+  const changes = labels.filter((label) => changing.includes(label));
+  const call = (label: string) => calls.find((c) => c.label === label)!;
+  const overlay = file('overlay.yaml');
+  return { status: res.status, output, calls, labels, changes, call, root, overlay, overlayDir };
+}
+
+function expectArgs(call: { args: string[] }, ...patterns: RegExp[]) {
+  for (const pattern of patterns) expect(call.args.join(' ')).toMatch(pattern);
+}
+
+describe('auto-deploy', () => {
+  it('AC-3: the Kustomization lists only plain files, with a Deployment per app', () => {
+    expect(Object.keys(kustomization).sort()).toEqual(['apiVersion', 'kind', 'resources']);
+    for (const file of kustomization.resources) {
+      expect(fs.statSync(join(REPO_ROOT, 'deploy/k8s', file)).isFile(), file).toBe(true);
+    }
+    expect([...names].sort()).toEqual(['job-alerts-api', 'job-alerts-web', 'job-alerts-worker']);
+  });
+
+  it('AC-3: reads first, then migrates, applies, waits for each rollout and checks /healthz', () => {
+    const run = deploy();
+    expect(run.status, run.output).toBe(0);
+    const first = run.labels.indexOf('delete');
+    expect(run.labels.slice(0, first).sort()).toEqual([...reads].sort());
+    const after = run.labels.slice(first);
+    expect(after.slice(0, 4)).toEqual(changing.slice(0, 4));
+    expect(after.slice(4, -1).sort()).toEqual([...rollouts].sort());
+    expect(after.at(-1)).toBe('healthz');
+    for (const name of names) {
+      expectArgs(run.call(`image:${name}`), /--ignore-not-found/, /jsonpath=.*image/);
+    }
+    expectArgs(
+      run.call('last-job'),
+      /job-alerts-migrate/,
+      /--ignore-not-found/,
+      /jsonpath=.*Failed/,
+    );
+    expectArgs(
+      run.call('delete'),
+      /job-alerts-migrate/,
+      /--ignore-not-found/,
+      /--cascade[= ]foreground/,
+      /--timeout[= ]60s/,
+    );
+    expect(run.call('delete').args.join(' ')).not.toMatch(/--wait[= ]false/);
+    expectArgs(run.call(migrationWait.label), ...migrationWait.args);
+    expectArgs(run.call('healthz'), /https:\/\/jobs\.samuelbush\.me\/healthz/);
+  });
+
+  it('AC-3: creates the Job and applies the Kustomization at the checked-out commit', () => {
+    const run = deploy();
+    expect(sha.head).toHaveLength(64);
+    const job = docs('jobs/migrate.yaml')[0]!;
+    job.spec.template.spec.containers[0]!.image = `${WORKER}:${sha.head}`;
+    expect(parse(run.call('create')?.stdin ?? ''), run.output).toMatchObject(job);
+    expect(run.overlay, run.output).not.toBe('');
+    const overlay = parse(run.overlay) as {
+      resources: string[];
+      images: { name: string; newTag: unknown }[];
+    };
+    expect(overlay.resources).toHaveLength(1);
+    expect(overlay.resources[0]).not.toMatch(/^\//);
+    expect(resolve(run.overlayDir, overlay.resources[0]!)).toBe(join(run.root, 'deploy/k8s'));
+    expect([...overlay.images].sort((a, b) => a.name.localeCompare(b.name))).toEqual(
+      [...images].sort().map((name) => ({ name, newTag: sha.head })),
+    );
+  });
+
+  it.each(reads)('AC-3: a failing read (%s) exits 1 and changes nothing', (fail) => {
+    const run = deploy({ fail });
+    expect(run.status, run.output).toBe(1);
+    expect(run.changes).toEqual([]);
+  });
+
+  it.each(changing)('AC-3: a failing %s exits 1 and makes no later call', (fail) => {
+    const run = deploy({ fail });
+    expect(run.status, run.output).toBe(1);
+    expect(run.changes.at(-1), run.output).toBe(fail);
+    expect(run.changes.slice(0, run.changes.indexOf(fail))).not.toContain(fail);
+    if (fail === migrationWait.label) expect(run.output).toMatch(LOG_COMMAND);
+    if (fail !== 'healthz') return;
+    const slept = run.calls.filter((c) => c.label === 'sleep');
+    const seconds = slept.reduce((total, c) => total + Number(c.args[0]), 0);
+    expect(seconds, 'retries for 60 seconds').toBeGreaterThanOrEqual(50);
+    expect(seconds).toBeLessThanOrEqual(60);
+  });
+
+  it('AC-3: retries /healthz until it answers 200', () => {
+    const run = deploy({ fail: 'healthz', failTimes: 3 });
+    expect(run.status, run.output).toBe(0);
+    expect(run.labels.filter((label) => label === 'healthz')).toHaveLength(4);
+  });
+
+  it('AC-3: uncommitted changes outside deploy/k8s do not stop the deploy', () => {
+    const run = deploy({ dirty: ['f.md', 'deploy/untracked.md'] });
+    expect(run.status, run.output).toBe(0);
+  });
+
+  it.each(['deploy/k8s/api.yaml', 'deploy/k8s/extra.yaml'])(
+    'AC-3: uncommitted changes (%s) exit 1 and call nothing',
+    (file) => {
+      const run = deploy({ dirty: [file] });
+      expect(run.status, run.output).toBe(1);
+      expect(run.calls).toEqual([]);
+      expect(run.output).toMatch(/uncommitted/i);
+      expect(run.output).toContain('deploy/k8s');
+    },
+  );
+
+  const newer = /a newer commit is already deployed/;
+  const refusals: [string, () => Options, RegExp][] = [
+    ['a failed last migration Job', () => ({ jobFailed: true }), LOG_COMMAND],
+    ...names.map((name): [string, () => Options, RegExp] => [
+      `a newer commit on ${name}`,
+      () => ({ tags: { [name]: sha.newer } }),
+      newer,
+    ]),
+    [
+      'a commit unknown to the clone',
+      () => ({ tags: { [names[0]!]: 'a'.repeat(64) } }),
+      /git fetch/,
+    ],
+  ];
+  it.each(refusals)('AC-3: %s exits 1, says so and changes nothing', (_, options, message) => {
+    const run = deploy(options());
+    expect(run.status, run.output).toBe(1);
+    expect(run.output).toMatch(message);
+    expect(run.changes).toEqual([]);
+  });
+
+  it.each([
+    ['the same commit', () => sha.head],
+    ['the tag main', () => 'main'],
+    ['no Deployment yet', () => null],
+  ])('AC-3: deploys over %s (an older commit is the default case)', (_, tag) => {
+    const run = deploy({ tags: Object.fromEntries(names.map((name) => [name, tag()])) });
+    expect(run.status, run.output).toBe(0);
+    expect(run.changes).toHaveLength(changing.length);
+  });
+});

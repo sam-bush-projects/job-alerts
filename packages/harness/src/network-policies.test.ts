@@ -160,10 +160,33 @@ describe('network-policies', () => {
       'api:job-alerts-api:80 postgres:postgres:5432 redis:redis:6379',
       'kubectl -n job-alerts rollout restart deploy/job-alerts-api deploy/job-alerts-worker',
       'https://jobs.samuelbush.me/auth/sign-in',
-      'kubectl apply -f deploy/k8s/jobs/migrate.yaml',
       'kubectl delete -f deploy/k8s/network-policies.yaml',
     ]) {
       expect(readme).toContain(command);
+    }
+  });
+
+  it('AC-5: the migration Job runs the image of the worker Deployment (text check only)', () => {
+    const texts = {
+      'deploy/k8s/README.md': read('deploy/k8s/README.md')
+        .split(/^## /m)
+        .find((section) => section.startsWith('Network policies\n')),
+      'docs/specs/network-policies.md': /The commands for AC-5:\s*```bash\n(.*?)```/s.exec(
+        read('docs/specs/network-policies.md'),
+      )?.[1],
+    };
+    for (const [file, text = ''] of Object.entries(texts)) {
+      const commands = text.replace(/\\\n\s*/g, '');
+      expect(commands, file).not.toContain('kubectl apply -f deploy/k8s/jobs/migrate.yaml');
+      expect(commands, file).toMatch(
+        /kubectl -n job-alerts get deploy job-alerts-worker -o jsonpath=/,
+      );
+      const create = commands
+        .split('\n')
+        .find((line) => line.includes('deploy/k8s/jobs/migrate.yaml') && /\bsed\b/.test(line));
+      expect(create, `${file} pipes the Job through sed`).toMatch(
+        /\| *kubectl (-n job-alerts )?(apply|create) -f -/,
+      );
     }
   });
 });
