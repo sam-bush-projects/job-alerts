@@ -694,6 +694,28 @@ describe('watch-dashboard', () => {
     },
   );
 
+  it.each<[string, (item: HTMLElement) => HTMLElement | null]>([
+    ['moved to the add form', () => field('Careers page URL')],
+    ['moved to that watch’s "Pause"', (item) => button(item, 'Pause')],
+    ['nowhere', () => null],
+  ])('AC-16: a slow save with focus %s steals it from no control', async (_where, target) => {
+    const { api, items } = await openAtNow([tagged()]);
+    const item = items[0]!;
+    const answer = Promise.withResolvers<Response>();
+    api.change = () => answer.promise;
+    await press(button(item, 'Edit'));
+    await press(button(item, 'Save'));
+
+    const moved = target(item);
+    if (moved) moved.focus();
+    else (document.activeElement as HTMLElement).blur();
+    answer.resolve(Response.json(tagged()));
+    await tick();
+
+    expect(within(item).queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(moved ?? button(item, 'Edit'));
+  });
+
   it('AC-17: pauses, one request at a time, then resumes', async () => {
     const working = checked(1);
     const paused = { ...working, paused: true };

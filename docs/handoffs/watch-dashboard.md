@@ -21,6 +21,11 @@ Approved 2026-12-23 by Sam, before handoffs existed. Slices 1 to 3 were built fr
 
 - `web` stage in the `Dockerfile`, `images.yml`, `deploy/k8s/web.yaml`, the PodDisruptionBudget and the Ingress paths.
 - Update the wording in `watch-management` and `kubernetes-deploy`, and the plan's Hosting row, as the spec says.
+- Image: `output: 'standalone'` in `next.config.ts`. Build on `--platform=$BUILDPLATFORM`, because `next build` under QEMU is slow and its output is JavaScript. The final stage is uid 10001, runs `node server.js` in `/app/apps/web` and needs `.next/static` copied beside the standalone output. Next's own image optimizer stays off, because its native library would be for the build machine.
+- `web.yaml` sets `HOSTNAME=0.0.0.0` and `PORT=3000`: Kubernetes sets `HOSTNAME` to the pod name, and `server.js` listens on it.
+- The Ingress stays in `api.yaml` under its current name, so applying changes it in place.
+- `deploy/k8s/README.md` gains web (images, rollout, pinning, public access), and `docs/setup.md` the new public GHCR package and the pending AC-23.
+- Focus fix from slice 5's review, added by Sam's go-ahead on 2026-12-25: after a save, focus moves to "Edit" only if it was still in that watch's edit form or nowhere (`document.body`). If the user has moved to any other control, focus stays there. A regression test in `dashboard.test.tsx`, named after AC-16.
 
 **Answers:** web runs in the cluster. No `@hookform/resolvers`: the shared Zod schema runs in the submit handler. Slice 6 may touch more than one spec, so `pnpm slice:size` exits 1; Sam accepted that.
 
@@ -28,25 +33,25 @@ Approved 2026-12-23 by Sam, before handoffs existed. Slices 1 to 3 were built fr
 
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | merged      | claude/project-thread-qxr4wu | #100 |
-| 2   | merged      | claude/project-thread-qxr4wu | #104 |
-| 3   | merged      | claude/project-thread-qxr4wu | #106 |
-| 4   | merged      | claude/project-thread-qxr4wu | #109 |
-| 5   | in review   | claude/project-thread-arz7y1 |      |
-| 6   | not started |                              |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-qxr4wu | #100 |
+| 2   | merged    | claude/project-thread-qxr4wu | #104 |
+| 3   | merged    | claude/project-thread-qxr4wu | #106 |
+| 4   | merged    | claude/project-thread-qxr4wu | #109 |
+| 5   | merged    | claude/project-thread-arz7y1 | #116 |
+| 6   | in review | claude/project-thread-1ndng3 |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 6 of docs/specs/watch-dashboard.md`, in a new session, once slice 5's PR has merged.
+Every slice is built. No start line.
 
-Read: the spec (One host for web and API, AC-20 to AC-23, and Dependencies for the `kubernetes-deploy` wording), this file, `docs/specs/kubernetes-deploy.md`, `deploy/k8s/` and `packages/harness/src/deploy.test.ts`.
+After slice 6's PR has merged and Sam has deployed it: record AC-23 (date, commands, result) in the spec, set the spec to `implemented`, and remove its row in `docs/setup.md`.
 
 Lessons:
 
-- Tests count towards the size and take about half of a slice. Ask the `test-writer` for tables and reused helpers.
-- Moving existing code to a new file counts twice. Slice 5 kept `WatchItem` in `dashboard.tsx` to stay under the cap.
-- The web image needs no secret and no API address: the browser calls the API with relative URLs.
+- `network-policies` (#135) denies every connection in the namespace, so a new workload needs its own policy. Web's is in `web.yaml` and lets Traefik reach port 3000. It wasn't in the plan: #135 merged while this slice was in review.
+- `auto-deploy` still has to add web: its image tag and rollout wait in `deploy.sh`, its object names (NetworkPolicy included) in `deployer.yaml`, and `apps/web` as a counted path.
+- `FROM --platform=…` on a local stage doesn't change its platform, so the web build starts from `node:26-slim` itself.
