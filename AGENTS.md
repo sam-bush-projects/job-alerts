@@ -153,6 +153,7 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 - `open-pr`: opens the PR, reports its CI state without waiting, and queues its own PR once its checks pass, or hands it to a human.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
 - `retro`: the weekly retro (Learning loop).
+- `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
 
 ## Learning loop
 

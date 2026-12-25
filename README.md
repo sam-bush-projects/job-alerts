@@ -328,7 +328,7 @@ You talk to Claude in plain English at the `>` prompt. It reads files, runs comm
 
 How this repository expects work to flow (details in [AGENTS.md](AGENTS.md)):
 
-1. **Spec first.** Every feature needs an approved spec in `docs/specs/`. Ask Claude to `/write-spec` for a new one; a human (you) reviews it and sets `status: approved`.
+1. **Spec first.** Every feature needs an approved spec in `docs/specs/`. Ask Claude to `/write-spec` for a new one; a human (you) reviews it and sets `status: approved`. For a rough idea, run `/grill-me` first.
 2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, and reviews its own diff. You approve the plan before it builds.
 3. **Open a pull request** with `/open-pr`. CI runs the checks, an AI reviewer posts a comment, and Claude adds its own PR to the merge queue once its checks pass. Changes to its own limits wait for you. Claude never merges directly.
 
