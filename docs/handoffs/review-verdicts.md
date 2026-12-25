@@ -41,7 +41,7 @@ Left out: the template's `README.md` copy steps and `add-package` edit. This rep
 
 - The security review adds a review to about 17 in 40 PRs, which uses Sam's plan.
 - The tests prove what the skill says, not that an agent follows it. AC-5 covers that.
-- The slice changes `.claude/`, `.github/` and `packages/harness/`. Sam asked on 2026-12-25 for PRs to be queued without a further ask once every check is green, so I queue both with `pnpm pr:queue`, unless another `open-pr` step 6 stop applies.
+- The slice changes `.claude/`, `.github/` and `packages/harness/`, so the agent can't queue its PR unless Sam asked for it in the thread that opens it (`open-pr` step 6).
 
 ## Slices
 

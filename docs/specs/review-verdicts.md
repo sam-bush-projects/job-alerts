@@ -58,7 +58,7 @@ It runs after `main` is merged in and before every push, in step 2 and in "Fixin
 1. Run `pnpm review:verdicts` (a stacked slice: `--base <parent branch>`). If the review is not needed, write `not needed` on the PR's `Security review:` line and go on.
 2. If it is required, run `/security-review` from the main session. It diffs against `origin/HEAD`; if that is not set, as in a cloud clone, run `git remote set-head origin main` first. With no HIGH or MEDIUM finding, write `pass`.
 3. A HIGH or MEDIUM finding stops the push. Fix it, then run `pnpm check`, the `reviewer` and `/security-review` again, within the 2 review rounds, or ask the human. Only the human can accept a finding or call it a false alarm; the line is then `accepted by <name>: <finding>`.
-4. After a later fix, run `pnpm review:verdicts --base <last security-reviewed commit>`: the review runs again only if that fix changed a sensitive path.
+4. After a later fix, run `pnpm review:verdicts --base <last security-reviewed commit>`: the review runs again only if a sensitive path changed since that commit. Paths that a merge of `main` brought in count too, which can mean an extra review, never a missed one.
 5. On exit 2, don't push: fix the cause, or ask the human.
 
 ### The rate-limit check
@@ -84,7 +84,7 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
 ## Decisions
 
 - 2026-12-25: Sam approved the spec and its plan with both defaults:
-  - Only the scripts in `packages/harness` count as sensitive. That way 17 of the last 40 merged PRs would have needed the review; with the whole package, 23 of 40. The extra PRs changed only checkers that `pnpm check` runs.
+  - Only the scripts in `packages/harness` count as sensitive. That way 17 of the 40 PRs merged up to #143 would have needed the review; with the whole package, 23 of 40. The extra PRs changed only checkers that `pnpm check` runs.
   - The extractors and the email renderers count, beyond the page fetcher. They handle text from pages we don't control.
 
 ## Dependencies
