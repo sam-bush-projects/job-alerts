@@ -1,0 +1,35 @@
+# Temporary: does GitHub's API create and sign a merge commit in this SHA-256 repository?
+# Removed before the PR (docs/handoffs/conflict-autofix.md, slice 2 plan).
+name: tmp-signing-check
+
+on:
+  push:
+    branches: [claude/project-thread-btjnq5]
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse origin/main) head=$(git rev-parse origin/main^)
+          blob=$(echo "signing check" | git hash-object -w --stdin)
+          git read-tree origin/main
+          git update-index --add --cacheinfo "100644,$blob,docs/signing-check.txt"
+          tree=$(git write-tree)
+          local_sha=$(git -c user.name=t -c user.email=t@example.com commit-tree "$tree" -p "$head" -p "$base" -m "signing check")
+          ref="refs/conflict-autofix/$local_sha"
+          git push -q origin "$local_sha:$ref"
+          trap 'git push -q origin ":$ref" && echo "temporary ref deleted"' EXIT
+          jq -n --arg tree "$tree" --arg head "$head" --arg base "$base" \
+            '{message: "signing check", tree: $tree, parents: [$head, $base]}' |
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/commits" --input - |
+            jq '{sha, tree: .tree.sha, parents: [.parents[].sha], committer: .committer.name, verified: .verification.verified, reason: .verification.reason}'
