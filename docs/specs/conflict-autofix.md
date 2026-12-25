@@ -84,12 +84,13 @@ Test file: `packages/harness/src/conflict-autofix.test.ts` (override per criteri
 
 ## Slices
 
-| #   | ACs                    | What ships                                                                                                                                | Est. core lines |
-| --- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-1, AC-2, AC-3       | Walking skeleton: each merge starts the workflow, which lists the PRs that now conflict in its summary. No PR is changed.                 | 360             |
-| 2   | AC-4, AC-5, AC-6, AC-7 | Claude resolves each listed PR and pushes a signed merge commit that the PR review accepts. It stays off: the variable isn't set yet.     | 400             |
-| 3   | AC-8, AC-9, AC-10      | The label and comment when Claude can't, the docs and the live test. The maintainer turns it on after this slice, which closes issue #86. | 300             |
-| 4   | AC-11, AC-12           | A spec index that rarely conflicts, checked by `pnpm check` (issue #112). Independent of the others, so it can be built at any time.      | 200             |
+| #   | ACs               | What ships                                                                                                                                         | Est. core lines |
+| --- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-2, AC-3  | Walking skeleton: each merge starts the workflow, which lists the PRs that now conflict in its summary. No PR is changed.                          | 360             |
+| 2   | AC-4, AC-5        | `push-merge.sh`: checks a resolved merge and pushes it as a signed commit. Nothing calls it until slice 5.                                         | 400             |
+| 3   | AC-8, AC-9, AC-10 | The label and comment when Claude can't, the docs and the live test. The maintainer turns it on after this slice, which closes issue #86.          | 300             |
+| 4   | AC-11, AC-12      | A spec index that rarely conflicts, checked by `pnpm check` (issue #112). Independent of the others, so it can be built at any time.               | 200             |
+| 5   | AC-6, AC-7        | Claude resolves each listed PR, and the PR review accepts the push. Built after slice 2, before slice 3. It stays off: the variable isn't set yet. | 300             |
 
 ## Decisions
 
@@ -100,6 +101,9 @@ Approved by the maintainer on 2026-12-25, with the slice 1 plan and these answer
 - Drafts are skipped, because an agent is usually mid-fix. A manual run with `pr` does fix one.
 - An agent may queue its own PR after an autofix, once every check has passed and it has read the resolution.
 - The spec index goes in slug order. It loses the "rough build order", which the Phase column still shows in part.
+- 2026-12-25 (with the slice 2 plan): the first slice 2 is split in two, because Portfolio's version of it came out at 549 core lines with less in it. Slice 5 is the second half. The criteria don't change.
+- 2026-12-25 (checked before slice 2): GitHub's API creates and signs a two-parent merge commit in this SHA-256 repo. A temporary workflow made one with the job token, and GitHub answered `verified: true` (https://github.com/sam-bush-projects/job-alerts/actions/runs/51858876178). AC-10 checks the same for the Claude app.
+- 2026-12-25 (with the slice 2 plan): `push-merge.sh` saves its last refusal in `<its own path>.reason`, starting with `GitHub: ` if GitHub refused. Slice 3's last step reads it, so a problem on GitHub's side doesn't label the PR.
 
 ## Dependencies
 
