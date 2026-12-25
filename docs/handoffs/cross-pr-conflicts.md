@@ -44,18 +44,16 @@ First, a docs PR with the spec, its index row and this file. Then one PR per sli
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-1m5wvs | #121 |
-| 2   | in review | claude/project-thread-r3eai2 | #122 |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-1m5wvs | #121 |
+| 2   | merged | claude/project-thread-r3eai2 | #122 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: none, every slice is built. After slice 2 merges, run AC-6 (the live procedure in the spec), record it there, remove its row in `docs/setup.md`, and set the spec and its index row to `implemented`.
-
-Read: the spec and `.github/workflows/pr-conflicts.yml`.
+Start line: none. Every slice is merged, AC-6 is recorded in the spec, and the spec is `implemented`.
 
 Lessons:
 
