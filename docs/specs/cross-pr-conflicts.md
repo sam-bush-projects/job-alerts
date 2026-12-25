@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -93,4 +93,10 @@ Approved by the maintainer on 2026-12-25, with the plan for both slices and thes
 
 ## Live procedure results
 
-Filled in after slice 2 merges: date, command, result, link.
+AC-6, done 2026-12-25 in a cloud thread, on `main` at `3f09d9d`, with three draft PRs:
+
+- #123 and #124 add different text to `docs/scratch/conflict-check.md`; #125 adds `docs/scratch/other-file.md`.
+- #123 and #124 each got one comment, naming the other PR and `docs/scratch/conflict-check.md` (https://github.com/sam-bush-projects/job-alerts/pull/123#issuecomment-8055987915, https://github.com/sam-bush-projects/job-alerts/pull/124#issuecomment-8055987601). #125 got none.
+- #123 closed: the comment on #124 was edited to `No conflicts with other open PRs.` within 20 seconds.
+- The three `opened` runs started within two seconds of each other. Every run finished as `success`; none was cancelled.
+- All three PRs are closed, unmerged. The cloud thread's git access refused to delete the branches (HTTP 403), so deleting `scratch/pr-conflicts-1`, `-2` and `-3` is a human step.
