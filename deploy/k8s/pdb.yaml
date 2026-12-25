@@ -22,3 +22,15 @@ spec:
     matchLabels:
       app.kubernetes.io/name: job-alerts
       app.kubernetes.io/component: api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: job-alerts-web
+  namespace: job-alerts
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: web

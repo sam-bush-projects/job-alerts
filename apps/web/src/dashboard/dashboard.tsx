@@ -187,7 +187,12 @@ function WatchItem({ watch, loadedAt, onResult }: WatchItemProps) {
           busy={busy}
           describedBy={id}
           onSave={async (patch) => {
-            if (await send(patch)) close(editButton.current);
+            if (!(await send(patch))) return;
+            // A slow save must not pull focus from a control the user has moved to since.
+            const focused = document.activeElement;
+            const form = item.current?.querySelector('form');
+            if (focused === document.body || form?.contains(focused)) close(editButton.current);
+            else setPanel(null);
           }}
           onCancel={() => close(editButton.current)}
         />

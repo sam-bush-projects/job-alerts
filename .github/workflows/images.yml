@@ -1,5 +1,5 @@
-# Builds the api and worker images, and publishes them to GHCR from main
-# (docs/specs/kubernetes-deploy.md). Nothing here touches the cluster.
+# Builds the api, web and worker images, and publishes them to GHCR from main
+# (docs/specs/kubernetes-deploy.md, docs/specs/watch-dashboard.md). Nothing here touches the cluster.
 name: Images
 
 on:
@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        target: [api, worker]
+        target: [api, web, worker]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
@@ -46,7 +46,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        target: [api, worker]
+        target: [api, web, worker]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
