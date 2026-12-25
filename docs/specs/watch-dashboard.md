@@ -173,10 +173,10 @@ None open. Sam approved the spec on 2026-12-23 with every default below, web in 
 
 ## Live procedure results
 
-- **AC-23:** passed. Sam ran it on 2026-12-25 on the cluster, after #140 merged at 21:50 UTC, with `job-alerts-web` public on GHCR.
+- **AC-23:** passed, except that the 2-minute limit wasn't timed. Sam applied the manifests from `main` with `kubectl apply` and did the browser steps on 2026-12-25, after #140 merged at 21:50 UTC, with `job-alerts-web` public on GHCR.
   - The new Ingress was live about two minutes before the image was published, so `/` answered `no available server` until the pods could pull it. Both web pods were then `1/1`, on two nodes, with 0 restarts.
-  - `/` opens `/sign-in` in a clean browser session (checked again at 23:47 UTC). Sam signed in through the emailed link and landed on `/`.
-  - Sam added `https://securitymetrics.bamboohr.com/careers` with `engineer`. It was checked within about 3 minutes of the sign-in email (the exact time wasn't measured), and its label became "Retrying": BambooHR pages have no schema.org data, so that check fails as expected.
+  - `/` opens `/sign-in` in a clean browser session (checked by the agent with Chromium at 23:47 UTC). Sam signed in through the emailed link and landed on `/`.
+  - Sam added `https://securitymetrics.bamboohr.com/careers` with `engineer`. Its first check finished within about 3 minutes of the sign-in email, a span that includes signing in and adding the watch, and its label became "Retrying": BambooHR pages have no schema.org data, so that check fails as expected.
   - `/healthz` answers `{"status":"ok"}`, and `/watches` without a session answers the API's 401.
   - The unsubscribe link of the alert email from 06:20 UTC opened the API's page, and its button showed "Alerts paused".
 
