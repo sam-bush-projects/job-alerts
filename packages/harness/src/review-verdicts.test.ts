@@ -297,6 +297,8 @@ describe('review-verdicts', () => {
     ['a code block repeats a line', section(...both, '```sh', '## x', `${SECURITY}blocked`, '```')],
     ['a ~~~ block repeats a line', section(...both, '~~~', `${SECURITY}blocked`, '~~~')],
     ['a line starts with inline code', section('```pnpm check``` ok', ...both)],
+    ['a code block opens on a list item', section('- ```sh', '  pnpm check', '  ```', ...both)],
+    ['inline code holds a comment start', section("- `grep '<!--' x` → ok", ...both)],
     ['another section has a verdict line', `${body()}\n${REVIEWER}blocked`],
     ['only docs Markdown changed and the review did not run', notRun, docs],
   ])('AC-6: exits 0 when %s', (_name, text, files) => {
@@ -336,8 +338,13 @@ describe('review-verdicts', () => {
     expectProblems(check(section(...both, ...second)), REV, SEC);
   });
 
-  it('AC-6: a second line with a space before the colon counts too', () => {
-    expectProblems(check(section(...both, '- Security  review : MARKER')), SEC);
+  it.each<[string, string[]]>([
+    ['with a space before the colon', ['- Security  review : MARKER']],
+    ['with HTML tags', ['- <b>Security review</b>: MARKER']],
+    ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
+    ['between comment marks in inline code', ['`<!--`', '- Security review: MARKER', '`-->`']],
+  ])('AC-6: a second line %s counts too', (_name, lines) => {
+    expectProblems(check(section(...both, ...lines)), SEC);
   });
 
   it.each<[string, string | undefined, string[], RegExp]>([

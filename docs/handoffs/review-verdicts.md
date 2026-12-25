@@ -61,7 +61,7 @@ Tests first, in `packages/harness/src/review-verdicts.test.ts`: AC-6 and AC-7 ru
 | #   | State     | Branch                         | PR   |
 | --- | --------- | ------------------------------ | ---- |
 | 1   | merged    | `claude/project-thread-7fcicn` | #149 |
-| 2   | in review | `claude/project-thread-pvh916` |      |
+| 2   | in review | `claude/project-thread-pvh916` | #153 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

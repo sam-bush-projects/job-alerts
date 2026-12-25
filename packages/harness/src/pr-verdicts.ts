@@ -9,26 +9,34 @@ const NOT_NEEDED = /^not needed([,.;]|$)/;
 const NOT_RUN = /^not run:\s*[^\s<]/;
 const ACCEPTED = /^accepted by\s+(?!NAME:)[^:\s<][^:]*:\s*(?!FINDING$)[^\s<]/;
 
-// Emphasis, code marks and HTML tags, which can sit inside a name: `**Security review**:`.
-const MARKUP = /[*_`]|<[^>]*>/g;
+// What can sit between the words of a name: `**Security review**:`, `<b>Security review</b>:`.
+const GAP = '(?:[\\s*_`]|<[^<>]*>)*';
 
-/** The lines of the Commands run section, without HTML comments, which GitHub does not show. */
+// Whichever starts first wins, as on GitHub: a code block (also one that opens on a list item or in
+// a quote), inline code, or an HTML comment. An unclosed block or comment runs to the end.
+const CODE_BLOCK =
+  /^(?:[ \t]|[-*+>]|\d+[.)])*(?<fence>`{3,}(?=[^`\n]*$)|~{3,}).*(?:\n(?![ \t>]*\k<fence>[`~]*[ \t]*$).*)*(?:\n.*)?/;
+const INLINE_CODE = /(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)/;
+const COMMENT = /<!--[^]*?(?:-->|$(?![^]))/;
+const CODE_OR_COMMENT = new RegExp(
+  [CODE_BLOCK, INLINE_CODE, COMMENT].map((part) => part.source).join('|'),
+  'gm',
+);
+
+/** The lines of the Commands run section, without HTML comments and code blocks. */
 function commandsRun(body: string): string[] {
-  const lines = body.replace(/<!--[\s\S]*?(-->|$)/g, '').split(/\r?\n/);
+  const text = body.replaceAll('\r\n', '\n');
+  let shown = '';
+  let from = 0;
+  for (const match of text.matchAll(CODE_OR_COMMENT)) {
+    shown += text.slice(from, match.index) + (match.groups?.ticks ? match[0] : '');
+    from = match.index + match[0].length;
+  }
   let inside = false;
-  let fence = '';
-  return lines.filter((line) => {
-    if (fence) {
-      // Only a fence of the same character, at least as long, closes the block.
-      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
-      if (close?.startsWith(fence)) fence = '';
-      return false;
-    }
-    // "```a``` b" is inline code, not a fence.
-    fence = /^\s*(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1] ?? '';
+  return (shown + text.slice(from)).split('\n').filter((line) => {
     const heading = /^##? +(.*?)\s*$/.exec(line);
     if (heading) inside = heading[1] === 'Commands run';
-    return inside && !fence && !heading;
+    return inside && !heading;
   });
 }
 
@@ -43,10 +51,9 @@ export function verdictProblems(body: string, changed: string[], sensitive: stri
   // more than one line has the name anywhere, in any Markdown or case: the lines may contradict.
   const verdict = (name: string): string | undefined => {
     const start = `- ${name}`;
-    const found = lines.filter((line) => {
-      const plain = line.replace(MARKUP, '').replace(/\s+/g, ' ').replaceAll(' :', ':');
-      return plain.toLowerCase().includes(name.toLowerCase());
-    });
+    const tokens = name.match(/\w+|[^\w\s]/g) ?? [];
+    const named = new RegExp(tokens.map((token) => token.replace(/\W/, '\\$&')).join(GAP), 'i');
+    const found = lines.filter((line) => named.test(line));
     if (found.length === 1 && found[0]?.startsWith(start)) {
       return found[0].slice(start.length).trim();
     }
