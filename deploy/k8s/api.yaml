@@ -79,19 +79,14 @@ spec:
       port: 80
       targetPort: http
 ---
-# No ingressClassName, so the cluster's default controller serves it.
+# No ingressClassName, so the cluster's default controller serves it. No `tls` section: visitors
+# arrive through a Cloudflare Tunnel, and Cloudflare terminates HTTPS (README.md, Public access).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: job-alerts-api
   namespace: job-alerts
-  # TLS with cert-manager: add your issuer here and uncomment `tls` below.
-  # annotations:
-  #   cert-manager.io/cluster-issuer: <your-issuer>
 spec:
-  # tls:
-  #   - hosts: [jobs.samuelbush.me]
-  #     secretName: job-alerts-api-tls
   rules:
     - host: jobs.samuelbush.me
       http:

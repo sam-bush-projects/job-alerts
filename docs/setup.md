@@ -45,7 +45,8 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | Step                                                                         | Where                        | State                                                    |
 | ---------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------- |
 | Make the two GHCR packages public, or add a pull secret                      | Images; First deploy, step 1 | done 2026-12-25                                          |
-| Point `jobs.samuelbush.me` at the Ingress controller, with TLS               | API                          | done 2026-12-25                                          |
+| Add `jobs.samuelbush.me` to the Cloudflare Tunnel                            | Public access                | done 2026-12-25                                          |
+| Trust the pod network in Traefik, so the API sees visitor addresses          | Public access                | not checked                                              |
 | Postgres 18 or later and Redis with `noeviction`, reachable from the cluster | Prerequisites                | Postgres done 2026-12-25; Redis `noeviction` not checked |
 | Verify `alerts.samuelbush.me` in Resend and create an API key                | Prerequisites                | done 2026-12-25                                          |
 | First deploy: namespace, Secret, migrations, apps                            | First deploy                 | done 2026-12-25                                          |

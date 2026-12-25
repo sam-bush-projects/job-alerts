@@ -14,16 +14,67 @@ The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-ou
 
 `api.yaml` holds the API Deployment (2 replicas, probed on `GET /healthz`), its Service (port 80 to 3001) and an Ingress for `jobs.samuelbush.me`. `pdb.yaml` keeps one API pod and one worker pod running during node drains.
 
-- **DNS and TLS:** point `jobs.samuelbush.me` at your Ingress controller. TLS is yours to add: with cert-manager, uncomment the annotation and the `tls` block on the Ingress and name your issuer.
+- **Public address:** visitors reach `jobs.samuelbush.me` through a Cloudflare Tunnel (see [Public access](#public-access)). Don't point DNS at the Ingress controller or open a router port: that publishes your home IP address.
 - **`APP_URL`:** in the Secret, it must be `https://jobs.samuelbush.me`, because the unsubscribe links in alert emails point at the API.
-- **`TRUST_PROXY`:** the API believes `X-Forwarded-For` only from these ranges, so the per-IP sign-in limit counts each visitor, not the Ingress controller. `api.yaml` lists the private IPv4 ranges, which covers a controller inside the cluster. If a load balancer with a public IP sits in front, add its range too. Anyone who reaches the pods from a private address without going through the Ingress can set their own `X-Forwarded-For`, so keep the API Service `ClusterIP`. If the controller's Service uses `externalTrafficPolicy: Cluster`, it may see node IPs instead of visitors; set it to `Local`, or turn on the controller's real-IP (PROXY protocol) settings.
+- **`TRUST_PROXY`:** the API believes `X-Forwarded-For` only from these ranges, so the per-IP sign-in limit counts each visitor, not Traefik. `api.yaml` lists the private IPv4 ranges, which covers Traefik inside the cluster. It works only if Traefik passes the header on: see [Pass visitor addresses through Traefik](#pass-visitor-addresses-through-traefik). Anyone who reaches the API pods from a private address without going through Traefik can set their own `X-Forwarded-For`, so keep the API Service `ClusterIP`.
+
+## Public access
+
+Traffic takes this route: visitor → Cloudflare (HTTPS) → tunnel → `cloudflared` pods → Traefik → the Ingress `job-alerts-api` → the API. The tunnel connects outward from the cluster, so no router port is open and DNS shows Cloudflare's addresses, not yours. Cloudflare holds the certificate, so the Ingress has no `tls` section and needs no cert-manager.
+
+The tunnel is the one that serves `samuelbush.me`. Its `cloudflared` pods run in the `portfolio` namespace and are deployed from the [portfolio repository](https://github.com/sbush92/portfolio), not from here. If they stop, both sites go offline.
+
+To add the address, open the `portfolio` tunnel in Cloudflare Zero Trust and add a public hostname:
+
+- **Subdomain and domain:** `jobs` and `samuelbush.me`.
+- **Service:** the same as the `samuelbush.me` entry, which is Traefik's address inside the cluster over HTTP.
+
+Cloudflare creates the DNS record. Keep it proxied.
+
+### Pass visitor addresses through Traefik
+
+By default Traefik replaces `X-Forwarded-For` with the address of whoever connected to it, here a `cloudflared` pod. The API would then see every visitor as that pod, and the limit of 20 sign-in links per IP per hour would be shared by everyone. Tell Traefik to trust the header from the pod network:
+
+1. Find the pod network range, the installed Traefik chart version and any ranges Traefik already trusts. The range must contain the `cloudflared` pods' addresses:
+
+   ```bash
+   kubectl -n kube-system get cm kubeadm-config -o yaml | grep podSubnet
+   kubectl -n portfolio get pods -l app=cloudflared -o wide
+   helm list -A | grep -i traefik
+   helm get values <release> -n <namespace>
+   ```
+
+2. Set the range on the `web` entrypoint, which the tunnel uses. This replaces the whole list, so include any range that was already there, separated by commas. Keep the same chart version, so that nothing else changes. The restart can briefly interrupt every site behind Traefik.
+
+   ```bash
+   helm repo add traefik https://traefik.github.io/charts && helm repo update traefik
+   helm upgrade <release> traefik/traefik -n <namespace> --version <chart-version> --reuse-values \
+     --set 'ports.web.forwardedHeaders.trustedIPs={<pod-range>}'
+   ```
+
+3. After the first deploy, request a sign-in link. It prints `{"ok":true}`:
+
+   ```bash
+   curl -sS -X POST https://jobs.samuelbush.me/auth/sign-in \
+     -H 'content-type: application/json' -d '{"email":"you@example.com"}'
+   ```
+
+   Then read the newest address in the database (step 4 of [Check the deploy](#check-the-deploy-ac-9) shows how to reach it). The row must be from just now, with your public address and not one from the pod network:
+
+   ```sql
+   select created_at, request_ip from sign_in_token order by created_at desc limit 1;
+   ```
+
+If a pod address still shows, check that both Traefik's `trustedIPs` and `TRUST_PROXY` in `api.yaml` cover it.
+
+Use the pod range only. Never set `forwardedHeaders.insecure`, which believes the header from anyone.
 
 ## Prerequisites
 
 - `kubectl` pointed at the cluster (check with `kubectl config current-context`).
 - **Postgres 18 or later** (the schema uses `uuidv7()`), with an empty database and a user that owns it, reachable from the cluster.
 - **Redis**, reachable from the cluster, with `maxmemory-policy noeviction` (BullMQ needs it).
-- **DNS:** `jobs.samuelbush.me` points at your Ingress controller, with TLS set up (see [API](#api)).
+- **Public address:** `jobs.samuelbush.me` is a public hostname on the Cloudflare Tunnel, and Traefik trusts the pod network (see [Public access](#public-access)).
 - **Images:** the GHCR packages are public, or the namespace has an `imagePullSecret` (step 1).
 - **Resend:** the domain `alerts.samuelbush.me` is verified, and you have an API key.
 - On your laptop, for `pnpm watch:add`: a checkout with Node 26 and `pnpm install` done, plus `psql`.
@@ -105,7 +156,7 @@ The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-ou
    curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
    ```
 
-4. Reach the cluster's database on `localhost`. `pnpm watch:add` refuses any other host. Leave the tunnel running in a second terminal:
+4. Reach the cluster's database on `localhost`. `pnpm watch:add` refuses any other host. Leave the port-forward running in a second terminal:
 
    ```bash
    # Postgres inside the cluster:
@@ -134,7 +185,7 @@ The manifests use `:main`. To pin a release, see [Roll out a new image](#roll-ou
    psql "$DATABASE_URL" -c "update watch set last_checked_at = null, etag = null, last_modified = null, content_hash = null where id = '<watch-id>'"
    ```
 
-   An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the tunnel and `unset DATABASE_URL`.
+   An email from `jobs@alerts.samuelbush.me` arrives within 5 minutes. Then stop the port-forward and `unset DATABASE_URL`.
 
 ## Roll out a new image
 
