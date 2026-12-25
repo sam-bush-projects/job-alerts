@@ -85,6 +85,7 @@ Changes after approval, accepted by Sam with the build plan on 2026-12-22 (`/mnt
 - [x] 6. Testing manifests needs a YAML parser. Default: add `yaml` as a dev dependency of `packages/harness` only.
 - [x] 7. Added 2026-12-23 for the sign-in rate limit (`auth-magic-link`); approved by Sam merging the slice 2 PR (#68): AC-11, `TRUST_PROXY`, and AC-6 leaving `TRUST_PROXY` out of the example like `HOST` and `PORT`. Default: trust the three private IPv4 ranges, which covers an Ingress controller inside a home or self-hosted cluster. If a cloud load balancer sits in front with a public IP, its range must be added too.
 - [x] 8. Added 2026-12-23 with slice 3; approved by Sam merging the slice 3 PR (#72): AC-9's 5 minutes count from the check that finds the posting, not from when the posting appears, because each watch is checked every 30 minutes (`CHECK_INTERVAL_MS`). Default: this wording.
+- [x] 9. Added 2026-12-25; decided by Sam: public traffic reaches the Ingress through the Cloudflare Tunnel, not DNS pointed at the cluster, so no router port is open and the home IP address stays private. This replaces the TLS part of question 3: Cloudflare terminates HTTPS and cert-manager isn't used. Traefik must trust `X-Forwarded-For` from the pod network, or `TRUST_PROXY` (AC-11) sees every visitor as a `cloudflared` pod. The steps are in `deploy/k8s/README.md`, Public access.
 
 ## Live procedure results
 
