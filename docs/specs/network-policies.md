@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: MVP
 packages: [harness]
 ---
@@ -101,6 +101,13 @@ Sam approved the spec on 2026-12-25 with the defaults.
 - [x] 1. Does anything else connect to this Postgres or Redis, such as a backup job or an admin tool in another namespace? Default: no. `kubectl port-forward` should keep working, because its traffic comes from the pod's own node.
 - [x] 2. Is Traefik on the pod network, not the host's? The policy can't match it by label on the host network. Default: yes. The runbook checks that `kubectl -n traefik get pods -o wide` shows `10.244.x.x` addresses before anything is applied.
 - [x] 3. Do the live Postgres and Redis pods carry `app: postgres` and `app: redis`? Default: yes, as `worker-egress` records. The runbook checks it before anything is applied.
+
+## Live procedure results
+
+Run by Sam on 2026-12-25 UTC (about 21:48) on the control node, with the policies as merged in #135 (`53d8187`), applied with `kubectl apply -f` on the file's raw GitHub URL. The worker's policy was already applied, Traefik's two pods had `10.244.x.x` addresses, and Postgres and Redis had the labels and ports the policies select.
+
+- **AC-4:** passed. The probe from namespace `default` printed `open` for `api`, `postgres` and `redis` before, and `blocked` for all three after.
+- **AC-5:** passed. After the restart both rollouts finished and `https://jobs.samuelbush.me/healthz` returned 200. The migration Job, deleted and applied again, logged `Migrations applied.` The sign-in email from `jobs@alerts.samuelbush.me` arrived in the minute it was requested.
 
 ## Dependencies
 
