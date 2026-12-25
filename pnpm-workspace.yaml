@@ -11,7 +11,8 @@ overrides:
   cheerio>parse5: ^8.1.1
   cheerio>parse5-htmlparser2-tree-adapter: ^8.0.2
   cheerio>parse5-parser-stream: ^8.1.1
-  domutils@<4.1.0: ^4.1.2
+  # Exact, because the patch below is for this version only.
+  domutils@<4.1.0: 4.1.2
   css-what@<8.1.0: ^8.1.0
   # drizzle-kit's loader (deprecated, no newer release) pins esbuild 0.18.
   '@esbuild-kit/core-utils>esbuild': ^0.25.12

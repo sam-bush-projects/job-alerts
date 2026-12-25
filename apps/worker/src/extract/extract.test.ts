@@ -315,9 +315,9 @@ describe('posting-extraction', () => {
     expect(css.postings).toEqual([expected]);
   });
 
-  // Security regression: with cheerio's own domutils 3, reading this title overflows the stack and
+  // With cheerio's own domutils 3, reading this title overflows the stack and
   // the whole page fails. The overrides in pnpm-workspace.yaml bring the fixed domutils.
-  it('AC-1: a title nested 5,000 elements deep is still read', () => {
+  it('Security: a title nested 5,000 elements deep is still read', () => {
     const depth = 5_000;
     const title = `${'<div>'.repeat(depth)}Role One${'</div>'.repeat(depth)}`;
     const body = `<ul class="jobs"><li class="job-card">
