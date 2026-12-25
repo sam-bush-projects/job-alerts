@@ -51,6 +51,7 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | Verify `alerts.samuelbush.me` in Resend and create an API key                | Prerequisites                | done 2026-12-25                                          |
 | First deploy: namespace, Secret, migrations, apps                            | First deploy                 | done 2026-12-25                                          |
 | Check that the cluster enforces NetworkPolicy, then apply the worker policy  | Worker egress                | not done                                                 |
+| After the worker policy, check labels and apply the other network policies   | Network policies             | not done                                                 |
 
 ## Pending live procedures
 
@@ -66,3 +67,5 @@ A spec stays `approved` until these are recorded in it. This lists shipped slice
 | `session-per-slice`      | AC-6      | The next spec with two or more open slices, each slice built in a new session started with only the handoff's start line            | 2026-12-24    | pending                                                                                   |
 | `merge-main-before-push` | AC-5      | A local Claude Code session with the hooks loaded, on a scratch branch from `origin/main~1`                                         | 2026-12-24    | pending                                                                                   |
 | `worker-egress`          | AC-4      | `kubectl` on the control node, and a network plugin that enforces NetworkPolicy (`deploy/k8s/README.md`, Worker egress)             | 2026-12-25    | pending                                                                                   |
+| `network-policies`       | AC-4      | `kubectl` on the control node, after the worker policy is applied (`deploy/k8s/README.md`, Network policies)                        | 2026-12-25    | pending                                                                                   |
+| `network-policies`       | AC-5      | The same, with the policies applied, and an inbox for the sign-in email                                                             | 2026-12-25    | pending                                                                                   |

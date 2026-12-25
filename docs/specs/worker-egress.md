@@ -23,7 +23,7 @@ Users give the worker URLs to fetch, and the worker runs inside Sam's home netwo
 - Pinning the connection to the checked address in the worker: stays in v1 (`page-fetching` Decision 11).
 - The worker's own node. Kubernetes always allows traffic between a pod and the node it runs on, whatever the policy says, so a rebinding attack could still reach a service on that node. Pinning (v1) closes this.
 - The home connection's public IP address. It isn't a private range, so the policy allows it. It changes, and it doesn't belong in a public repo. Not planned.
-- Policies for the API, Postgres, Redis and the migration Job: not planned. None of them fetches URLs that users give.
+- Policies for the API, Postgres, Redis and the migration Job: see [`network-policies`](network-policies.md).
 - Installing or changing the cluster's network plugin: a human step (open question 1).
 
 ## Behaviour
