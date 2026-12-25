@@ -1,4 +1,4 @@
-import rateLimit from '@fastify/rate-limit';
+import rateLimit, { normalizeIP } from '@fastify/rate-limit';
 import {
   createAuthToken,
   hashAuthToken,
@@ -10,7 +10,12 @@ import {
 } from '@job-alerts/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { errorBody } from '../errors.ts';
-import { MAX_AUTH_REQUESTS_PER_MINUTE, type AuthStore, type EnqueueSignInLink } from './auth.ts';
+import {
+  IPV6_LINK_LIMIT_PREFIX,
+  MAX_AUTH_REQUESTS_PER_MINUTE,
+  type AuthStore,
+  type EnqueueSignInLink,
+} from './auth.ts';
 import { clearedSessionCookie, readSessionToken, sessionCookie } from './cookie.ts';
 import { renderConfirmPage, renderInvalidPage, renderSpentPage } from './pages.ts';
 
@@ -110,7 +115,7 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
       const createdAt = clock();
       const row = await store.createSignInToken({
         email: body.data.email,
-        requestIp: request.ip,
+        requestIp: normalizeIP(request.ip, IPV6_LINK_LIMIT_PREFIX),
         createdAt,
         expiresAt: new Date(createdAt.getTime() + SIGN_IN_LINK_TTL_MS),
       });
