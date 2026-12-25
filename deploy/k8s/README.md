@@ -128,11 +128,93 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
 
    The log ends with `Migrations applied.` If the wait times out, read the log and don't go on. The Job doesn't retry: fix the cause, then delete it with `kubectl -n job-alerts delete job job-alerts-migrate` and apply it again.
 
-5. Start the apps:
+5. Start the apps. This includes the worker's NetworkPolicy, so first read [Worker egress](#worker-egress): check the network plugin, and change the policy if Postgres or Redis runs outside the namespace or has other labels or ports.
 
    ```bash
    kubectl apply -k deploy/k8s
    ```
+
+   Once the worker is running, save the probe script from step 2 of [Worker egress](#worker-egress) and do step 4, which checks that `home network` is blocked. There is no "before" result on a first deploy.
+
+## Worker egress
+
+Spec: [`docs/specs/worker-egress.md`](../../docs/specs/worker-egress.md). `worker-egress.yaml` limits what the worker pods can connect to: cluster DNS, Postgres, Redis and public IPv4 addresses over TCP. Private addresses and all IPv6 are blocked, so a career page's host name can't lead the worker into your home network.
+
+Do these steps before your next `kubectl apply -k deploy/k8s`, which includes the policy. The probe in steps 2 and 4 is the live check for AC-4.
+
+1. Check that the cluster enforces NetworkPolicy. Kubernetes gives no error when it doesn't.
+
+   ```bash
+   kubectl get daemonsets -A
+   ```
+
+   Calico, Cilium, kube-router or a `kube-network-policies` controller enforce policies. Plain Flannel (only `kube-flannel-ds`) [ignores them](https://github.com/flannel-io/flannel/blob/master/Documentation/netpol.md). Then stop here: installing a controller changes the whole cluster, so decide that first.
+
+   Check the labels and ports that the policy selects:
+
+   ```bash
+   kubectl -n job-alerts get pods --show-labels
+   kubectl -n job-alerts get endpointslices
+   kubectl -n kube-system get pods -l k8s-app=kube-dns
+   ```
+
+   The Postgres pod must have `app=postgres` and the Redis pod `app=redis`, and `endpointslices` must show them on ports 5432 and 6379. The last command must list the DNS pods. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule in `worker-egress.yaml` first (with the spec's table and `worker-egress.test.ts`), or the worker loses it.
+
+2. Probe every worker pod before applying. It changes nothing. Its `home network` target is the Kubernetes API address that every pod knows, which leads to a control node.
+
+   ```bash
+   cat > ~/egress-probe.js <<'JS'
+   const net = require('node:net');
+   const { KUBERNETES_SERVICE_HOST: host, KUBERNETES_SERVICE_PORT: port } = process.env;
+   const targets = [['home network', host, port], ['postgres', 'postgres', 5432], ['redis', 'redis', 6379], ['internet', 'api.resend.com', 443]];
+   for (const [name, host, port] of targets) {
+     const socket = net.connect({ host, port: Number(port) });
+     const done = (result) => { console.log(`${name}: ${result}`); socket.destroy(); };
+     socket.setTimeout(5000, () => done('no answer'));
+     socket.once('connect', () => done('connected')).once('error', (e) => done(`failed (${e.code})`));
+   }
+   JS
+   for pod in $(kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker -o name); do
+     echo "== $pod"; kubectl -n job-alerts exec -i "$pod" -- node - < ~/egress-probe.js
+   done
+   ```
+
+   Every pod prints all four as `connected`, in any order. `home network: connected` shows that the probe can tell the difference. If `postgres`, `redis` or `internet` fails here, fix that first.
+
+3. Apply the policy and restart the worker, because open connections can outlive a policy change:
+
+   ```bash
+   kubectl apply -f deploy/k8s/worker-egress.yaml
+   kubectl -n job-alerts rollout restart deploy/job-alerts-worker
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker
+   ```
+
+4. List the worker pods until only the two new ones show, both `Running`:
+
+   ```bash
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker
+   ```
+
+   Then probe them and read their logs:
+
+   ```bash
+   for pod in $(kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker -o name); do
+     echo "== $pod"; kubectl -n job-alerts exec -i "$pod" -- node - < ~/egress-probe.js
+   done
+   kubectl -n job-alerts logs -l app.kubernetes.io/component=worker --prefix --tail=-1 | grep 'worker ready'
+   ```
+
+   Every pod prints `home network: no answer` (or `failed`), and `postgres`, `redis` and `internet` as `connected`. The log command prints two `worker ready` lines, one per pod. If it prints fewer, wait a few seconds and run it again. If `home network` still says `connected`, the policy may not be enforced (step 1).
+
+5. To undo the policy, if the worker lost a connection it needs:
+
+   ```bash
+   kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
+   ```
+
+   The next `kubectl apply -k deploy/k8s` brings it back unless you remove it from `kustomization.yaml`.
+
+Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
 ## Check the deploy (AC-9)
 
@@ -190,6 +272,8 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
 ## Roll out a new image
 
 After a merge to `main` and a finished `images` workflow run:
+
+`kubectl apply -k deploy/k8s` includes the worker's NetworkPolicy. Before you run it for the first time with the policy, follow [Worker egress](#worker-egress). If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule first.
 
 1. Only if the release adds a migration, read its SQL and run it **before** the rollout. A finished Job can't be changed, so delete it first:
 

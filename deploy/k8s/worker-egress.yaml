@@ -1,0 +1,61 @@
+# What the worker may connect to: DNS, Postgres, Redis and public IPv4 addresses over TCP.
+# Everything else is blocked, including private ranges and all IPv6. It only works if the
+# cluster's network plugin enforces NetworkPolicy: see "Worker egress" in README.md.
+# Spec: docs/specs/worker-egress.md. `except` must equal the IPv4 ranges in
+# apps/worker/src/fetch/url-guard.ts.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: job-alerts-worker-egress
+  namespace: job-alerts
+  labels:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    # Career pages and Resend, on any TCP port.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
