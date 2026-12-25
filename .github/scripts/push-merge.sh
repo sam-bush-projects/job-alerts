@@ -7,11 +7,11 @@ set -euo pipefail
 
 # Only our own lines reach stderr, so a failure is always exactly one.
 exec 3>&2 2>/dev/null
-tmp="" ref="" finished=""
+reason="$(realpath "$0").reason" tmp="" ref="" finished=""
 
 refuse() {
   finished=1
-  printf '%s\n' "${2:-}$1" >"$0.reason" || true
+  printf '%s\n' "${2:-}$1" >"$reason" || true
   printf 'push-merge: %s\n' "$1" >&3
   exit 1
 }
@@ -27,6 +27,8 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM
 
 [ -n "${BRANCH:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || refuse "BRANCH or GITHUB_REPOSITORY is not set"
+# git prints some paths relative to the current directory and others to the root.
+cd "$(git rev-parse --show-toplevel)" || refuse "not in a git checkout"
 tmp=$(mktemp -d)
 head=$(git rev-parse --verify HEAD) || refuse "no HEAD commit"
 base=$(git rev-parse --verify MERGE_HEAD) || refuse "no merge in progress"

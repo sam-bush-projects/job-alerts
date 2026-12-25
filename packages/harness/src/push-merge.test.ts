@@ -89,12 +89,12 @@ function merging({ both = ['index.md'], gone, splitCi, mainOnly = [] }: Setup = 
     temporary: () => sha('-C', origin, 'for-each-ref', 'refs/conflict-autofix'),
     pushed: () => lines('pushed'),
     requests: () => (existsSync(join(bin, 'gh.log')) ? lines('gh.log') : []),
-    push: (extra: Record<string, string> = {}) => {
+    push: (extra: Record<string, string> = {}, from = '.') => {
       expect(existsSync(SCRIPT), '.github/scripts/push-merge.sh is missing').toBe(true);
       copyFileSync(SCRIPT, copy);
       rmSync(join(bin, 'pushed'), { force: true });
       return spawnSync('bash', [copy], {
-        cwd: dir,
+        cwd: join(dir, from),
         encoding: 'utf8',
         env: {
           ...env,
@@ -229,6 +229,13 @@ describe('conflict-autofix', () => {
     m.resolve();
     const before = m.tip();
     expect([m.push().status, m.tip() === before]).toEqual([0, false]);
+  });
+
+  it('AC-4: works when it is run from a subdirectory', () => {
+    const m = merging({ mainOnly: ['docs/a.md'] });
+    m.resolve();
+    const result = m.push({}, 'docs');
+    expect(result.status, result.stderr).toBe(0);
   });
 
   it.each(REFUSED)(
