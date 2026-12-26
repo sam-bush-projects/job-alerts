@@ -23,6 +23,7 @@
     "pr:conflicts": "node packages/harness/src/bin/pr-conflicts.ts",
     "pr:queue": "node packages/harness/src/bin/pr-queue.ts",
     "review:verdicts": "node packages/harness/src/bin/review-verdicts.ts",
+    "refactor:check": "node packages/harness/src/bin/refactor-check.ts",
     "retro:collect": "node packages/retro/src/bin/collect.ts",
     "slice:size": "node packages/harness/src/bin/slice-size.ts",
     "template:sync": "node packages/harness/src/bin/template-sync.ts",
