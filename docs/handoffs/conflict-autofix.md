@@ -119,6 +119,7 @@ Lessons:
 - The last step of `fix` decides by the merge step's `conflict` output if Claude was allowed to try. The Claude step's own outcome is also `skipped` when someone cancels the run, which must not label the PR.
 - When a PR isn't fixed, the last step's log says what Claude was denied and what it said.
 - Never write "fix", "close" or "resolve" right before a PR number in a PR body: merging it closes that PR, as it does an issue.
+- Claude can't run Prettier in job `fix`, so a fixed PR can fail `check` on formatting alone (seen on #166). Run `pnpm format` on the branch. Possible follow-up: say in the prompt to keep the final newline.
 - `AGENTS.md` is almost at both its caps (18000 bytes, 200 lines): a new line needs a trim first.
 - The hook tests need Node 26.
 - In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` in a full checkout.
