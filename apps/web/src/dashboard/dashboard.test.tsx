@@ -919,3 +919,72 @@ describe('watch-dashboard', () => {
     });
   });
 });
+
+describe('platform-feeds', () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    router.replace.mockClear();
+    vi.unstubAllGlobals();
+  });
+
+  const SINGLE_JOB_MESSAGE = "This link is for one job. Paste the link to the company's job list.";
+  const USERNAME_MESSAGE = 'Leave out the username and password.';
+  const WHOLE_LIST_MESSAGE =
+    "This watches the company's whole job list. Use keywords to narrow it.";
+  const straight = (text: string | null | undefined) => text?.replaceAll('’', "'");
+  const urlTexts = () => describedBy(field('Careers page URL')).map(straight);
+
+  it.each([
+    'https://boards.greenhouse.io/acme/jobs/4001001',
+    'https://jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001',
+    'https://jobs.ashbyhq.com/acme/9f8e7d6c-0001-4b1a-9c2d-000000000001',
+  ])('AC-18: submitting %s sends nothing and shows the single-job message', async (url) => {
+    const { fetchMock } = await openAtNow([checked(1)]);
+
+    await add(url);
+
+    const bad = field('Careers page URL');
+    expect(posts(fetchMock)).toEqual([]);
+    expect(bad.getAttribute('aria-invalid')).toBe('true');
+    expect(urlTexts()).toContain(SINGLE_JOB_MESSAGE);
+    expect(urlTexts()).not.toContain(USERNAME_MESSAGE);
+    expect(document.activeElement).toBe(bad);
+  });
+
+  it('AC-18: a username is reported before a single job', async () => {
+    const { fetchMock } = await openAtNow([checked(1)]);
+    const job = 'jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001';
+
+    for (const url of ['https://sam:pw@jobs.lever.co/acme', `https://sam:pw@${job}`]) {
+      await add(url);
+      expect(urlTexts()).toContain(USERNAME_MESSAGE);
+      expect(urlTexts()).not.toContain(SINGLE_JOB_MESSAGE);
+    }
+    await add(`https://${job}`);
+
+    expect(urlTexts()).toContain(SINGLE_JOB_MESSAGE);
+    expect(urlTexts()).not.toContain(USERNAME_MESSAGE);
+    expect(posts(fetchMock)).toEqual([]);
+  });
+
+  it('AC-19: only a filtered job-list link gets the whole-list message', async () => {
+    const urls = [
+      'https://jobs.lever.co/acme?team=Engineering',
+      'https://jobs.lever.co/acme?utm_source=newsletter',
+      'https://example.com/careers?team=Engineering',
+      'https://jobs.lever.co/acme',
+    ];
+
+    const { items } = await openAtNow(urls.map((url, index) => checked(index + 1, {}, { url })));
+
+    expect(items).toHaveLength(urls.length);
+    expect(items.map((item) => straight(item.textContent)!.includes(WHOLE_LIST_MESSAGE))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+});

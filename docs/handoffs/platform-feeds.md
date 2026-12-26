@@ -69,25 +69,25 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | merged      | claude/project-thread-gwd0s4 | #171 |
-| 2   | merged      | claude/project-thread-4sidut | #176 |
-| 3   | merged      | claude/project-thread-ohrzyo | #178 |
-| 4   | in review   | claude/project-thread-douwnz |      |
-| 5   | not started |                              |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-gwd0s4 | #171 |
+| 2   | merged    | claude/project-thread-4sidut | #176 |
+| 3   | merged    | claude/project-thread-ohrzyo | #178 |
+| 4   | merged    | claude/project-thread-douwnz | #183 |
+| 5   | in review | claude/project-thread-ujc5ju |      |
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/platform-feeds.md`, once slice 4 has merged.
+Start line: none. Every slice is built.
 
-Read: the plan above and the spec's "Links to part of a list" criteria. Slice 5 may touch more than one spec (Plan, answer 1).
+Once slices 3 to 5 are deployed, a human runs AC-11, AC-14 and AC-15 and finishes AC-8 (`docs/setup.md`, Pending live procedures). They are recorded in the spec, which then becomes `implemented`.
 
-No capture is needed for slice 5. The `feed-capture` worktree on Sam's Claude VM is no longer needed once slice 4 has merged; Sam removes it.
+The `feed-capture` worktree on Sam's Claude VM is no longer needed; Sam removes it.
 
 Lessons:
 
 - In the cloud, `node` is version 22, and the hook tests fail on it. Install Node 26 from nodejs.org and put it first on `PATH` before `pnpm check`, commits and pushes.
 - `extract` picks `json-feed` by `requestedUrl` (default `url`), so `capture-fixture.ts` must save the feed address as the fixture's `url`.
-- To add a platform: an entry in `PLATFORMS` in `job-board.ts` (link hosts, feed addresses, feed pattern, name rule), and its field names in `FIELDS` in `json-feed.ts`.
+- To add a platform: an entry in `PLATFORMS` in `job-board.ts` (link hosts, feed addresses, feed pattern, name rule, single-job path), and its field names in `FIELDS` in `json-feed.ts`.
 - The real feeds (`lithic-greenhouse`, 12 jobs; `system1-lever`, 7 jobs; `intro-ashby`, 9 jobs, names of people removed) have the field names the spec assumed.

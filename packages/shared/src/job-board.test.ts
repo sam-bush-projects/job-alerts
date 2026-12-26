@@ -111,4 +111,81 @@ describe('platform-feeds', () => {
     expect(findJobBoard(ASHBY_LIST)?.feedUrl).toBe(ASHBY_FEED);
     expect(findJobBoard(url)?.feedUrl).toBeUndefined();
   });
+
+  const SINGLE_JOB = 'https://boards.greenhouse.io/acme/jobs/4001001';
+  const LEVER_JOB = '1a2b3c4d-0001-4a5b-8c9d-000000000001';
+  const ASHBY_JOB = '9f8e7d6c-0001-4b1a-9c2d-000000000001';
+
+  it.each([
+    ['greenhouse', SINGLE_JOB],
+    ['greenhouse', 'https://job-boards.greenhouse.io/acme/jobs/4001001'],
+    ['greenhouse', 'https://boards.greenhouse.io/acme/jobs/4001001/'],
+    ['greenhouse', 'https://boards.greenhouse.io/acme?gh_jid=4001001'],
+    ['greenhouse', 'https://boards.greenhouse.io/embed/job_board?for=acme&gh_jid=4001001'],
+    ['greenhouse', 'http://boards.greenhouse.io/jobs/jobs/4001001'],
+    ['lever', `https://jobs.lever.co/acme/${LEVER_JOB}`],
+    ['lever', `https://jobs.lever.co/acme/${LEVER_JOB}/apply`],
+    ['lever', `https://jobs.eu.lever.co/acme/${LEVER_JOB}`],
+    ['lever', `https://jobs.lever.co/jobs/${LEVER_JOB}`],
+    ['ashby', `https://jobs.ashbyhq.com/acme/${ASHBY_JOB}`],
+    ['ashby', `https://jobs.ashbyhq.com/acme/${ASHBY_JOB}/application`],
+  ])('AC-16: a %s link to one job, %s, is a single job with no feed address', (platform, url) => {
+    const board = findJobBoard(url);
+
+    expect(board).toMatchObject({ platform, singleJob: true });
+    expect(board?.feedUrl).toBeUndefined();
+  });
+
+  it.each([
+    ['https://boards.greenhouse.io/acme', FEED],
+    ['https://boards.greenhouse.io/embed/job_board?for=acme', FEED],
+    ['https://jobs.lever.co/acme', LEVER_FEED],
+    ['https://jobs.eu.lever.co/acme/', LEVER_EU_FEED],
+    ['https://jobs.ashbyhq.com/acme', ASHBY_FEED],
+    // A company may be called `jobs`.
+    ['https://boards.greenhouse.io/jobs', 'https://boards-api.greenhouse.io/v1/boards/jobs/jobs'],
+    ['https://jobs.lever.co/jobs', 'https://api.lever.co/v0/postings/jobs?mode=json'],
+  ])('AC-16: %s is a list, not a single job', (url, feedUrl) => {
+    expect(findJobBoard(url)).toMatchObject({ feedUrl, singleJob: false, filtered: false });
+  });
+
+  it.each([
+    'https://boards.greenhouse.io/embed/job_app?for=acme&token=4001001',
+    'https://boards.greenhouse.io/embed/jobs/4001001',
+    'https://boards.greenhouse.io/%E0%A4%A/jobs/4001001',
+    `https://jobs.lever.co/%E0%A4%A/${LEVER_JOB}`,
+    `https://jobs.ashbyhq.com/%E0%A4%A/${ASHBY_JOB}`,
+  ])('AC-16: %s is still not a job board, unlike a single-job link', (url) => {
+    expect(findJobBoard(SINGLE_JOB)?.singleJob).toBe(true);
+    expect(findJobBoard(url)).toBeNull();
+  });
+
+  it.each([
+    ['https://jobs.lever.co/acme?team=Engineering', LEVER_FEED],
+    ['https://jobs.eu.lever.co/acme?location=Berlin', LEVER_EU_FEED],
+    ['https://boards.greenhouse.io/acme?offices%5B%5D=1', FEED],
+    ['https://boards.greenhouse.io/embed/job_board?for=acme&departments%5B%5D=1', FEED],
+    ['https://jobs.ashbyhq.com/acme?departmentId=1', ASHBY_FEED],
+    ['https://jobs.lever.co/acme?utm_source=x&team=Engineering', LEVER_FEED],
+  ])('AC-19: %s is a filtered job list that keeps its feed address', (url, feedUrl) => {
+    expect(findJobBoard(url)).toMatchObject({ feedUrl, singleJob: false, filtered: true });
+  });
+
+  it.each([
+    'utm_source=x',
+    'utm_medium=email&utm_campaign=y',
+    'gh_src=abc',
+    'lever-source=LinkedIn',
+    'lever-origin=applied',
+    'source=newsletter',
+    'ref=friend',
+  ])('AC-19: the query %s does not make a job list filtered', (query) => {
+    for (const [list, feedUrl] of [
+      ['https://boards.greenhouse.io/acme', FEED],
+      [LEVER_LIST, LEVER_FEED],
+      [ASHBY_LIST, ASHBY_FEED],
+    ]) {
+      expect(findJobBoard(`${list}?${query}`)).toMatchObject({ feedUrl, filtered: false });
+    }
+  });
 });

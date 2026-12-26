@@ -84,7 +84,8 @@ health: {
 - Each watch shows its URL as a link, its keywords, its state's label and help text, "Last checked", "Last new job" (`lastChangedAt`) and the job count from the last good read (`lastPostingCount`). `watch-check` keeps that count when a page turns empty or fails, so only `ok` shows "14 jobs"; every other state shows "14 jobs when last read". Times are relative ("12 minutes ago"), with the full local time in the `<time>` element's `title`. A null time shows "Never" and a null job count shows "Unknown", whatever the state. One job is "1 job".
 - State is shown in words, never by colour alone.
 - The list reloads every 60 seconds while the tab is visible, and when it becomes visible again.
-- **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated, and blank entries are dropped. An empty include list matches every job, and the form says so.
+- **Add:** a form with the URL, include keywords and exclude keywords, validated with `newWatchSchema` before sending. Keywords are typed comma-separated, and blank entries are dropped. An empty include list matches every job, and the form says so. A link to a single job on a hiring platform is refused with its own message under the URL (`platform-feeds`).
+- A watch whose link is a filtered job list says under the link that it watches the company's whole job list (`platform-feeds`).
 - **Edit:** changes keywords only, validated with `watchPatchSchema` before sending. The form says that a new URL needs a new watch.
 - **Pause and resume:** one button, no confirmation.
 - **Delete:** asks for confirmation in the page, because it also deletes the watch's history.

@@ -11,13 +11,17 @@ import { applyToList } from './watch-list.ts';
 
 const FIELDS = ['url', 'include', 'exclude'] as const;
 
-type Issue = { code: string; path: PropertyKey[] };
+type Issue = { code: string; path: PropertyKey[]; params?: Record<string, unknown> | undefined };
 
 function urlError(issues: Issue[]) {
   if (issues.some((issue) => issue.code === 'too_big')) return 'This address is too long.';
-  // Only the schema's own check failed: the address is fine apart from its credentials.
-  if (issues.every((issue) => issue.code === 'custom'))
-    return 'Leave out the username and password.';
+  // Only the schema's own checks failed: the address itself is well formed.
+  if (issues.every((issue) => issue.code === 'custom')) {
+    // A username is reported before a single job.
+    return issues.every((issue) => issue.params?.reason === 'single-job')
+      ? 'This link is for one job. Paste the link to the company’s job list.'
+      : 'Leave out the username and password.';
+  }
   return 'Enter a web address that starts with http:// or https://.';
 }
 
