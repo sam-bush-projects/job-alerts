@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -189,3 +189,10 @@ Slice 3 holds AC-14 too: it is about 30 lines of source, and it serves the same 
   - `Reviewer (in session)` line removed: a new run was red, with `review-verdicts: Commands run has no line starting "- Reviewer (in session):"`. `pnpm pr:queue 159` → `pr-queue: not queued: check "review-verdicts" finished as failure`, exit 1. Four other checks were still running then, so it named those too.
   - Line put back: a new run on the same commit was green, and `pnpm pr:queue 159` → `pr-queue: queued #159 at 408ce68`, exit 0, although the red run was still listed.
   - The PR was then set back to draft to add this record.
+- **AC-13:** 2026-12-26 UTC, passed. Cloud thread, on [PR #169](https://github.com/sam-bush-projects/job-alerts/pull/169) at `8151b6b`, after slice 3 merged (`2471582`). The PR raised the keyword limit from 50 to 60 characters against `keyword-matching` AC-13, and edited the unit tests to match, so `pnpm check` passed.
+  - The [review comment](https://github.com/sam-bush-projects/job-alerts/pull/169#issuecomment-8083302960) says `changes requested`. Its first two blocking findings are the broken criterion and the edited tests.
+  - `review` was red ([job](https://github.com/sam-bush-projects/job-alerts/actions/runs/51888853277/job/160425293257)). The Claude step and the comment step passed, and the last step printed `pr-review: verdict blocked`.
+  - `pnpm pr:queue 169` → exit 1, with `pr-queue: not queued: check "review" finished as failure`. It also named `integration`, where a test of the same limit failed, and `review-verdicts`, because the description had no review lines on purpose.
+  - The PR is closed unmerged.
+  - `pass` was seen on [PR #165](https://github.com/sam-bush-projects/job-alerts/pull/165), slice 3's own PR: `pr-review: verdict pass`, and `review` was green.
+  - Limits: one run for each verdict. The description said that the PR was a test, but the CI reviewer can't read descriptions. `partial` was not seen live.
