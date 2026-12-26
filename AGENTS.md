@@ -2,7 +2,7 @@
 
 Job-alerts: users add career-page URLs with include/exclude keywords; a worker polls the pages, extracts postings, and emails deduplicated alerts for new matching jobs. A dashboard shows watch status and health.
 
-Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Each package has its own `AGENTS.md`: read it before you edit that package.
+Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Each package has its own `AGENTS.md`: read it before editing that package.
 
 ## Status
 
@@ -120,7 +120,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
 
-When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
+A subagent that hits `maxTurns` returns partial output. Treat that as a stop: report and ask before resuming.
 
 ## Guardrails
 
@@ -136,10 +136,10 @@ Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/sp
 
 ## Hooks
 
-Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each one covers: `.claude/rules/hooks.md`. Read it before you change a hook, or when one blocks something wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
+Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each covers: `.claude/rules/hooks.md`. Read it before changing a hook, or when one blocks wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
 
 - `guard-env.ts`: denies `.env` and `.env.*` files, except `.env.example`.
-- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, and adding the `migration-reviewed` label.
+- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, adding the `migration-reviewed` label, deploy approvals and `production` changes.
 - `after-edit.ts`: formats the edited file and typechecks its package.
 - `review-record.ts`: records a passing `reviewer` report for the working tree.
 - `review-gate.ts`: denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. New content needs a new review. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`.
@@ -161,7 +161,7 @@ Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: we
 
 ## Connected tools
 
-MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to check facts instead of guessing. Setup is a human step: `docs/setup.md`, Machines and sessions.
+MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts with them; don't guess. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
 - `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, including `~/.bashrc`.
 - `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
@@ -183,14 +183,14 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to 
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking (the plan approval in Subagents still applies). Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`. Every migration needs human review.
+- A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking (the plan approval in Subagents still applies). Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`, approve a deployment or change the `production` environment. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
 
 Explain what behaviour changed and why, with test evidence and migration details. The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
 
-The loop: the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. A `queued` result may still be held by GitHub.
+The loop: the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
 
 - No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody. Don't request the other maintainers.
 - Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).

@@ -58,8 +58,8 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 
 | #   | State       | Branch                       | PR  |
 | --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-36gsp8 |     |
-| 2   | not started |                              |     |
+| 1   | merged      | claude/project-thread-36gsp8 | 146 |
+| 2   | in review   | claude/project-thread-fs8v1u |     |
 | 3   | not started |                              |     |
 | 4   | not started |                              |     |
 | 5   | not started |                              |     |
@@ -68,13 +68,16 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/auto-deploy.md`, in a new session, once slice 1's PR has merged.
+Start line: `Build slice 3 of docs/specs/auto-deploy.md`, in a new session, once slice 2's PR has merged. Slice 3's PR may merge only after Sam has done "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
 
-Read: the spec, this file, `packages/harness/src/auto-deploy.test.ts` (it already derives the Deployments from the Kustomization) and `.claude/hooks/guard-merge.ts`.
+Read: the spec, this file, `.github/workflows/images.yml`, `packages/harness/src/auto-deploy.test.ts` and `packages/harness/src/guardrails.test.ts`.
 
 Lessons:
 
 - `kubectl wait`, `delete` and `rollout status` select a named object with a `metadata.name` field selector, so a Role with `resourceNames` allows them (checked in the kubectl source).
-- The real `kubectl kustomize` v1.38 builds the overlay that `deploy.sh` writes. `dl.k8s.io` is reachable from the cloud environment, so check slice 2's manifests with it too.
+- The real `kubectl kustomize` v1.38 builds the overlay that `deploy.sh` writes. `dl.k8s.io` is reachable from the cloud environment.
 - Tests run with Node 26 only: with another version, two hook tests fail because `run.sh` finds no Node.
 - Every slice runs near the size cap once docs count. Slice 1's tests are two thirds of it.
+- `AGENTS.md` has 22 bytes free under its limit after slice 2.
+- When `guard-merge` is loaded, a `gh api` call whose text names one of the three GraphQL mutations is denied, also in a PR body: write the body to a file and pass it with `--input`.
+- The Role and steps 1 to 3 of "CI access" were tried on a throwaway v1.38 API server with etcd and the controller manager (binaries from `dl.k8s.io` and etcd's GitHub releases, no nodes). Every kind of `kubectl` call in `deploy.sh` was allowed with the CI kubeconfig.

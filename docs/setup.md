@@ -45,7 +45,7 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | Step                                                                         | Where                        | State                                                    |
 | ---------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------- |
 | Make the two GHCR packages public, or add a pull secret                      | Images; First deploy, step 1 | done 2026-12-25                                          |
-| Make `job-alerts-web` public on GHCR, before the next apply                  | Images; Web                  | not done                                                 |
+| Make `job-alerts-web` public on GHCR, before the next apply                  | Images; Web                  | done 2026-12-25                                          |
 | Add `jobs.samuelbush.me` to the Cloudflare Tunnel                            | Public access                | done 2026-12-25                                          |
 | Trust the pod network in Traefik, so the API sees visitor addresses          | Public access                | done 2026-12-25                                          |
 | Postgres 18 or later and Redis with `noeviction`, reachable from the cluster | Prerequisites                | Postgres done 2026-12-25; Redis `noeviction` not checked |
@@ -53,6 +53,9 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | First deploy: namespace, Secret, migrations, apps                            | First deploy                 | done 2026-12-25                                          |
 | Check that the cluster enforces NetworkPolicy, then apply the worker policy  | Worker egress                | done 2026-12-25 (Cilium)                                 |
 | After the worker policy, check labels and apply the other network policies   | Network policies             | done 2026-12-25                                          |
+| Before auto-deploy slice 3 merges: give CI its cluster access and check it   | CI access, steps 1 to 3      | not done                                                 |
+| Before auto-deploy slice 3 merges: create the Tailscale OAuth client         | CI access, step 4            | not done                                                 |
+| Before auto-deploy slice 3 merges: create `production` and add its secrets   | CI access, step 5            | not done                                                 |
 
 ## Pending live procedures
 

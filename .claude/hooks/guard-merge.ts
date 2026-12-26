@@ -1,11 +1,15 @@
 // PreToolUse hook: deny Bash commands that merge, auto-merge, queue or approve a PR, that push to `main`
-// or rewrite history, or that add the `migration-reviewed` label. Merging and migration review are human steps. Prevents accidents; the `main` ruleset is the other layer.
+// or rewrite history, that add the `migration-reviewed` label, or that approve a deployment or change
+// the `production` environment. Merging, migration review and deploying are human steps. Prevents accidents; the `main` ruleset is the other layer.
 // The label rule looks at what a command does: `-l`/`--label`/`--add-label` count only on
 // `gh pr|issue create|new|edit`; `gh label` only for create, edit and clone; `gh api …/labels` only when it
 // writes (POST/PUT/PATCH, a field flag or `--input`; DELETE and reads are fine; the last `-X`/`--method`
 // wins, as in gh; a write with `--input` or a `-F`/`--field` value `key=@file` is denied, as it can't be read).
+// The deploy rules deny any write, DELETE included, to `…/pending_deployments` and to
+// `…/environments/production` or below (in any case, as GitHub reads the name); `gh secret` and
+// `gh variable` `set`, `delete` and `remove` with `-e`/`--env production`; and the GraphQL mutations.
 // A label denial gives LABEL_DENY_REASON; merging, auto-merge and queueing give MERGE_DENY_REASON,
-// which names `pnpm pr:queue`; every other denial DENY_REASON.
+// which names `pnpm pr:queue`; a deploy denial DEPLOY_DENY_REASON; every other denial DENY_REASON.
 // `gh` skips the word after a flag it doesn't know (`gh pr --squash 3 merge` merges), so every `gh`
 // rule is checked against two readings of the command name: skipping only known value flags, and
 // also skipping the word after any `-x` or `--word`.
@@ -31,6 +35,10 @@ export const MERGE_DENY_REASON =
 export const LABEL_DENY_REASON =
   'adding the migration-reviewed label is a human step, done after a human reads the migration SQL; ' +
   'see AGENTS.md Guardrails. Agents never add it.';
+
+export const DEPLOY_DENY_REASON =
+  'approving a deployment and changing the `production` environment are human steps; ' +
+  'see AGENTS.md Boundaries. Agents never do either.';
 
 const SEPARATORS = new Set([';', '|', '&', '(', ')']);
 
@@ -249,6 +257,34 @@ function fieldReadsFile(args: string[]): boolean {
 const API_FIELD_FLAG = /^(?:-[fF]|--field|--raw-field|--input)(?:=|$)|^-[fF]./s;
 const API_INPUT_FLAG = /^--input(?:=|$)/;
 
+/** True when `gh api` sends a POST, PUT or PATCH; a field or input flag makes gh send a POST. */
+function apiSends(args: string[]): boolean {
+  const method = apiMethod(args);
+  return (
+    method === 'POST' ||
+    method === 'PUT' ||
+    method === 'PATCH' ||
+    args.some((a) => API_FIELD_FLAG.test(a))
+  );
+}
+
+/** Any write, DELETE included. An explicit GET is a read even with fields, which gh puts in the query. */
+function apiWrites(args: string[]): boolean {
+  const method = apiMethod(args);
+  return method === 'DELETE' || (method !== 'GET' && apiSends(args));
+}
+
+const DEPLOY_PATH = /\/pending_deployments\b|\/environments\/production(?![^/?#])/i;
+const DEPLOY_MUTATION = /approveDeployments|(?:update|delete)Environment/;
+
+/** True when `-e`/`--env` (separate, `=` or attached form) names `production`. */
+function envIsProduction(args: string[]): boolean {
+  return args.some((a, k) => {
+    const value = a === '-e' || a === '--env' ? args[k + 1] : /^(?:--env=|-e=?)(.+)$/s.exec(a)?.[1];
+    return value?.toLowerCase() === 'production';
+  });
+}
+
 /** GraphQL mutations that merge a PR, queue it or take it out of the queue. */
 const QUEUE_MUTATION =
   /mergePullRequest|(?:enable|disable)PullRequestAutoMerge|(?:en|de)queuePullRequest/;
@@ -295,6 +331,12 @@ function ghReasonFor(pos: string[], args: string[]): string | undefined {
       return DENY_REASON;
     return undefined;
   }
+  if (
+    (pos[0] === 'secret' || pos[0] === 'variable') &&
+    // `remove` is gh's alias of `delete`.
+    ['set', 'delete', 'remove'].includes(pos[1] ?? '')
+  )
+    return envIsProduction(args) ? DEPLOY_DENY_REASON : undefined;
   if (pos[0] === 'api') {
     const paths = positionals(args, (f) => GH_API_VALUE_FLAGS.has(f)).slice(1);
     // Any method on `ccr/auto_merge`: taking a PR out of the queue (`DELETE`) is a human step too.
@@ -307,16 +349,12 @@ function ghReasonFor(pos: string[], args: string[]): string | undefined {
       )
     )
       return MERGE_DENY_REASON;
-    const method = apiMethod(args);
-    if (method !== 'DELETE' && paths.some((p) => /\/labels\b/.test(p))) {
-      // A field or input flag makes gh send a POST; --input can't be read, so it is denied outright.
-      const writes =
-        method === 'POST' ||
-        method === 'PUT' ||
-        method === 'PATCH' ||
-        args.some((a) => API_FIELD_FLAG.test(a));
+    if (apiWrites(args) && paths.some((p) => DEPLOY_PATH.test(p))) return DEPLOY_DENY_REASON;
+    if (args.some((a) => DEPLOY_MUTATION.test(a))) return DEPLOY_DENY_REASON;
+    if (apiMethod(args) !== 'DELETE' && paths.some((p) => /\/labels\b/.test(p))) {
+      // --input can't be read, so it is denied outright.
       if (
-        writes &&
+        apiSends(args) &&
         (args.some((a) => API_INPUT_FLAG.test(a)) ||
           fieldReadsFile(args) ||
           args.some((a) => REVIEW_LABEL.test(a)))
