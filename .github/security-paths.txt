@@ -29,6 +29,7 @@ packages/harness/src/pr-conflicts.ts
 packages/harness/src/merge-tree.ts
 packages/harness/src/conflict-autofix.ts
 packages/harness/src/template-sync.ts
+packages/harness/src/setup-check.ts
 packages/harness/src/review-verdicts.ts
 packages/harness/src/pr-verdicts.ts
 packages/harness/src/security-paths.ts

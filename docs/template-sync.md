@@ -10,6 +10,7 @@ Since: 2026-12-13
 | #19         | adapted | #105 | Left out: the bootstrap prompt, README and the `setup-check` draft spec.          |
 | #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                    |
 | #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.              |
+| #22         | pending |      | `setup-check` slice 1; slice 2 finishes the port.                                 |
 | #23         | skipped |      | Template-only record: the setup-check AC-7 result.                                |
 | #24         | adapted | #54  |                                                                                   |
 | #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.                 |

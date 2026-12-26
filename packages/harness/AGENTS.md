@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`, `docs/specs/approval-rules.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`, `docs/specs/approval-rules.md`, `docs/specs/setup-check.md`.
 
 ## Commands
 
@@ -43,11 +43,13 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
+- `setup-check.ts`: `run`, with `gh` injected: GitHub's ruleset (against `.github/rulesets/main.json`), secret scanning, push protection and auto-merge. Run by `src/bin/setup-check.ts` (`pnpm setup:check`).
+- `setup-check.test.ts`: the `setup-check` spec's AC-1 to AC-4, with a fake `gh`; fixture in `test-fixtures/setup-check/`.
 - `context-budget.ts`: `checkContextBudget`: the `AGENTS.md size` row in `AGENTS.md` Limits, no skill or agent line that tells the model to read root `AGENTS.md`, and each `.claude/rules/*.md` has `paths:` globs that match tracked files and is named in `AGENTS.md`.
 - `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-4 and AC-6 (size cap, re-reads, short Status, rule files, the 18,000-byte and 200-line limits and `.claude/rules/pr.md`; AC-5 is a live procedure).
 - `models.ts`: `checkModels`: the Agents table in `docs/models.md` against the agent files' `model` and `effort`, and `--model` and `--effort` in Claude workflows.
 - `models.test.ts`: the `model-selection` spec's AC-1 to AC-4 (AC-5 is a live procedure).
-- `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
+- `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts`, `src/bin/pr-queue.ts` and `src/bin/setup-check.ts`.
 - `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it on their own PR once its checks pass, and on any other only when the human asked for that PR (`open-pr` step 6).
 - `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4 and the `review-verdicts` spec's AC-14, with a fake `gh`.
 - `merge-tree.ts`: the simulated merge (`git merge-tree --write-tree`, git 2.38 or later) and the git version check. Node built-ins only.
