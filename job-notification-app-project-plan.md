@@ -25,7 +25,8 @@ The MVP is one loop done reliably: add a page, set keywords, get an email when a
 | Alert email with title, link and matched keyword | MVP | The product's output |
 | Watch dashboard: last checked, last change, status | MVP | Lets users trust the system |
 | Pause, delete and one-click unsubscribe | MVP | Required for email compliance |
-| Auto-detect common hiring platforms (Greenhouse, Lever, Ashby, Workable) and read their JSON feeds | v1 | Cleaner and cheaper than scraping HTML |
+| Auto-detect common hiring platforms (Greenhouse, Lever, Ashby) and read their JSON feeds | MVP | Cleaner and cheaper than scraping HTML |
+| Find a hiring platform's job list embedded in a company's own page, and support more platforms (Workable) | v1 | Many companies link to their own page, not the platform's |
 | Read schema.org JobPosting markup when a page has it | v1 | Reliable structured data without custom parsers |
 | Headless-browser rendering for JavaScript-built pages | v1 | Many career pages load jobs after page load |
 | Daily digest option and per-watch check frequency | v1 | Reduces email noise |
@@ -107,8 +108,8 @@ Each phase ends at a gate that must pass before the next begins. Dates assume on
 | Phase | Scope | Exit gate |
 | --- | --- | --- |
 | Foundations and harness | Monorepo, AGENTS.md, CI, local Docker setup, database schema, ten saved career pages as test fixtures | An agent opens a pull request that passes CI with no human edits |
-| MVP: the core loop | Magic-link sign-in, watch create and edit, fetcher, schema.org and selector extractors, diff, keyword matching, Resend email, dashboard | M1: first real alert from a live page. M2: five users watching twenty pages |
-| v1: coverage and reliability | Hiring-platform feeds, Playwright fallback, health alerts, digest, location and remote filters, per-domain rate limits | M3: two clean weeks with at least 90% of new postings detected and under 1% duplicate alerts |
+| MVP: the core loop | Magic-link sign-in, watch create and edit, fetcher, schema.org and selector extractors, hiring-platform feeds, diff, keyword matching, Resend email, dashboard | M1: first real alert from a live page. M2: five users watching twenty pages |
+| v1: coverage and reliability | Embedded hiring-platform lists, Playwright fallback, health alerts, digest, location and remote filters, per-domain rate limits | M3: two clean weeks with at least 90% of new postings detected and under 1% duplicate alerts |
 | Mobile and polish | PWA install, web push, onboarding, accessibility pass, performance budget, privacy policy and unsubscribe audit | M4: launch checklist complete |
 | Later: AI extraction | LLM-assisted extraction for unknown layouts, browser extension, resume scoring | Chosen from beta usage, not planned in advance |
 
@@ -122,7 +123,7 @@ Make the repository the agent's whole world: everything it needs to plan, build,
 | Specs first | One markdown spec per feature in docs/specs, with acceptance criteria that become tests | Agents work best from spec to tests to code |
 | Fast feedback | One `pnpm check` command (typecheck, lint, unit tests) that runs in about a minute locally, in a pre-commit hook and in CI | The loop only works if checking is cheap |
 | Test pyramid | Vitest unit tests; extractor tests against saved HTML fixtures; Playwright end-to-end tests | Fixtures let an agent fix a parser without touching live sites |
-| Subagents | Planner, implementer, reviewer and test-writer defined in .claude/agents | The reviewer judges the diff without the author's reasoning, which catches more |
+| Subagents | Planner, test-writer, implementer, refactorer and reviewer defined in .claude/agents | The reviewer judges the diff without the author's reasoning, which catches more |
 | Skills | Repeatable procedures in .claude/skills: add-extractor, add-migration, write-spec | Turns recurring work into one reliable step |
 | Hooks | Format and typecheck after every edit; block edits to .env files; run tests before a session ends | Enforces rules the agent might forget |
 | Connected tools (MCP) | GitHub for issues and pull requests, read-only Postgres on the dev database, Playwright for checking the UI, Sentry for errors | The agent verifies its own work instead of guessing |

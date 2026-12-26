@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`.
 
 ## Commands
 
@@ -15,6 +15,7 @@ pnpm --filter @job-alerts/harness typecheck
 
 - `agents.ts`: `loadAgents` and `parseAgent` for `.claude/agents/*.md`.
 - `agents.test.ts`: the `subagents` spec's AC-1 to AC-6.
+- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3: the `refactorer` agent, its `docs/models.md` row and turn cap, and its step in `implement-spec` and `AGENTS.md` (AC-4 is a live procedure).
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
 - `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.
@@ -65,6 +66,6 @@ pnpm --filter @job-alerts/harness typecheck
 ## Conventions
 
 - Keep agent frontmatter flat (`key: value`, `tools` comma-separated). The parser doesn't read nested YAML.
-- Changing an agent's role, tools or model is a behaviour change: update `docs/specs/subagents.md` and these tests in the same change. For a model, also update its row in `docs/models.md`, the agent file, and Decision 1 of `subagents` with its test.
+- Changing an agent's role, tools or model is a behaviour change: update `docs/specs/subagents.md` (for the `refactorer`, `docs/specs/refactor-step.md`) and these tests in the same change. For a model, also update its row in `docs/models.md`, the agent file, and Decision 1 of `subagents` with its test.
 - Skill frontmatter is flat too (`name`, `description`). Skill bodies may name only `pnpm` scripts and repo paths that exist.
 - A test that runs a repo script as a child process starts it from a clean env. Drop `GIT_*`, plus the GitHub Actions variables `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` and `GITHUB_OUTPUT`: in CI they describe the real PR event. Set them explicitly in the cases that need one (see `cleanEnv` in `guardrails.test.ts`).
