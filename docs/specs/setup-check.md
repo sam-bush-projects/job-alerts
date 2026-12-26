@@ -1,5 +1,5 @@
 ---
-status: implemented # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -89,7 +89,8 @@ Sam approved the spec with every default on 2026-12-26.
 
 ## Live procedure results
 
-- **AC-9, 2026-12-26: passed.** After slice 2 merged (#186), Sam ran `pnpm setup:check` locally, where `gh` is signed in. It printed `ok` for all nine checks, `production` and `secrets` included, and `setup-check: 9 ok, 0 fail, 0 skip, 16 info`, which means exit 0. With no `fail` line, the ledger's `production` and `KUBECONFIG` rows were out of date, and are corrected with this record.
+- **AC-9, 2026-12-26, first run: superseded by the correction below.** After slice 2 merged (#186), Sam ran `pnpm setup:check` locally, where `gh` is signed in. It printed `ok` for all nine checks, `production` and `secrets` included, and `setup-check: 9 ok, 0 fail, 0 skip, 16 info`, which means exit 0. With no `fail` line, the ledger's `production` and `KUBECONFIG` rows were out of date, and are corrected with this record.
+- **Correction, 2026-12-26:** that `ok production` was wrong. The branch policies call of the row "`production` deployments limited to `main`" gave Sam HTTP 404, so the environment is set to "Protected branches only". GitHub's docs say that [every branch can then deploy](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) if no branch has a branch protection rule. This repo protects `main` with a ruleset, and the docs don't say that one counts. The check now fails on that setting, as AC-6 asks. AC-9 runs again once `production` is limited to `main` by name.
 
 ## Dependencies
 

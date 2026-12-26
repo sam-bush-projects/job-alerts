@@ -253,6 +253,11 @@ async function checkProduction(
       : [];
     const open = patterns?.some(({ name, type }) => type !== 'tag' && /^[*/]+$/.test(name));
     if (!policy || open) found.push('every branch may deploy');
+    // GitHub then lets every branch deploy if none has a branch protection rule, and its docs don't
+    // say that a ruleset counts as one. The runbook names the branch instead.
+    else if (!policy.custom_branch_policies) {
+      found.push('is set to protected branches only, which may let every branch deploy');
+    }
     environment =
       patterns || found.length
         ? verdict('production', found)
