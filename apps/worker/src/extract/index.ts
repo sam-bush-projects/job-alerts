@@ -1,6 +1,7 @@
-import type { Posting } from '@job-alerts/shared';
+import { jobFeedPlatform, type JobPlatform, type Posting } from '@job-alerts/shared';
 import { load } from 'cheerio';
 import { extractCss } from './css-selectors.ts';
+import { extractJsonFeed } from './json-feed.ts';
 import { findRule, rules, type SelectorRule } from './rules.ts';
 import { extractSchemaOrg } from './schema-org.ts';
 
@@ -10,10 +11,12 @@ export interface Page {
   body: string;
   url: string;
   contentType: string;
+  /** The address asked for, before any redirect. Default: `url`. */
+  requestedUrl?: string;
 }
 
 export type ExtractResult =
-  | { ok: true; strategy: 'schema-org' | 'css-selectors'; postings: Posting[] }
+  | { ok: true; strategy: 'json-feed' | 'schema-org' | 'css-selectors'; postings: Posting[] }
   | {
       ok: false;
       reason: 'unsupported-page' | 'layout-changed' | 'extraction-error';
@@ -23,7 +26,7 @@ export type ExtractResult =
 /** Why extraction gave no postings. */
 export type ExtractFailureReason = Extract<ExtractResult, { ok: false }>['reason'];
 
-/** Tries schema.org JSON-LD, then the host's CSS rule. Returns ok: false instead of throwing. */
+/** Reads a platform feed, else tries schema.org JSON-LD, then the host's CSS rule. Returns ok: false instead of throwing. */
 export function extract(page: Page): ExtractResult {
   return extractWithRules(page, rules);
 }
@@ -39,6 +42,10 @@ export function extractWithRules(page: Page, ruleList: readonly SelectorRule[]):
 }
 
 function run(page: Page, ruleList: readonly SelectorRule[]): ExtractResult {
+  const requestedUrl = page.requestedUrl ?? page.url;
+  const platform = jobFeedPlatform(requestedUrl);
+  if (platform) return runFeed(page, requestedUrl, platform);
+
   if (!isHtml(page.contentType)) {
     return {
       ok: false,
@@ -67,6 +74,17 @@ function run(page: Page, ruleList: readonly SelectorRule[]): ExtractResult {
   return css.ok
     ? { ok: true, strategy: 'css-selectors', postings: css.postings }
     : { ok: false, reason: 'layout-changed', message: css.message };
+}
+
+/** A platform feed fails only as `layout-changed`, a redirect to another address included. */
+function runFeed(page: Page, requestedUrl: string, platform: JobPlatform): ExtractResult {
+  const feed =
+    page.url === requestedUrl
+      ? extractJsonFeed(page.body, requestedUrl, platform)
+      : { ok: false as const, message: `the feed redirected to ${page.url}` };
+  return feed.ok
+    ? { ok: true, strategy: 'json-feed', postings: feed.postings }
+    : { ok: false, reason: 'layout-changed', message: feed.message };
 }
 
 function isHtml(contentType: string): boolean {

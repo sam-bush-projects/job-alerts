@@ -24,6 +24,8 @@ export type FetchResult =
 export interface FetchPageInput {
   url: string;
   validators: Validators;
+  /** What to ask for and accept. Default: `html`. `json` is for platform feeds. */
+  accept?: 'html' | 'json';
 }
 
 export type FetchPage = (input: FetchPageInput) => Promise<FetchResult>;

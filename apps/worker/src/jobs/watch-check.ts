@@ -1,4 +1,4 @@
-import type { WatchCheckPayload } from '@job-alerts/shared';
+import { findJobBoard, type WatchCheckPayload } from '@job-alerts/shared';
 import type { ExtractFailureReason, ExtractResult, Page } from '../extract/index.ts';
 import type { FetchPage, Validators } from '../fetch/types.ts';
 import type { MatchPosting } from '../match/types.ts';
@@ -62,7 +62,11 @@ async function checkWatch(
 
   // Until a baseline exists, a 304 would leave nothing to baseline from.
   const validators = watch.baselinedAt ? watch.validators : NO_VALIDATORS;
-  const fetched = await fetchPage({ url: watch.url, validators });
+  // A job list on a hiring platform is read from its feed, never from the pasted page.
+  const feedUrl = findJobBoard(watch.url)?.feedUrl;
+  const fetched = await fetchPage(
+    feedUrl ? { url: feedUrl, validators, accept: 'json' } : { url: watch.url, validators },
+  );
 
   if (fetched.kind === 'failed') return fail(fetched.message);
   if (fetched.kind === 'not-modified') {
@@ -76,6 +80,7 @@ async function checkWatch(
   const extracted = extract({
     body: fetched.body,
     url: fetched.url,
+    requestedUrl: feedUrl ?? watch.url,
     contentType: fetched.contentType,
   });
   // Validators are not saved, so the next check extracts the page again (Decision 9).
