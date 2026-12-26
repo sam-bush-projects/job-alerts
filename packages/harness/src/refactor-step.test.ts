@@ -1,4 +1,7 @@
-/** Spec: docs/specs/refactor-step.md (slice 1: AC-1 to AC-3; AC-4 is a live procedure). */
+/**
+ * Spec: docs/specs/refactor-step.md (slice 1: AC-1 to AC-3; slice 2: AC-7).
+ * AC-4 is a live procedure; AC-5 and AC-6 are in refactor-check.test.ts.
+ */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -129,5 +132,21 @@ describe('refactor-step', () => {
     expect(step, 'the session runs the check itself').toMatch(/\bafter it\b.*pnpm check/);
     expect(step).toMatch(/\bundo|\brestore|\bput\b.{0,60}\bback\b/);
     expect(step).toMatch(/\b(go on|goes on|continue|proceed)\b.{0,80}\breview/);
+  });
+
+  it('AC-7: implement-spec runs refactor:check around the refactorer, and non-zero undoes', () => {
+    const step = refactorStep();
+    expect(step).toMatch(/\bbefore it\b.*pnpm refactor:check --start.*\bafter it\b/);
+    expect(step).toMatch(/\bafter it\b.*pnpm refactor:check <tree>/);
+    const onFailure = step.split(/\.\s/).filter((sentence) => sentence.includes('non-zero'));
+    expect(onFailure.join(' ')).toMatch(/\bundo\b|\bfailed refactor\b/);
+  });
+
+  it("AC-7: open-pr step 6 counts the refactor:check script among the agents' own limits", () => {
+    const skill = read('.claude/skills/open-pr/SKILL.md');
+    const limits = /^ *- .*changes the agents' own limits.*$/m.exec(skill)?.[0] ?? '';
+    expect(limits).toMatch(/`refactor:check`[^;]*scripts in `package\.json`/);
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    expect(scripts['refactor:check']).toBe('node packages/harness/src/bin/refactor-check.ts');
   });
 });

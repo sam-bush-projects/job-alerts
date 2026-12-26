@@ -73,7 +73,7 @@ Purpose: take finished, approved-spec work to an open pull request with a review
      - A setup step under the PR's Risks must happen before the merge.
      - `pnpm slice:size` exits 1 and the human hasn't approved that PR.
      - The PR approves a spec or changes an approved spec's criteria, and the human hasn't approved that change.
-     - The PR changes the agents' own limits, and the human hasn't asked you to queue this PR. Own limits are: anything in `.claude/`, `.github/` or `packages/harness/`; `packages/retro/src/core-lines.ts`; the `check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue`, `slice:size` and `review:verdicts` scripts in `package.json`; `eslint.config.js`, `vitest.config.ts`, `vitest.workspace-projects.ts`, `tsconfig.json` and `tsconfig.base.json`; and the Limits, Guardrails, Boundaries and Pull requests rules in `AGENTS.md`.
+     - The PR changes the agents' own limits, and the human hasn't asked you to queue this PR. Own limits are: anything in `.claude/`, `.github/` or `packages/harness/`; `packages/retro/src/core-lines.ts`; the `check`, `format:check`, `lint`, `typecheck`, `test`, `pr:queue`, `slice:size`, `review:verdicts` and `refactor:check` scripts in `package.json`; `eslint.config.js`, `vitest.config.ts`, `vitest.workspace-projects.ts`, `tsconfig.json` and `tsconfig.base.json`; and the Limits, Guardrails, Boundaries and Pull requests rules in `AGENTS.md`.
      - It is a retro's PR, and the human hasn't asked you to queue it.
    - A migration alone doesn't stop you: `migration-review` must be green, and only a human adds its label.
    - `pr:queue` wants a `review` and a `review-verdicts` run that passed, not only a skipped one (except on Dependabot's PRs). Its line says how to start a missing one.
