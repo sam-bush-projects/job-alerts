@@ -38,6 +38,10 @@ The root `vitest.config.ts` loads a network guard (`packages/test-utils/src/netw
 
 Each package is its own Vitest project, found automatically under `apps/*` and `packages/*`. It inherits the root config. A file that needs a browser-like environment can opt in with a `// @vitest-environment jsdom` comment at the top.
 
+## Guards and filters
+
+Code that refuses or filters (an address guard, a hook, a keyword exclusion, an input schema) needs both kinds of test: what it must refuse, and what it must let through. A guard that refuses everything passes every refusal test. The first address guard refused all public IPv4 addresses, and only a live run showed it (#44). Name an ordinary, real-world value in the "lets through" test, such as a public IP address.
+
 ## Career-page fixtures
 
 Saved pages live in `test-fixtures/careers-pages/<slug>/`:
