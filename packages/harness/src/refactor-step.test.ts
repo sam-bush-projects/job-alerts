@@ -22,6 +22,8 @@ const skillSteps = () =>
     .filter((step) => /^\d+\. /.test(step))
     .map((step) => step.replace(/\s+/g, ' ').toLowerCase());
 const RUNS = (name: string) => new RegExp(`\\brun(s|ning)? (the )?\`${name}\``);
+/** The triggers of the undo, from "If the check fails" to "undo". */
+const undoSentence = (step: string) => /\bif the check fails\b[^:]*\bundo\b/.exec(step)?.[0] ?? '';
 const refactorStep = () => skillSteps().find((s) => RUNS('refactorer').test(s)) ?? '';
 
 describe('refactor-step', () => {
@@ -106,7 +108,7 @@ describe('refactor-step', () => {
     const protectedFiles = [/\btests?\b/, /\bfixtures?\b/, /\bspecs?\b/, /\bmigrations?\b/];
     const after = /\bafter it\b.*?(?=\bif the check fails\b|$)/.exec(step)?.[0] ?? '';
     expect(after).toMatch(/\bcompare\b[^.]*\bcopy\b/);
-    const undo = /\bif the check fails\b[^:]*\bundo\b/.exec(step)?.[0] ?? '';
+    const undo = undoSentence(step);
     expect(undo).toMatch(/\bchanged\b/);
     for (const file of protectedFiles) {
       expect(after, 'compared').toMatch(file);
@@ -116,17 +118,15 @@ describe('refactor-step', () => {
 
   it('AC-3: each undo trigger restores the copy, and the review still happens', () => {
     const step = refactorStep();
+    const undo = undoSentence(step);
     for (const trigger of [
-      /pnpm check/,
-      /\btests?\b/,
-      /\bfixtures?\b/,
-      /\bspecs?\b/,
-      /\bmigrations?\b/,
-      /\boutside\b.{0,40}\bslice\b|\bfile list\b/,
+      /\bthe check fails\b/,
+      /\boutside\b.{0,40}\bslice\b.*\bchanged\b/,
       /turn (cap|limit)|maxturns/,
     ]) {
-      expect(step).toMatch(trigger);
+      expect(undo).toMatch(trigger);
     }
+    expect(step, 'the session runs the check itself').toMatch(/\bafter it\b.*pnpm check/);
     expect(step).toMatch(/\bundo|\brestore|\bput\b.{0,60}\bback\b/);
     expect(step).toMatch(/\b(go on|goes on|continue|proceed)\b.{0,80}\breview/);
   });

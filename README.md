@@ -397,7 +397,7 @@ The repository follows a specs-first workflow:
 6. CI and reviewer agents verify the change.
 7. A human approves every spec, reads every migration, and queues changes to the agents' own limits.
 
-Planned agent roles include a planner, implementer, reviewer, and test writer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
+Planned agent roles include a planner, test writer, implementer, refactorer, and reviewer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
 
 ## Roadmap
 
