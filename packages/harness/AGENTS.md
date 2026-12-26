@@ -34,8 +34,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
 - `security-paths.ts`: the sensitive-path list (`.github/security-paths.txt`): `parsePatterns` and `sensitivePaths`. A new module that a `src/bin/` script imports needs its own line in the list.
-- `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path?
-- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4: the script against temp git repos, the repo's list, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 is a live procedure).
+- `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path? With `--check` (`.github/workflows/review-verdicts.yml`), do the PR description's review lines pass?
+- `pr-verdicts.ts`: `verdictProblems`, the pure rules for those two lines.
+- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4 and AC-6 to AC-9: the script against temp git repos, the repo's list, the workflow, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 and AC-10 are live procedures).
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.

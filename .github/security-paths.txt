@@ -1,13 +1,18 @@
 # Sensitive paths: a change to one needs /security-review before the push (`pnpm review:verdicts`).
 # Spec: docs/specs/review-verdicts.md. One glob per line, from the repo root: `*` and `?` stay
-# inside a folder, `**` crosses folders. Other characters are literal. Markdown and tests never
-# count, except test-like names under .github/ and .claude/.
+# inside a folder, `**` crosses folders. Other characters are literal. Markdown and test source
+# files never count, except test-like names under .github/ and .claude/.
 
 # Workflows
 .github/workflows/**
 .github/actions/**
 .github/scripts/**
 .github/security-paths.txt
+
+# Package files: they decide which install scripts and commands run
+**/package.json
+**/.npmrc
+pnpm-workspace.yaml
 
 # Agent guardrails
 .claude/hooks/**
@@ -25,6 +30,7 @@ packages/harness/src/merge-tree.ts
 packages/harness/src/conflict-autofix.ts
 packages/harness/src/template-sync.ts
 packages/harness/src/review-verdicts.ts
+packages/harness/src/pr-verdicts.ts
 packages/harness/src/security-paths.ts
 
 # Sign-in

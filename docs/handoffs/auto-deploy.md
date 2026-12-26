@@ -78,7 +78,7 @@ Lessons:
 - The real `kubectl kustomize` v1.38 builds the overlay that `deploy.sh` writes. `dl.k8s.io` is reachable from the cloud environment.
 - Tests run with Node 26 only: with another version, two hook tests fail because `run.sh` finds no Node.
 - Every slice runs near the size cap once docs count. Slice 1's tests are two thirds of it.
-- `AGENTS.md` has 16 bytes free under its limit after slice 2.
+- `AGENTS.md` has 6 bytes free under its limit after slice 2.
 - When `guard-merge` is loaded, a `gh api` call whose text names one of the three GraphQL mutations is denied, also in a PR body: write the body to a file and pass it with `--input`.
 - The Role and steps 1 to 3 of "CI access" were tried on a throwaway v1.38 API server with etcd and the controller manager (binaries from `dl.k8s.io` and etcd's GitHub releases, no nodes). Every kind of `kubectl` call in `deploy.sh` was allowed with the CI kubeconfig.
 - Slice 2 was built and reviewed before `refactorer` was added to `implement-spec`, so that step did not run. Slice 3 is the first here to use it.

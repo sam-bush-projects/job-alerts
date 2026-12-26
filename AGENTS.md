@@ -189,10 +189,10 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 
 Explain what behaviour changed and why, with test evidence and migration details. The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
 
-The loop: the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
+The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
 
 - No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody. Don't request the other maintainers.
 - Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up.
 - Every repository setting is a human step: give the exact command and keep its row in `docs/setup.md` current.
-- Read `.claude/rules/pr.md` before changing a workflow or a repository setting, add or remove a language, queue a stacked PR, or when a required check fails for an infrastructure reason.
+- Read `.claude/rules/pr.md` before changing a workflow or a repository setting, adding or removing a language, queuing a stacked PR, or when a required check fails for an infrastructure reason.
