@@ -81,7 +81,7 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 
 Start line: `Build slice 2 of docs/specs/platform-feeds.md`, from branch `claude/project-thread-4sidut`.
 
-Slice 2 is paused at plan step 3, with no PR yet. Steps 1, 2 and 5 are done, and the refactorer has run (nothing to change). It waits for Sam to run the capture commands (spec, "Human steps before a slice") in a checkout of that branch and to attach the folders to the project thread. Then do step 4: add the Greenhouse folder, write its `expected.json` by reading the feed, remove personal data, add the captured-feed test of AC-7, review, open the PR. Until then AC-7 is only partly met. Keep the Lever and Ashby folders outside the repository until slices 3 and 4.
+Slice 2 is paused at plan step 3, with no PR yet. Steps 1, 2 and 5 are done, and the refactorer has run (nothing to change). The branch can't be pushed yet: the reviewer rightly blocks on AC-7's missing captured feed, so the review gate stays shut. The code is in the project files as `platform-feeds/slice-2.patch` (on top of `origin/main`). Sam applies it, runs the capture commands (spec, "Human steps before a slice") and attaches the folders to the project thread. Then do step 4: add the Greenhouse folder, write its `expected.json` by reading the feed, remove personal data, add the captured-feed test of AC-7, run the reviewer and /security-review again, open the PR. Until then AC-7 is only partly met. Keep the Lever and Ashby folders outside the repository until slices 3 and 4.
 
 Read: the plan above and the spec's "Saving a real feed" criteria.
 
