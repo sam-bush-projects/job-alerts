@@ -26,12 +26,12 @@ const keywordSchema = z
   .string()
   .trim()
   .min(1)
-  .max(50)
+  .max(60)
   .refine((keyword) => tokenize(keyword).length > 0, {
     message: 'Keyword must contain a letter or digit',
   });
 
-/** Up to 20 trimmed keywords of 1 to 50 characters; duplicates after normalisation keep the first. */
+/** Up to 20 trimmed keywords of 1 to 60 characters; duplicates after normalisation keep the first. */
 export const keywordListSchema = z
   .array(keywordSchema)
   .max(20)

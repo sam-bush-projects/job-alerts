@@ -482,7 +482,7 @@ describe('watch-dashboard', () => {
   });
 
   const URL_RULE = 'Enter a web address that starts with http:// or https://.';
-  const KEYWORD_RULE = 'Each keyword needs a letter or digit, and at most 50 characters.';
+  const KEYWORD_RULE = 'Each keyword needs a letter or digit, and at most 60 characters.';
   const tooMany = Array.from({ length: 21 }, (_, n) => `k${n}`).join(',');
 
   it.each([
@@ -493,7 +493,7 @@ describe('watch-dashboard', () => {
     [1, tooMany, 'Use at most 20 keywords.'],
     [2, tooMany, 'Use at most 20 keywords.'],
     [1, '+++', KEYWORD_RULE],
-    [2, 'a'.repeat(51), KEYWORD_RULE],
+    [2, 'a'.repeat(61), KEYWORD_RULE],
   ])('AC-13: field %i with bad value %s sends nothing and takes focus', async (at, value, text) => {
     const { fetchMock } = await openAtNow([checked(1)]);
     const values: [string, string, string] = [NEW_URL, '', ''];

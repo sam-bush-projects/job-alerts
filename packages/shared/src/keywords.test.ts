@@ -194,21 +194,21 @@ describe('keyword-matching', () => {
       ).toEqual({ include: ['engineer', 'developer'], exclude: ['senior'] });
     });
 
-    it('AC-13: accepts a keyword of exactly 50 characters and a list of exactly 20', () => {
+    it('AC-13: accepts a keyword of exactly 60 characters and a list of exactly 20', () => {
       const twenty = Array.from({ length: 20 }, (_, i) => `keyword${i}`);
-      const fifty = 'a'.repeat(50);
-      expect(watchKeywordsSchema.safeParse({ include: twenty, exclude: [fifty] }).success).toBe(
+      const sixty = 'a'.repeat(60);
+      expect(watchKeywordsSchema.safeParse({ include: twenty, exclude: [sixty] }).success).toBe(
         true,
       );
     });
 
     const tooMany = Array.from({ length: 21 }, (_, i) => `keyword${i}`);
-    const tooLong = 'a'.repeat(51);
+    const tooLong = 'a'.repeat(61);
 
     it.each([
       ['an empty keyword', ''],
       ['a whitespace-only keyword', '   '],
-      ['a keyword over 50 characters', tooLong],
+      ['a keyword over 60 characters', tooLong],
     ])('AC-13: rejects %s and names the list', (_label, bad) => {
       for (const list of ['include', 'exclude'] as const) {
         const input = { include: ['engineer'], exclude: ['senior'], [list]: [bad] };
