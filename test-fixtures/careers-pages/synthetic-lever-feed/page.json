@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1a2b3c4d-0001-4a5b-8c9d-000000000001",
+    "text": "Staff Backend Engineer",
+    "categories": { "commitment": "Full-time", "location": "Remote", "team": "Engineering" },
+    "createdAt": 1795000000000,
+    "workplaceType": "remote",
+    "descriptionPlain": "Build the services behind our product.",
+    "hostedUrl": "https://jobs.example.com/example/1a2b3c4d-0001-4a5b-8c9d-000000000001",
+    "applyUrl": "https://jobs.example.com/example/1a2b3c4d-0001-4a5b-8c9d-000000000001/apply"
+  },
+  {
+    "id": "1a2b3c4d-0002-4a5b-8c9d-000000000002",
+    "text": "Product Marketing Manager",
+    "categories": { "commitment": "Full-time", "location": "New York", "team": "Marketing" },
+    "createdAt": 1795100000000,
+    "workplaceType": "hybrid",
+    "descriptionPlain": "Tell the story of our product.",
+    "hostedUrl": "https://jobs.example.com/example/1a2b3c4d-0002-4a5b-8c9d-000000000002",
+    "applyUrl": "https://jobs.example.com/example/1a2b3c4d-0002-4a5b-8c9d-000000000002/apply"
+  },
+  {
+    "id": "1a2b3c4d-0003-4a5b-8c9d-000000000003",
+    "text": "Data Analyst",
+    "categories": { "commitment": "Contract", "location": "London", "team": "Data" },
+    "createdAt": 1795200000000,
+    "workplaceType": "onsite",
+    "descriptionPlain": "Answer questions with data.",
+    "hostedUrl": "https://jobs.example.com/example/1a2b3c4d-0003-4a5b-8c9d-000000000003",
+    "applyUrl": "https://jobs.example.com/example/1a2b3c4d-0003-4a5b-8c9d-000000000003/apply"
+  }
+]

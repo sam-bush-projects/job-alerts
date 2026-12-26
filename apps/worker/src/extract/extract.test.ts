@@ -387,4 +387,47 @@ describe('platform-feeds', () => {
   ])('AC-2: %s is layout-changed', (_, body, url) => {
     expect(extractFeed(body, url)).toMatchObject({ ok: false, reason: 'layout-changed' });
   });
+
+  const lever = loadFixture('synthetic-lever-feed');
+  const extractLever = (body: string, url = lever.meta.url) =>
+    extract({ body, url, requestedUrl: url, contentType: 'application/json' });
+
+  it('AC-10: a Lever feed gives exactly its 3 titles and links, in order', () => {
+    const result = run(lever);
+
+    expect(result).toMatchObject({ ok: true, strategy: 'json-feed' });
+    expect(okPostings(result)).toEqual(lever.expected);
+  });
+
+  it('AC-10: an empty array is a success with 0 postings', () => {
+    expect(extractLever('[]')).toEqual({ ok: true, strategy: 'json-feed', postings: [] });
+  });
+
+  it('AC-10: a JSON object instead of an array is layout-changed', () => {
+    expect(extractLever('{}')).toMatchObject({ ok: false, reason: 'layout-changed' });
+  });
+
+  it('AC-10: a Lever (EU) feed address is read the same way', () => {
+    const result = extractLever(
+      lever.body,
+      'https://api.eu.lever.co/v0/postings/example?mode=json',
+    );
+
+    expect(result).toMatchObject({ ok: true, strategy: 'json-feed' });
+    expect(okPostings(result)).toEqual(lever.expected);
+  });
+
+  it('AC-10: at least 1 json-feed fixture is a captured Lever feed with postings', () => {
+    const capturedLever = feedFixtures.filter((slug) => {
+      const { meta, expected } = loadFixture(slug);
+      const { hostname } = new URL(meta.url);
+      return (
+        meta.source === 'captured' &&
+        ['api.lever.co', 'api.eu.lever.co'].includes(hostname) &&
+        expected.length > 0
+      );
+    });
+
+    expect(capturedLever).not.toEqual([]);
+  });
 });

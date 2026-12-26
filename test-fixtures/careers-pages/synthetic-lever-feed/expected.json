@@ -1,0 +1,16 @@
+{
+  "postings": [
+    {
+      "title": "Staff Backend Engineer",
+      "url": "https://jobs.example.com/example/1a2b3c4d-0001-4a5b-8c9d-000000000001"
+    },
+    {
+      "title": "Product Marketing Manager",
+      "url": "https://jobs.example.com/example/1a2b3c4d-0002-4a5b-8c9d-000000000002"
+    },
+    {
+      "title": "Data Analyst",
+      "url": "https://jobs.example.com/example/1a2b3c4d-0003-4a5b-8c9d-000000000003"
+    }
+  ]
+}

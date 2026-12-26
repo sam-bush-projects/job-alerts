@@ -37,4 +37,43 @@ describe('platform-feeds', () => {
   ])('AC-1: %s, a single job, has no feed address', (url) => {
     expect(findJobBoard(url)?.feedUrl).toBeUndefined();
   });
+
+  const LEVER_LIST = 'https://jobs.lever.co/acme';
+  const LEVER_FEED = 'https://api.lever.co/v0/postings/acme?mode=json';
+  const LEVER_EU_FEED = 'https://api.eu.lever.co/v0/postings/acme?mode=json';
+
+  it.each([
+    [LEVER_LIST, LEVER_FEED],
+    ['https://jobs.lever.co/acme/', LEVER_FEED],
+    ['http://jobs.lever.co/acme', LEVER_FEED],
+    ['https://jobs.eu.lever.co/acme', LEVER_EU_FEED],
+    ['https://jobs.eu.lever.co/acme/', LEVER_EU_FEED],
+    // Only Greenhouse has an /embed path: on Lever it is a company's name.
+    ['https://jobs.lever.co/embed', 'https://api.lever.co/v0/postings/embed?mode=json'],
+  ])('AC-9: %s is a Lever job list with its feed on its own host', (url, feedUrl) => {
+    expect(findJobBoard(url)).toMatchObject({ platform: 'lever', feedUrl });
+    expect(jobFeedPlatform(feedUrl)).toBe('lever');
+  });
+
+  it.each([
+    'https://jobs.lever.co/',
+    'https://jobs.eu.lever.co/',
+    'https://jobs.lever.co.example.org/acme',
+    'https://jobs.lever.co/%E0%A4%A',
+    'https://jobs.lever.co/.',
+    'https://jobs.lever.co/..',
+    'https://jobs.eu.lever.co/%2E%2E',
+  ])('AC-9: %s is not a job board, unlike a company link', (url) => {
+    expect(findJobBoard(LEVER_LIST)?.platform).toBe('lever');
+    expect(findJobBoard(url)).toBeNull();
+  });
+
+  it.each([
+    'https://jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001',
+    'https://jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001/apply',
+    'https://jobs.eu.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001',
+  ])('AC-9: %s, a single job, has no feed address, unlike the job list', (url) => {
+    expect(findJobBoard(LEVER_LIST)?.feedUrl).toBe(LEVER_FEED);
+    expect(findJobBoard(url)?.feedUrl).toBeUndefined();
+  });
 });
