@@ -17,7 +17,7 @@ Purpose: turn the week's human fixes into written rules, so the harness improves
 
 ## Steps
 
-1. Run `pnpm retro:collect --since <YYYY-MM-DD>` for the week (the default is the last 7 days). Check: you have the summary table with flagged PRs first. Then run the Verify commands in `docs/setup.md` that `gh` can answer. A setting that is "not done" or no longer matches its row, or a live procedure pending for more than a week, is a finding.
+1. Run `pnpm retro:collect --since <YYYY-MM-DD>` for the week (the default is the last 7 days). Check: you have the summary table with flagged PRs first. Then run `pnpm setup:check` and record each `fail` as a finding. Use the Verify commands in `docs/setup.md` only for the rows the command doesn't cover. A setting that is "not done" or no longer matches its row, or a live procedure pending for more than a week, is a finding.
 2. Ask the human which tasks they fixed or steered by hand: a hook lockout, a plan they had to correct, a correction in chat. Nothing else records these. Wait for the answer.
 3. For each flagged PR and each item from step 2, find the root cause: read the review comment, the CI log and the human commits' diff. Name the missing rule, skill step or test, not just the symptom.
 4. Write `docs/retros/<YYYY>-W<ww>.md` from `docs/retros/_template.md`: data, what needed a human, root causes, changes, carried over.

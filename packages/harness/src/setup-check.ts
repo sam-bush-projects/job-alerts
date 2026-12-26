@@ -1,12 +1,22 @@
 // `pnpm setup:check` (docs/specs/setup-check.md): compares GitHub's settings with what the repo
 // expects; docs/setup.md says how to fix each `fail`. Read-only: `gh api` GET calls only. Run by
-// `src/bin/setup-check.ts`. Exit 0: nothing fails. 1: a `fail` line. 2: bad arguments, or any
-// failed call or odd answer. Node built-ins only.
-import { readFileSync } from 'node:fs';
+// `src/bin/setup-check.ts`. Exit 0: nothing fails. 1: a `fail` line. 2: bad arguments, or any other
+// failed call or odd answer (a denied call that a check can `skip` isn't one). Node built-ins only.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
+import { section, table } from './specs.ts';
 import { resolveRepo, type SyncDeps, type SyncResult } from './template-sync.ts';
 
 const RULESET = '.github/rulesets/main.json';
+const WORKFLOWS = '.github/workflows';
+const LABELS = [
+  'migration-reviewed',
+  'template-sync',
+  'conflict-autofix-failed',
+  'no-conflict-autofix',
+];
+/** What `gh` puts after an answer the token may not see. */
+const DENIED = /\(HTTP 40[34]\)/;
 
 type Line = [kind: 'ok' | 'fail' | 'skip' | 'info', name: string, detail?: string];
 type Rule = { type: string; parameters?: Record<string, unknown> };
@@ -18,6 +28,11 @@ type Ruleset = {
   bypass_actors?: Actor[];
 };
 type Summary = { id: number; enforcement: string; target: string };
+type Environment = {
+  name: string;
+  protection_rules: { type: string; reviewers?: unknown[] }[];
+  deployment_branch_policy: { custom_branch_policies?: boolean } | null;
+};
 type Repository = {
   default_branch: string;
   allow_auto_merge?: boolean;
@@ -49,11 +64,25 @@ async function get(gh: SyncDeps['gh'], path: string): Promise<unknown> {
   }
 }
 
-/** Every item of a list, page by page: `--paginate` can stop early in cloud sessions. */
-async function list<T>(gh: SyncDeps['gh'], path: string): Promise<T[]> {
+/** `undefined` for HTTP 403 or 404. Only for calls that a cloud thread's token can't make. */
+async function unlessDenied<T>(call: Promise<T>): Promise<T | undefined> {
+  try {
+    return await call;
+  } catch (error) {
+    if (DENIED.test((error as Error).message)) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Every item of a list, page by page: `--paginate` can stop early in cloud sessions. `key` is where
+ * the items are when GitHub answers with an object.
+ */
+async function list<T>(gh: SyncDeps['gh'], path: string, key?: string): Promise<T[]> {
   const items: T[] = [];
   for (let page = 1; ; page++) {
-    const batch = await get(gh, `${path}?per_page=100&page=${page}`);
+    const body = await get(gh, `${path}?per_page=100&page=${page}`);
+    const batch = key ? (body as Record<string, unknown> | null)?.[key] : body;
     expectShape(Array.isArray(batch) && batch.every(isObject), path);
     items.push(...(batch as T[]));
     if ((batch as T[]).length < 100) return items;
@@ -101,7 +130,12 @@ function problems(want: Ruleset, got: Ruleset): string[] {
 }
 
 async function checkRuleset({ gh, cwd }: SyncDeps, repo: string, branch: string): Promise<Line[]> {
-  const want = JSON.parse(readFileSync(join(cwd, RULESET), 'utf8')) as Ruleset;
+  let want: Ruleset;
+  try {
+    want = JSON.parse(readFileSync(join(cwd, RULESET), 'utf8')) as Ruleset;
+  } catch (error) {
+    throw new Error(`cannot read ${RULESET}: ${(error as Error).message}`, { cause: error });
+  }
   const sets: { set: Ruleset; found: string[] }[] = [];
   for (const { id, enforcement, target } of await list<Summary>(gh, `${repo}/rulesets`)) {
     if (enforcement !== 'active' || target !== 'branch') continue;
@@ -143,19 +177,150 @@ function checkAutoMerge({ allow_auto_merge }: Repository): Line {
   return allow_auto_merge ? ['ok', 'auto-merge'] : ['fail', 'auto-merge', 'is off'];
 }
 
+/** `fail` naming every problem, else `ok`. */
+const verdict = (name: string, found: string[]): Line =>
+  found.length ? ['fail', name, found.join(', ')] : ['ok', name];
+
+const unseen = (name: string, what: string): Line => [
+  'skip',
+  name,
+  `the token may not see ${what}`,
+];
+
+async function checkCodeql(gh: SyncDeps['gh'], repo: string): Promise<Line> {
+  const path = `${repo}/code-scanning/default-setup`;
+  const setup = await unlessDenied(get(gh, path));
+  if (setup === undefined) return unseen('codeql', 'CodeQL default setup');
+  const state = (setup as { state?: unknown } | null)?.state;
+  expectShape(typeof state === 'string', path);
+  return verdict('codeql', state === 'configured' ? [] : [`default setup is ${state}`]);
+}
+
+async function checkLabels(gh: SyncDeps['gh'], repo: string): Promise<Line> {
+  const names = (await list<{ name: string }>(gh, `${repo}/labels`)).map((label) => label.name);
+  const missing = LABELS.filter((label) => !names.includes(label));
+  return verdict(
+    'labels',
+    missing.map((label) => `no ${label} label`),
+  );
+}
+
+async function checkWorkflows(gh: SyncDeps['gh'], repo: string, files: string[]): Promise<Line> {
+  type Workflow = { path: string; state: string };
+  const known = await list<Workflow>(gh, `${repo}/actions/workflows`, 'workflows');
+  const found = files.flatMap((file) => {
+    const state = known.find(({ path }) => path === `${WORKFLOWS}/${file}`)?.state;
+    if (state === 'active') return [];
+    return [`${file} is ${state ?? 'unknown to GitHub'}`];
+  });
+  return verdict('workflows', found);
+}
+
+/** The secret names these workflow files read: sorted, unique, without `GITHUB_TOKEN`. */
+function secretNames(cwd: string, files: string[]): string[] {
+  const text = files.map((file) => readFileSync(join(cwd, WORKFLOWS, file), 'utf8')).join('\n');
+  const names = new Set([...text.matchAll(/secrets\.(\w+)/g)].map((match) => match[1]!));
+  names.delete('GITHUB_TOKEN');
+  return [...names].sort();
+}
+
+/** The `production` and `secrets` lines. Only secret names are read. */
+async function checkProduction(
+  { gh, cwd }: SyncDeps,
+  repo: string,
+  files: string[],
+): Promise<Line[]> {
+  const path = `${repo}/environments`;
+  const all = await unlessDenied(list<Environment>(gh, path, 'environments'));
+  const production = all?.find(({ name }) => name === 'production');
+  let environment: Line = unseen('production', 'environments');
+  if (production) {
+    const { protection_rules: rules, deployment_branch_policy: policy } = production;
+    expectShape(Array.isArray(rules), path);
+    const found: string[] = [];
+    if (!rules.some((r) => r.type === 'required_reviewers' && r.reviewers?.length)) {
+      found.push('has no required reviewer');
+    }
+    // Patterns such as `*` let every branch deploy, as no policy does.
+    const patterns = policy?.custom_branch_policies
+      ? await unlessDenied(
+          list<{ name: string; type?: string }>(
+            gh,
+            `${path}/production/deployment-branch-policies`,
+            'branch_policies',
+          ),
+        )
+      : [];
+    const open = patterns?.some(({ name, type }) => type !== 'tag' && /^[*/]+$/.test(name));
+    if (!policy || open) found.push('every branch may deploy');
+    environment =
+      patterns || found.length
+        ? verdict('production', found)
+        : unseen('production', 'which branches may deploy');
+  } else if (all) {
+    environment = ['fail', 'production', 'the environment does not exist'];
+  }
+
+  const scopes = [
+    {
+      scope: 'production',
+      secrets: `${path}/production/secrets`,
+      from: files.filter((file) => file === 'images.yml'),
+      absent: all !== undefined && !production,
+    },
+    {
+      scope: 'the repository',
+      secrets: `${repo}/actions/secrets`,
+      from: files.filter((file) => file !== 'images.yml'),
+      absent: false,
+    },
+  ];
+  const missing: string[] = [];
+  const denied: string[] = [];
+  for (const { scope, secrets, from, absent } of scopes) {
+    const have = absent ? [] : await unlessDenied(list<{ name: string }>(gh, secrets, 'secrets'));
+    if (!have) denied.push(scope);
+    else
+      for (const name of secretNames(cwd, from)) {
+        if (!have.some((s) => s.name === name)) missing.push(`${scope} has no ${name}`);
+      }
+  }
+  const secrets =
+    !missing.length && denied.length
+      ? unseen('secrets', `the secrets of ${denied.join(' and ')}`)
+      : verdict('secrets', missing);
+  return [environment, secrets];
+}
+
+/** One line per row under "Pending live procedures" in the ledger. */
+function pendingProcedures(cwd: string): Line[] {
+  const ledger = readFileSync(join(cwd, 'docs/setup.md'), 'utf8');
+  return table(section(ledger, 'Pending live procedures')).map((row): Line => {
+    const spec = row['Spec']?.replaceAll('`', '');
+    return ['info', 'live-procedures', `${spec} ${row['Criterion']}`];
+  });
+}
+
 async function check(argv: string[], deps: SyncDeps): Promise<Line[]> {
   const [flag, value, ...rest] = argv;
   if (flag !== undefined && flag !== '--repo') throw new Error(`unknown argument "${flag}"`);
-  if (flag && (!value || value.startsWith('--') || rest.length)) {
+  if (rest.length) throw new Error(`unknown argument "${rest[0]}"`);
+  if (flag && (!value || value.startsWith('--'))) {
     throw new Error('--repo needs one value, owner/name');
   }
   const repo = `repos/${resolveRepo(value, deps)}`;
   const repository = (await get(deps.gh, repo)) as Repository;
   expectShape(typeof repository?.default_branch === 'string', repo);
+  const files = readdirSync(join(deps.cwd, WORKFLOWS)).filter((file) => /\.ya?ml$/.test(file));
   return [
     ...(await checkRuleset(deps, repo, repository.default_branch)),
     ...checkSecurity(repository),
     checkAutoMerge(repository),
+    await checkCodeql(deps.gh, repo),
+    await checkLabels(deps.gh, repo),
+    await checkWorkflows(deps.gh, repo, files.sort()),
+    ...(await checkProduction(deps, repo, files)),
+    ...pendingProcedures(deps.cwd),
   ];
 }
 

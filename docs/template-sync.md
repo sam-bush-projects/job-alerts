@@ -10,7 +10,7 @@ Since: 2026-12-13
 | #19         | adapted | #105 | Left out: the bootstrap prompt, README and the `setup-check` draft spec.          |
 | #20         | skipped |      | Template-only record: the pr-loop AC-9 result.                                    |
 | #21         | adapted | #92  | Left out: the bootstrap prompt, and the parts this repo already had.              |
-| #22         | pending |      | `setup-check` slice 1; slice 2 finishes the port.                                 |
+| #22         | adapted | #181 | `setup-check` slice 1; slice 2 follows it.                                        |
 | #23         | skipped |      | Template-only record: the setup-check AC-7 result.                                |
 | #24         | adapted | #54  |                                                                                   |
 | #25         | skipped |      | Template-only record: the guardrails, hooks and MCP live results.                 |
@@ -85,3 +85,4 @@ Since: 2026-12-13
 | #101        | adapted | #175 | `review-assignment` slice 2. No last item, so nothing is ticked when queueing.    |
 | #102        | adapted | #179 | `review-verdicts` slice 2: what #153 left open. Quotes and tabs too.              |
 | #103        | skipped |      | `review-verdicts` slice 3 (#165) already has it, for `review` too.                |
+| #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |

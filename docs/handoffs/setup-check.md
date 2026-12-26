@@ -23,26 +23,30 @@ Reviewed 2026-12-26 by the main session. Every automated test goes in `packages/
 4. `secrets`: one known to be missing is `fail`, even if the other call is denied. Otherwise a denied call makes it `skip`. If `production` doesn't exist, its secrets count as missing; test that this is `fail`, not `skip`.
 5. Docs: `docs/setup.md` (rows for workflows, the `production` reviewer and each secret; the three stale "Before auto-deploy slice 3 merges" rows; AC-9 under Pending live procedures), the `retro` skill's step 1, the spec index, and the #22 row to `adapted`. The PR has `Closes #74`.
 
+6. From slice 1's reviews: a table row under AC-2 for an extra required check on GitHub, a tag ruleset that must not count, `--repo a/b --x` naming `--x`, and an unreadable `.github/rulesets/main.json` named in the error.
+7. ai-bootstrap #105 (auto-merge check, merged 2026-12-26): slice 1's `auto-merge` line and the ledger row cover it, and the `main` ruleset file requires `merge_queue`. Only its #105 row in `docs/template-sync.md` is new.
+8. Since #180 (Tailscale by OIDC), `images.yml` reads one secret besides `GITHUB_TOKEN`: `KUBECONFIG`. The other workflows read `CLAUDE_CODE_OAUTH_TOKEN`.
+
 **Risks:** a cloud thread gets 403 for environments and secrets, so only AC-9 proves those answers. A workflow file that isn't on `main` yet reads as unknown on GitHub.
 
 ## Slices
 
-| #   | State       | Branch                         | PR  |
-| --- | ----------- | ------------------------------ | --- |
-| 1   | in review   | `claude/project-thread-t601ta` |     |
-| 2   | not started |                                |     |
+| #   | State     | Branch                         | PR  |
+| --- | --------- | ------------------------------ | --- |
+| 1   | merged    | `claude/project-thread-t601ta` | 181 |
+| 2   | in review | `claude/project-thread-k3fpxl` |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/setup-check.md`, in a new session, once slice 1's PR has merged.
+Every slice is built. What is left is AC-9, a live procedure: once slice 2's PR has merged, Sam runs `pnpm setup:check` where `gh` is signed in. Record the date and result in the spec, remove its row in `docs/setup.md` and set the spec to `implemented`.
 
-Read: the spec, this plan and `packages/harness/src/setup-check.ts`.
+Read: the spec and `docs/setup.md` (Repository settings).
 
 Lessons:
 
-- The spec and this plan went in first, as #177: with them, slice 1 passed the 600-line cap. Its tests alone are 294 lines, so keep slice 2's in tables.
+- The spec and this plan went in first, as #177: with them, slice 1 passed the 600-line cap. Slice 2's tests are about 345 lines of its 570.
 - `.github/rulesets/main.json` is the expected value and `test-fixtures/setup-check/ruleset.json` is GitHub's answer. Never copy one from the other.
 - `list()` in `setup-check.ts`, `list()` in `pr-queue.ts` and `fetchPages()` in `template-sync.ts` page through GitHub in nearly the same way. One shared helper is a possible later cleanup.
 - In a second git worktree, two harness tests fail because `.git` is a file there. Use a clone.
