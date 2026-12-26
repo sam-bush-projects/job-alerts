@@ -83,34 +83,44 @@ Slice 5, files in order (plus two follow-ups from the review of #148 in `push-me
 
 Printing the actions Claude was denied (Portfolio #242) goes in slice 3, with the last step of `fix`.
 
+### Slice 3 plan
+
+Reviewed by the building session on 2026-12-25: Sam approves specs only. AC-8 and AC-9; AC-10 runs after the merge. Files in order:
+
+1. `packages/harness/src/conflict-autofix-workflow.test.ts` (red): AC-8 and AC-9, with a stub `gh` in `packages/harness/test-fixtures/conflict-autofix/gh-report.js`. The AC-6 test expects the new `pull-requests: write`.
+2. `.github/workflows/conflict-autofix.yml`, job `fix`, from Portfolio's current version:
+   - The merge step outputs `main_sha`, `started` (seconds) and `files` (a JSON array of names) on every conflict, and `conflict=true` only when Claude may try.
+   - The Claude step gets `continue-on-error: true`.
+   - A last step, `if: always()` and `main_sha` set. In order: the branch contains `main_sha` (GitHub's compare API) → stop. Claude was skipped (a migration conflict) → label. `push-merge.sh.reason` starts with `GitHub: ` → fail, no label. Claude broke, and it wasn't turns (`error_max_turns`) or time (595 seconds) → fail, no label. Otherwise → label.
+   - It prints what Claude was denied and said (Portfolio #242), never as a workflow command. The comment is written first and the label last, so a labelled PR always has its comment. Only a comment by `github-actions[bot]` is edited.
+   - The job token gets `pull-requests: write`. File names go in an indented code block.
+3. Docs: `.claude/rules/pr.md`; one `AGENTS.md` Limits row (trim elsewhere: the cap is 83 bytes away); `docs/setup.md` rows for the app, both labels and the variable, and AC-10 under Pending live procedures; `open-pr` (remove the label after the push, read an autofix's resolution before queueing); `packages/harness/AGENTS.md`; `docs/template-sync.md` (#69 and #85 to `adapted`); the spec's Decisions and index row; this file.
+
+Differences from Portfolio: a migration conflict is labelled although Claude never ran, and git object IDs here are SHA-256.
+
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | merged      | claude/project-thread-98sjpa | #129 |
-| 2   | merged      | claude/project-thread-btjnq5 | #148 |
-| 3   | not started |                              |      |
-| 4   | merged      | claude/project-thread-wo0nfr | #130 |
-| 5   | in review   | claude/project-thread-g5e7sz |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-98sjpa | #129 |
+| 2   | merged    | claude/project-thread-btjnq5 | #148 |
+| 3   | in review | claude/project-thread-drp2wy |      |
+| 4   | merged    | claude/project-thread-wo0nfr | #130 |
+| 5   | merged    | claude/project-thread-g5e7sz | #151 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/conflict-autofix.md`, in a new session, from latest `main` once slice 5 has merged. Every other slice is built.
+Every slice is built. What is left is AC-10, the live test, once slice 3 has merged and the maintainer has done the `conflict-autofix` rows in `docs/setup.md`. Start line: `Run AC-10 of docs/specs/conflict-autofix.md and record the result`, from latest `main`. If it passes, the same PR sets the spec to `implemented`, updates its index row, and removes or updates its rows in `docs/setup.md`.
 
-Slice 3 needs a short plan first. The project owner approves specs only, so the session reviews its own plan.
-
-Read: the spec, "Slices 2 and 5 plan" above, and Portfolio's `conflict-autofix.yml` and its test on `master`.
+Read: the spec (AC-10, Human steps, Live procedure results) and Portfolio's result under Results in its `docs/specs/conflict-autofix.md`.
 
 Lessons:
 
-- `fix` has no last step yet. Slice 3 adds it, with `continue-on-error` on the Claude step, the `main_sha`, `started` and `files` outputs, and `pull-requests: write`.
-- That step labels and comments. Migration conflicts skip Claude (the merge step sets no output), so they must be labelled too.
-- It also prints the actions Claude was denied (Portfolio #242).
-- `push-merge.sh` saves its last refusal in `$0.reason` (spec, Decisions).
-- Tests of `fix` evaluate its expressions with a limited context (`matrix`, `runner`, `github`, `secrets`, `steps`, `toJSON`).
-- The hook tests need Node 26.
+- The last step of `fix` decides by the merge step's `conflict` output if Claude was allowed to try. The Claude step's own outcome is also `skipped` when someone cancels the run, which must not label the PR.
+- When a PR isn't fixed, the last step's log says what Claude was denied and what it said.
 - The pinned Claude action commit differs from the one Portfolio's live test used, so AC-10 is its first proof.
-- The spec index is checked (`spec-index.ts`): one unpadded line per row, in slug order.
+- `AGENTS.md` is almost at both its caps (18000 bytes, 200 lines): a new line needs a trim first.
+- The hook tests need Node 26.
 - In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` in a full checkout.

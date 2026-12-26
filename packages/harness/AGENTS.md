@@ -51,7 +51,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
 - `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).
 - `conflict-autofix.ts`: `conflictAutofix()`, run by `src/bin/conflict-autofix.ts --list`: which open PRs conflict with `origin/main` and may be fixed (`.github/workflows/conflict-autofix.yml`). Node built-ins only.
-- `conflict-autofix.test.ts`, `conflict-autofix-workflow.test.ts`: the `conflict-autofix` spec's AC-1 to AC-3, and in the workflow test also AC-6 and AC-7 (job `fix` and `pr-review.yml`), with the temp dirs, git repo and PR objects in `conflict-autofix-fixture.ts`.
+- `conflict-autofix.test.ts`, `conflict-autofix-workflow.test.ts`: the `conflict-autofix` spec's AC-1 to AC-3, and in the workflow test also AC-6 to AC-9 (job `fix`, `pr-review.yml` and the docs; AC-10 is a live procedure), with the temp dirs, git repo and PR objects in `conflict-autofix-fixture.ts` and, for the last step of `fix`, a stub `gh` (`test-fixtures/conflict-autofix/gh-report.js`).
 - `push-merge.test.ts`: the `conflict-autofix` spec's AC-4 and AC-5: `.github/scripts/push-merge.sh`, which checks a resolved merge and pushes it as a signed commit, run with real git, a bare origin and a stub `gh` (`test-fixtures/conflict-autofix/gh.js`).
 - `spec-index.ts`: `checkSpecIndex`: the index table in `docs/specs/README.md` is in slug order, not padded and under `<!-- prettier-ignore -->`, with no duplicate rows.
 - `spec-index.test.ts`: the `conflict-autofix` spec's AC-11 and AC-12; it runs `checkSpecIndex` over the real index.
