@@ -2,10 +2,11 @@
 // (docs/specs/review-verdicts.md). Pure: no git, no env. A problem never quotes the description,
 // which anyone who can edit the PR controls.
 
-/** A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`. */
-const PASS = /^pass([,.;](?!.*<n>)|$)/;
-const NOT_NEEDED = /^not needed([,.;]|$)/;
-// A copied `<n>`, `<reason>`, `NAME` or `FINDING` is still a placeholder.
+// A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`. A copied
+// `<n>`, `<reason>`, `NAME` or `FINDING` after it is an unfilled placeholder.
+const FILLED_REST = '(?:$|[,.;](?!.*(?:<\\w+>|\\bNAME\\b|\\bFINDING\\b)))';
+const PASS = new RegExp(`^pass${FILLED_REST}`);
+const NOT_NEEDED = new RegExp(`^not needed${FILLED_REST}`);
 const NOT_RUN = /^not run:\s*[^\s<]/;
 const ACCEPTED = /^accepted by\s+(?!NAME:)[^:\s<][^:]*:\s*(?!FINDING$)[^\s<]/;
 

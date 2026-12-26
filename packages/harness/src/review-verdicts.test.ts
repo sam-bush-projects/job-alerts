@@ -320,6 +320,11 @@ describe('review-verdicts', () => {
     ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
     ['passed and approve', body('passed', 'approve'), [REV, SEC]],
     ['an unfilled round', body('pass, round <n> of 2'), [REV]],
+    [
+      'template text after not needed',
+      body('pass', 'not needed, or accepted by NAME: FINDING'),
+      [SEC],
+    ],
     ['not run with no reason', body('not run:'), [REV], docs],
     ['not run with the placeholder reason', body('not run: <reason>'), [REV], docs],
     ['not run with code changed', notRun, [REV], ['docs/a.md', 'src/a.ts']],
@@ -378,6 +383,8 @@ describe('review-verdicts', () => {
     ['accepted by Sam: <finding>', 1],
     ['accepted by NAME: FINDING', 1],
     ['accepted by Sam: FINDING', 1],
+    ['pass, not needed, or accepted by NAME: FINDING', 1],
+    ['pass, not needed, or accepted by <name>: <finding>', 1],
   ])('AC-7: on a sensitive change, "%s" exits %i', (verdict, status) => {
     const res = check(body('pass', String(verdict)), sensitive);
     expect(res.status, res.stdout + res.stderr).toBe(status);
