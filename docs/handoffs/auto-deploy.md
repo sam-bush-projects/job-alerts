@@ -85,7 +85,7 @@ Lessons:
 - The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
 - The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
 - PR 172 merged before the human setup, so the first deploy jobs ran without approval and failed at the Tailscale step. GitHub created `production` without a reviewer.
-- `k8s.samuelbush.me` has no public DNS record, so the first approved deploy (run 51996358786) failed at the lookup. The CI kubeconfig uses the address 192.168.86.200 with `tls-server-name`.
+- `k8s.samuelbush.me` has no public DNS record, so the first deploy that got past the Tailscale login (run 51996358786, attempt 1) failed at the lookup. The CI kubeconfig uses the address 192.168.86.200 with `tls-server-name`.
 - The Tailscale identity needs the scope `auth_keys`. With `oauth_keys` the login works, but `tailscale up` fails with `404 not found`.
 - Cloudflare's Bot Fight Mode blocked the runner's `/healthz` check, so run 51998765290 was red although the new version ran. It is off for the zone now, and WAF rules can't skip it on the free plan.
 - `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
