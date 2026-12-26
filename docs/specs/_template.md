@@ -2,6 +2,7 @@
 status: draft # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [] # e.g. [worker, db]
+evidence-date: YYYY-MM-DD # the day the sources were read
 ---
 
 # <Feature name>
@@ -42,7 +43,14 @@ Group the criteria into thin end-to-end slices, one PR each. Every criterion (no
 
 ## Open questions
 
-- [ ] … (state the default you'd pick, so a reviewer can just say yes)
+Each has a default answer that applies if nobody answers, and an options table. Basis labels and sources: [docs/evidence.md](../evidence.md). No questions: write `None open.`
+
+- **<question>** Default: A.
+
+  | Option                 | Basis | Evidence | Source |
+  | ---------------------- | ----- | -------- | ------ |
+  | **A. … (recommended)** | …     | …        | …      |
+  | B. …                   | …     | …        | …      |
 
 ## Dependencies
 

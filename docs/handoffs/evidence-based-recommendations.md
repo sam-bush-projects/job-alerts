@@ -38,18 +38,23 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
-| 3   | not started |        |     |
+| #   | State       | Branch                         | PR  |
+| --- | ----------- | ------------------------------ | --- |
+| 1   | in review   | `claude/project-thread-c21dse` | 202 |
+| 2   | not started |                                |     |
+| 3   | not started |                                |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/evidence-based-recommendations.md`, in a new session.
+Start line: `Build slice 2 of docs/specs/evidence-based-recommendations.md`, in a new session, once slice 1's PR has merged.
 
-Read: the spec and the plan above.
+Read: the spec, the plan above and `docs/evidence.md`.
 
-Lessons: none yet.
+Lessons:
+
+- The spec and plan went in first, as #201: slice 1 alone is about 410 core lines, just over the target.
+- Slice 2 also updates `docs/evidence.md`, last section: say that the reviewer compares the default with the recommended row and reads repo sources, but can't open links.
+- `AGENTS.md` is at about 17,990 of 18,000 bytes and 199 lines. Slices 2 and 3 don't need to change it.
+- Ledger rows: commit `pending` first, then set the final status and the port PR number in a second commit on the same branch.
