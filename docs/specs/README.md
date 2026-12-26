@@ -100,6 +100,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`monorepo-bootstrap`](monorepo-bootstrap.md) | Foundations | shared, db, worker | implemented |
 | [`network-policies`](network-policies.md) | MVP | harness | implemented |
 | [`page-fetching`](page-fetching.md) | MVP | worker, db | implemented |
+| [`platform-feeds`](platform-feeds.md) | MVP | shared, worker, api, web | approved |
 | [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
 | [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
@@ -112,6 +113,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`subagents`](subagents.md) | Foundations | harness | implemented |
 | [`template-sync`](template-sync.md) | Foundations | harness | implemented |
 | [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
+| [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | approved |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
 | [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |
