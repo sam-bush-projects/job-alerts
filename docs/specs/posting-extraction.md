@@ -26,7 +26,7 @@ A watch check can only spot new jobs if it turns a fetched career page into a li
 
 - Fetching, robots.txt, User-Agent, rate limits, ETag, _not modified_: `page-fetching`.
 - Playwright rendering for JavaScript-built pages: v1 (plan: "Headless-browser rendering").
-- Hiring-platform JSON feeds (Greenhouse, Lever, Ashby, Workable) and the `json-feed` strategy: v1 (plan: "Auto-detect common hiring platforms"). JSON fixtures are skipped by this spec's tests.
+- Hiring-platform JSON feeds and the `json-feed` strategy: `platform-feeds` (Workable: v1). JSON fixtures are skipped by this spec's tests.
 - LLM-assisted extraction: Later tier.
 - schema.org microdata and RDFa (only JSON-LD is read): not planned for MVP; revisit in v1 if a watched page needs it.
 - User-entered selectors on a watch: not planned for MVP. Rules live in code and are added with the `add-extractor` skill.
@@ -46,16 +46,18 @@ postingSchema = z.strictObject({ key: z.string().min(1), title: z.string().min(1
 postingKey(url: string): string; // pure, isomorphic
 
 // apps/worker/src/extract/index.ts
-extract(page: { body: string; url: string; contentType: string }): ExtractResult;
+extract(page: { body: string; url: string; contentType: string; requestedUrl?: string }): ExtractResult;
 
 type ExtractResult =
-  | { ok: true; strategy: 'schema-org' | 'css-selectors'; postings: Posting[] }
+  | { ok: true; strategy: 'json-feed' | 'schema-org' | 'css-selectors'; postings: Posting[] }
   | { ok: false; reason: 'unsupported-page' | 'layout-changed' | 'extraction-error'; message: string };
 ```
 
 `extract` is synchronous, pure and deterministic: the same input always gives the same output. It never throws for bad page content; it returns `ok: false` instead. If its own code throws, the reason is `extraction-error` (`unsupported-sites`).
 
 ### Strategy order
+
+First, **json-feed** (`platform-feeds`): when `requestedUrl` (default `url`) is a platform's feed address, only the feed is read, and it fails only with `layout-changed`. Otherwise:
 
 1. **schema-org:** read every `<script type="application/ld+json">` block. Accept a top-level object, an array, or an `@graph` array. A node is a posting when its `@type` is `JobPosting` or an array containing `JobPosting`. Take `title` and `url`. A block that is not valid JSON is skipped and the other blocks are still read. If this yields at least 1 posting, use it and stop.
 2. **css-selectors:** find the rule for the page's host (exact match on the URL's hostname). A rule names a `list` selector (the container), an `item` selector, and selectors for the title and the link inside each item. If the `list` selector matches nothing, return `layout-changed`. If it matches and contains no items, return `ok: true` with 0 postings (a genuinely empty careers page).

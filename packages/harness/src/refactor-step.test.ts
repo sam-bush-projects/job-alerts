@@ -1,6 +1,6 @@
 /**
- * Spec: docs/specs/refactor-step.md (slice 1: AC-1 to AC-3; slice 2: AC-7).
- * AC-4 is a live procedure; AC-5 and AC-6 are in refactor-check.test.ts.
+ * Spec: docs/specs/refactor-step.md (slice 1: AC-1 to AC-3; slice 2: AC-7; slice 3: AC-9).
+ * AC-4 is a live procedure; AC-5, AC-6 and AC-8 are in refactor-check.test.ts.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -94,14 +94,9 @@ describe('refactor-step', () => {
     expect(step).toMatch(/\bskip.{0,80}\bno source\b|\bno source\b.{0,80}\bskip/);
   });
 
-  it("AC-3: the slice's files and the file list are saved before the refactorer runs", () => {
+  it('AC-3: a snapshot and the file list are saved before the refactorer runs', () => {
     const step = refactorStep();
-    const before = step.slice(0, step.search(RUNS('refactorer')) + 1);
-    const after = step.slice(before.length);
-    // The copy may be described after the run, but then it must say it happens before.
-    expect(/\bcop(y|ies)\b/.test(before) || /\bbefore\b.{0,80}\bcop(y|ies)\b/.test(after)).toBe(
-      true,
-    );
+    expect(step).toMatch(/\bbefore it\b.*pnpm refactor:check --start.*\bafter it\b/);
     expect(step).toContain('$tmpdir');
     expect(step).toContain('git status --short -uall');
   });
@@ -110,7 +105,7 @@ describe('refactor-step', () => {
     const step = refactorStep();
     const protectedFiles = [/\btests?\b/, /\bfixtures?\b/, /\bspecs?\b/, /\bmigrations?\b/];
     const after = /\bafter it\b.*?(?=\bif the check fails\b|$)/.exec(step)?.[0] ?? '';
-    expect(after).toMatch(/\bcompare\b[^.]*\bcopy\b/);
+    expect(after).toContain('pnpm refactor:check <tree>');
     const undo = undoSentence(step);
     expect(undo).toMatch(/\bchanged\b/);
     for (const file of protectedFiles) {
@@ -119,7 +114,7 @@ describe('refactor-step', () => {
     }
   });
 
-  it('AC-3: each undo trigger restores the copy, and the review still happens', () => {
+  it('AC-3: each undo trigger undoes the refactor, and the review still happens', () => {
     const step = refactorStep();
     const undo = undoSentence(step);
     for (const trigger of [
@@ -148,5 +143,36 @@ describe('refactor-step', () => {
     expect(limits).toMatch(/`refactor:check`[^;]*scripts in `package\.json`/);
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
     expect(scripts['refactor:check']).toBe('node packages/harness/src/bin/refactor-check.ts');
+  });
+
+  it('AC-9: implement-spec undoes a failed refactor with --undo, then checks again', () => {
+    const step = refactorStep();
+    const onFailure = step.slice(step.indexOf('if the check fails'));
+    expect(onFailure).toMatch(/pnpm refactor:check --undo <tree>.*\bpnpm check\b/);
+    // The sandbox blocks shell writes under .claude/, so --undo can't restore a file there.
+    expect(onFailure).toMatch(/\bwrite\b[^.]{0,80}\.claude\/|\.claude\/[^.]{0,80}\bwrite\b/);
+  });
+
+  it('AC-9: implement-spec no longer copies files, and still compares the file list', () => {
+    const step = refactorStep();
+    expect(step).not.toMatch(/\bcop(y|ies|ied|ying)\b/);
+    expect(step).toMatch(/\bafter it\b.*\bcompare\b[^.]*git status --short -uall/);
+  });
+
+  it('AC-9: the PR template has the Refactor: line under Commands run', () => {
+    const commands = section(read('.github/pull_request_template.md'), 'Commands run');
+    const line = /^- Refactor:.*$/m.exec(commands)?.[0] ?? '';
+    for (const value of ['changes', 'nothing to change', 'undone', 'skipped']) {
+      expect(line).toContain(value);
+    }
+  });
+
+  it('AC-9: open-pr puts the Refactor: line under Commands run', () => {
+    const steps = section(read('.claude/skills/open-pr/SKILL.md'), 'Steps');
+    const line = steps.split('\n').find((l) => l.includes('Refactor:')) ?? '';
+    expect(line).toContain('Commands run');
+    for (const value of ['changes', 'nothing to change', 'undone', 'skipped']) {
+      expect(line).toContain(value);
+    }
   });
 });

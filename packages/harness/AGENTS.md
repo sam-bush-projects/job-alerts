@@ -15,9 +15,9 @@ pnpm --filter @job-alerts/harness typecheck
 
 - `agents.ts`: `loadAgents` and `parseAgent` for `.claude/agents/*.md`.
 - `agents.test.ts`: the `subagents` spec's AC-1 to AC-6.
-- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3 and AC-7: the `refactorer` agent, its `docs/models.md` row and turn cap, its step in `implement-spec` and `AGENTS.md`, and `refactor:check` in the skills (AC-4 is a live procedure).
-- `refactor-check.ts`: `refactorCheck()`, run by `src/bin/refactor-check.ts` (`pnpm refactor:check`): did a refactor change a protected file? It snapshots with `snapshotTree()` from `.claude/hooks/review-record.ts`.
-- `refactor-check.test.ts`: the `refactor-step` spec's AC-5 and AC-6, against temp git repos.
+- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3, AC-7 and AC-9: the `refactorer` agent, its `docs/models.md` row and turn cap, its step in `implement-spec` and `AGENTS.md`, `refactor:check` in the skills, and the `Refactor:` line in `open-pr` and the PR template (AC-4 is a live procedure).
+- `refactor-check.ts`: `refactorCheck()`, run by `src/bin/refactor-check.ts` (`pnpm refactor:check`): did a refactor change a protected file, and `--undo` to put the files back. It snapshots with `snapshotTree()` from `.claude/hooks/review-record.ts`.
+- `refactor-check.test.ts`: the `refactor-step` spec's AC-5, AC-6 and AC-8, against temp git repos.
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
 - `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.

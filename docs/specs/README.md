@@ -84,7 +84,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`alert-email`](alert-email.md) | MVP | worker, shared | implemented |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved (slice 3 of 5 done) |
-| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (AC-10 pending after merge) |
+| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | implemented |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
@@ -104,7 +104,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
 | [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
-| [`refactor-step`](refactor-step.md) | Foundations | harness | approved (slices 1 and 2 of 3 done) |
+| [`refactor-step`](refactor-step.md) | Foundations | harness | implemented |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
