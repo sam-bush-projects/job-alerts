@@ -78,7 +78,7 @@ Steps:
 
 **Data:** `watch` gains `etag text null`, `lastModified text null` and `contentHash text null`.
 
-**Fixture capture:** `pnpm fixture:capture <url> <name> <strategy>` writes a fixture in the format of `docs/testing.md` to `test-fixtures/careers-pages/<name>/`: `page.html` (the body), `fixture.json` (`source: "captured"`, final `url`, `capturedAt` as a date, `contentType`, the given `strategy`, and a `notes` line saying `expected.json` still needs filling in) and a stub `expected.json` with no postings. The human then writes `expected.json` by reading the page. It uses `fetchPage`, so it obeys the same robots.txt, User-Agent and rate-limit rules. It's a dev command run by a human. Its logic lives in an exported `captureFixture` function, which the test calls with a temporary folder (Decision 8).
+**Fixture capture:** `pnpm fixture:capture <url> <name> <strategy>` writes a fixture in the format of `docs/testing.md` to `test-fixtures/careers-pages/<name>/`: `page.html` (the body; `page.json` for the `json-feed` strategy, which asks for JSON, see `platform-feeds`), `fixture.json` (`source: "captured"`, final `url`, `capturedAt` as a date, `contentType`, the given `strategy`, and a `notes` line saying `expected.json` still needs filling in) and a stub `expected.json` with no postings. The human then writes `expected.json` by reading the page. It uses `fetchPage`, so it obeys the same robots.txt, User-Agent and rate-limit rules. It's a dev command run by a human. Its logic lives in an exported `captureFixture` function, which the test calls with a temporary folder (Decision 8).
 
 ## Acceptance criteria
 

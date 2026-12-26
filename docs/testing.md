@@ -73,11 +73,11 @@ expect(result.ok && result.postings.map(({ title, url }) => ({ title, url }))).t
 
 ### Adding a fixture
 
-1. Create the directory with all three files. Don't hand-edit a captured `page.html` except to remove personal data, and say so in `notes`.
+1. Create the directory with all three files. Don't hand-edit a captured `page.html` or `page.json` (not even to format it; Prettier skips `test-fixtures/`) except to remove personal data, and say so in `notes`.
 2. Write `expected.json` by reading the page, not by running the extractor. The fixture is only useful if it is independent of the code under test.
 3. Run `pnpm exec vitest run packages/test-utils` to validate it.
 
-Capturing a real page means a live request. Check the site's terms and `robots.txt` first. Capture with `pnpm fixture:capture <url> <name> <strategy>` (needs `BOT_INFO_URL`, see `.env.example`). It fetches through the worker's `fetchPage`, so it obeys the same robots.txt, User-Agent and rate-limit rules, and writes `page.html`, `fixture.json` and a stub `expected.json` with no postings (an existing `expected.json` is kept). Then write `expected.json` by reading the page.
+Capturing a real page means a live request. Check the site's terms and `robots.txt` first. Capture with `pnpm fixture:capture <url> <name> <strategy>` (needs `BOT_INFO_URL`, see `.env.example`). It fetches through the worker's `fetchPage`, so it obeys the same robots.txt, User-Agent and rate-limit rules, and writes `page.html`, `fixture.json` and a stub `expected.json` with no postings (an existing `expected.json` is kept). With the strategy `json-feed`, give it the feed address: it asks for JSON and writes `page.json` instead. Then write `expected.json` by reading the page or feed.
 
 ### Fixing a parser
 
