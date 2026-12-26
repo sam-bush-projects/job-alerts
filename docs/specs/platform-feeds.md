@@ -160,3 +160,7 @@ None open. Sam approved the spec on 2026-12-25 with every default below. The rev
 - `watch-dashboard` (implemented): slice 5 extends the add form and the watch item.
 - `unsupported-sites` (approved): independent. Either can be built first.
 - The project plan: this spec's PR moves the hiring-platform row from v1 to MVP.
+
+## Live procedure results
+
+- **AC-8:** partly confirmed on 2026-12-26 UTC by Sam, on the deployed app. The watch on `https://job-boards.greenhouse.io/lithic` shows "Working" and "12 jobs", with no keywords. The feed captured earlier the same day (`test-fixtures/careers-pages/lithic-greenhouse`) also has 12. Not confirmed: that "Working" showed within 2 minutes, and that Lithic's own page listed 12 jobs at that moment.
