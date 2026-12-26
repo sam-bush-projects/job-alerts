@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { findJobBoard } from './job-board.ts';
 import { keywordListSchema, watchKeywordsSchema } from './keywords.ts';
 
 // What a user enters to create a watch (docs/specs/watch-management.md).
@@ -20,7 +21,11 @@ export const watchUrlSchema = z
   );
 
 export const newWatchSchema = z.strictObject({
-  url: watchUrlSchema,
+  // A link to one job is refused (docs/specs/platform-feeds.md).
+  url: watchUrlSchema.refine((value) => !findJobBoard(value)?.singleJob, {
+    message: "This link is for one job. Paste the link to the company's job list.",
+    params: { reason: 'single-job' },
+  }),
   ...watchKeywordsSchema.shape,
 });
 
