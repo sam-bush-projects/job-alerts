@@ -107,7 +107,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`refactor-step`](refactor-step.md) | Foundations | harness | approved (AC-4 pending after merge) |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
-| [`review-verdicts`](review-verdicts.md) | Foundations | harness | approved (slices 1 and 2 built; AC-10 pending after merge) |
+| [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
 | [`skills`](skills.md) | Foundations | harness | implemented |
 | [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
