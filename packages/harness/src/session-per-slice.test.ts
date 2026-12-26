@@ -275,12 +275,15 @@ describe('session-per-slice', () => {
     const has = (...wanted: RegExp[]) => steps.some((s) => wanted.every((re) => re.test(s)));
 
     expect(all, 'handoff path').toContain('docs/handoffs/<slug>.md');
-    expect(all, 'an existing handoff needs no new approval').toMatch(
-      /\b(no|without( a)?) (new|second|another|fresh) (plan )?approval\b|\b(not|never) (approved|ask\w*( for)? approval) again\b/i,
+    expect(all, 'an existing handoff needs no new review').toMatch(
+      /\b(no|without( a)?) (new|second|another|fresh) (plan )?review\b|\b(not|never) reviewed again\b/i,
     );
     expect(
-      has(/\bapprov/i, /\bwrite\b[^.]*(handoff|docs\/handoffs)/i),
-      'the handoff is written after the plan is approved',
+      has(
+        /\breviews? (it|the plan)\b|\breviewed plan\b/i,
+        /\bwrite\b[^.]*(handoff|docs\/handoffs)/i,
+      ),
+      'the handoff is written after the plan is reviewed',
     ).toBe(true);
     expect(all, 'partly built spec').toMatch(/partly[- ]built|partially[- ]built/i);
     expect(all, 'one slice per session').toMatch(
@@ -311,8 +314,8 @@ describe('session-per-slice', () => {
       ],
       ['a building session ends at a handoff', /\bbuild\w*\b[^.]*\bends?\b[^.]*\bhandoff\b/i],
       [
-        'an approved plan is not approved again',
-        /\bplan\b[^.]*\b(not|never) (re-?)?approved again\b|\bapproved plan\b[^.]*\b(not|never) re-?approved\b/i,
+        'a reviewed plan is not reviewed again',
+        /\bplan\b[^.]*\b(not|never) (re-?)?reviewed again\b|\breviewed plan\b[^.]*\b(not|never) re-?reviewed\b/i,
       ],
       [
         "hand off when the slice's PR is open",

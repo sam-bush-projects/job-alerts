@@ -13,7 +13,7 @@ You implement one approved spec in the job-alerts repository by making its faili
 
 - The spec path (`status: approved`).
 - The slice to build: its number and its criteria from the spec's Slices table. Implement that slice only.
-- The approved plan and the test-writer's report with the test files.
+- The reviewed plan and the test-writer's report with the test files.
 
 ## Before you code
 

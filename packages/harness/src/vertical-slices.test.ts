@@ -118,7 +118,7 @@ describe('vertical-slices', () => {
     }
   });
 
-  it('AC-6: implement-spec loops over slices, runs the five agents in order, gives the reviewer only the spec path and base ref, and stops before the next slice', () => {
+  it('AC-6: implement-spec loops over slices, runs the five agents in order, gives the reviewer only the spec path and base ref, and stops without asking about the next slice', () => {
     const steps = section(read('.claude/skills/implement-spec/SKILL.md'), 'Steps');
     const items = numbered(steps);
     expect(items.length, 'implement-spec has numbered Steps').toBeGreaterThan(0);
@@ -150,8 +150,10 @@ describe('vertical-slices', () => {
     );
     expect(boundaries).not.toMatch(/don't push[^\n]*unless asked/i);
     expect(
-      items.some((s) => /\bstop/i.test(s) && /\bask/i.test(s) && /next slice/i.test(s)),
-      'a step stops and asks before the next slice',
+      items.some(
+        (s) => /\b(stop|end)\b/i.test(s) && /\bwithout asking\b/i.test(s) && /next slice/i.test(s),
+      ),
+      'a step ends the session without asking about the next slice',
     ).toBe(true);
     const reviewer = read('.claude/agents/reviewer.md');
     expect(section(reviewer, 'Inputs')).toMatch(/You get a spec path and a base ref/);
