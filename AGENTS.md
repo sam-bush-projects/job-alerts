@@ -32,7 +32,7 @@ pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
 
-Run the narrowest check first, then `pnpm check`, which the pre-commit hook and CI both run. Don't bypass the hook with `--no-verify`. A new package needs a `package.json` named `@job-alerts/<name>`, a `tsconfig.json` extending `../../tsconfig.base.json`, and a `typecheck` script (`tsc -p tsconfig.json`). Its `*.test.ts` files are picked up automatically. Run `pnpm install` once after adding it.
+Run the narrowest check first, then `pnpm check`, which the pre-commit hook and CI both run. Don't bypass the hook with `--no-verify`. A new package needs a `package.json` named `@job-alerts/<name>`, a `tsconfig.json` extending `../../tsconfig.base.json`, and a `typecheck` script (`tsc -p tsconfig.json`). Its `*.test.ts` files are picked up automatically. Run `pnpm install` after.
 
 ## Architecture map
 
@@ -75,7 +75,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 - **One worktree per session:** each session works in its own git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
 - **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
-- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over adding dependencies.
+- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
@@ -119,6 +119,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Core lines per slice, hard cap | `packages/harness/src/slice-size.ts`     | 600                 |
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
+| Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
 
 When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 
@@ -152,8 +153,7 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 - `write-spec` drafts a spec for a human to approve; `implement-spec` builds one slice per session; `add-migration` and `add-extractor` cover schema changes and career pages (`add-extractor` waits for `posting-extraction`).
 - `open-pr`: opens the PR, reports its CI state without waiting, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
-- `retro`: the weekly retro (Learning loop).
-- `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
+- `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
 
 ## Learning loop
 
