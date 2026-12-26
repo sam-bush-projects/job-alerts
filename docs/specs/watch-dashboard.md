@@ -61,18 +61,18 @@ health: {
 
 `watchState(watch, now)` returns the first row that matches:
 
-| State         | When                                                                          | Label             | Help text                                                                              |
-| ------------- | ----------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
-| `paused`      | `paused` is true                                                              | Paused            | You won't get alerts until you resume it.                                              |
-| `overdue`     | `lastCheckedAt`, or `createdAt` if never checked, is more than 90 minutes old | Checks delayed    | This page hasn't been checked on time. The next check should run soon.                 |
-| `waiting`     | `lastCheckedAt` is null                                                       | First check due   | The first check runs within a few minutes. Jobs already listed won't trigger an alert. |
-| `unsupported` | `status` is `unsupported` (`unsupported-sites`)                               | Not supported yet | We don't support this site yet.                                                        |
-| `failing`     | `status` is `failing`                                                         | Not working       | We can't read jobs from this page. Check that the link opens a list of jobs.           |
-| `retrying`    | `consecutiveFailures` is 1 or more                                            | Retrying          | The last check failed. We'll try again at the next check.                              |
-| `empty`       | `status` is `empty`                                                           | No jobs found     | This page used to list jobs and now shows none. It may have changed.                   |
-| `ok`          | otherwise                                                                     | Working           | none                                                                                   |
+| State         | When                                                                                                       | Label             | Help text                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `paused`      | `paused` is true                                                                                           | Paused            | You won't get alerts until you resume it.                                              |
+| `overdue`     | `lastCheckedAt`, or `createdAt` if never checked, is more than 90 minutes old (`unsupported`: 25 h 30 min) | Checks delayed    | This page hasn't been checked on time. The next check should run soon.                 |
+| `waiting`     | `lastCheckedAt` is null                                                                                    | First check due   | The first check runs within a few minutes. Jobs already listed won't trigger an alert. |
+| `unsupported` | `status` is `unsupported` (`unsupported-sites`)                                                            | Not supported yet | We don't support this site yet. We'll try again once a day.                            |
+| `failing`     | `status` is `failing`                                                                                      | Not working       | We can't read jobs from this page. Check that the link opens a list of jobs.           |
+| `retrying`    | `consecutiveFailures` is 1 or more                                                                         | Retrying          | The last check failed. We'll try again at the next check.                              |
+| `empty`       | `status` is `empty`                                                                                        | No jobs found     | This page used to list jobs and now shows none. It may have changed.                   |
+| `ok`          | otherwise                                                                                                  | Working           | none                                                                                   |
 
-90 minutes is three missed checks. A watch resumed after a long pause shows "Checks delayed" until its next check, about a minute later.
+90 minutes is three missed checks. An `unsupported` watch is checked once a day (`unsupported-sites`), so it is delayed only after 24 hours plus those 90 minutes. A watch resumed after a long pause shows "Checks delayed" until its next check, about a minute later.
 
 ### Sign-in page
 
@@ -113,7 +113,7 @@ Test file: `apps/web/src/sign-in/sign-in.test.tsx`, except AC-6 and AC-7
 
 ### Trust the status
 
-- **AC-8:** Given each row of the state table, when `watchState` runs, then it returns that row's state. A watch that matches several rows gets the first. Checked exactly 90 minutes ago it isn't `overdue`; 1 second longer, it is. Paused for a week, it is `paused`. (Test file: `packages/shared/src/watch-state.test.ts`.)
+- **AC-8:** Given each row of the state table, when `watchState` runs, then it returns that row's state. A watch that matches several rows gets the first. Checked exactly 90 minutes ago it isn't `overdue`; 1 second longer, it is (an `unsupported` watch: 25 hours 30 minutes, see `unsupported-sites`). Paused for a week, it is `paused`. (Test file: `packages/shared/src/watch-state.test.ts`.)
 - **AC-9:** Given one watch in each of the 8 states, when `/` opens, then each shows its label and help text from the table.
 - **AC-10:** Given a watch last checked 12 minutes ago, with new postings last found 3 days ago and 14 postings, when `/` opens, then it shows "12 minutes ago", "3 days ago" and "14 jobs". Given a watch never checked, it shows "Never" twice and "Unknown". Given an `empty` watch whose `lastPostingCount` is 14, it shows "14 jobs when last read".
 - **AC-11:** Given an open dashboard, when 60 seconds pass, then exactly 1 more `GET /watches` is sent and new values replace the old ones. While the tab is hidden, 0 are sent, and when it becomes visible again, 1 is sent at once. If a reload fails, the last list stays, with a notice that it may be out of date.

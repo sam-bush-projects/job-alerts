@@ -27,7 +27,7 @@ The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choice
 
 - Running Postgres and Redis in the cluster. The apps take `DATABASE_URL` and `REDIS_URL` from the Secret, and where those point is Sam's choice (open question 2). A later spec can add them if wanted.
 - Deploying `apps/web`. It didn't exist yet. The `watch-dashboard` spec deploys it, to the same cluster.
-- Automatic rollout to the cluster (Argo CD, Flux, `kubectl` from CI). Not planned until the deploy method is chosen (open question 1). Applying stays a human step.
+- Automatic rollout to the cluster. The `auto-deploy` spec adds it: a job in `images.yml` deploys each merge after a human approves it. Argo CD and Flux are not planned.
 - Secret management tooling (Sealed Secrets, External Secrets, SOPS). Not planned. The Secret is created by hand with `kubectl create secret`.
 - Sentry and metrics. These go with the plan's Observability row.
 
@@ -45,7 +45,7 @@ The plan's Hosting row (`job-notification-app-project-plan.md`, Technical choice
 
 **Health.** `GET /healthz` returns 200 with `{"status":"ok"}` and touches neither the database nor Redis, so a database outage doesn't restart every API pod. Requests to it aren't logged at `info`.
 
-**Migrations.** `deploy/k8s/jobs/migrate.yaml` is a Job that runs `node packages/db/src/bin/migrate.ts` from the worker image with the same Secret. It is left out of the Kustomization on purpose: a human applies it after reviewing the migration, before rolling out a new image.
+**Migrations.** `deploy/k8s/jobs/migrate.yaml` is a Job that runs `node packages/db/src/bin/migrate.ts` from the worker image with the same Secret. It is left out of the Kustomization on purpose: `deploy/k8s/deploy.sh` runs it before it rolls out a new image (`auto-deploy`). The human review of a migration happens on its pull request.
 
 ## Acceptance criteria
 

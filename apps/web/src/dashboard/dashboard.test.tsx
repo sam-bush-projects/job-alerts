@@ -90,7 +90,7 @@ const STATES = [
     'First check due',
     "The first check runs within a few minutes. Jobs already listed won't trigger an alert.",
   ],
-  ['Not supported yet', "We don't support this site yet."],
+  ['Not supported yet', "We don't support this site yet. We'll try again once a day."],
   ['Not working', "We can't read jobs from this page. Check that the link opens a list of jobs."],
   ['Retrying', "The last check failed. We'll try again at the next check."],
   ['No jobs found', 'This page used to list jobs and now shows none. It may have changed.'],
@@ -905,6 +905,17 @@ describe('watch-dashboard', () => {
       expect(items).toHaveLength(1);
       expect(within(items[0]!).getByText('Paused')).toBeDefined();
       expect(textOf(items[0]!)).not.toContain('Not supported yet');
+    });
+
+    it('AC-7: an unsupported watch checked 23 hours ago says it is tried once a day', async () => {
+      const { items } = await openAtNow([unsupported({ lastCheckedAt: ago(23 * HOUR) })]);
+
+      expect(items).toHaveLength(1);
+      expect(within(items[0]!).getByText('Not supported yet')).toBeDefined();
+      expect(textOf(items[0]!)).toContain(
+        "We don't support this site yet. We'll try again once a day.",
+      );
+      expect(textOf(items[0]!)).not.toContain('Checks delayed');
     });
   });
 });

@@ -1,5 +1,6 @@
 # Builds the api, web and worker images, and publishes them to GHCR from main
-# (docs/specs/kubernetes-deploy.md, docs/specs/watch-dashboard.md). Nothing here touches the cluster.
+# (docs/specs/kubernetes-deploy.md, docs/specs/watch-dashboard.md). From main, the deploy job then puts
+# them on the cluster, after a human approves it (docs/specs/auto-deploy.md).
 name: Images
 
 on:
@@ -11,9 +12,10 @@ on:
 permissions:
   contents: read
 
+# Each push to main has its own group, so a waiting deploy holds up no publish. The publish and deploy
+# jobs have groups that all pushes share. A pull request's newer run cancels its older one.
 concurrency:
-  group: images-${{ github.ref }}
-  # A publish from main is never cut off halfway.
+  group: images-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -41,6 +43,10 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: images-publish-${{ matrix.target }}
+      # A publish from main is never cut off halfway.
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -67,3 +73,45 @@ jobs:
             ghcr.io/sam-bush-projects/job-alerts-${{ matrix.target }}:main
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Holds the job and its secrets until a required reviewer approves it.
+    environment: production
+    concurrency:
+      group: images-deploy
+      cancel-in-progress: false
+    steps:
+      # deploy.sh compares commits, so it needs the full history.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Pinned to a commit, because it runs next to the cluster credentials.
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: Write the kubeconfig
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
+        run: |
+          if [[ -z $KUBECONFIG_DATA ]]; then
+            echo '::error::The KUBECONFIG secret of the production environment is empty.'
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$KUBECONFIG_DATA" >"$RUNNER_TEMP/kubeconfig"
+      - name: Deploy
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: deploy/k8s/deploy.sh
+      - name: Remove the kubeconfig
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig"
