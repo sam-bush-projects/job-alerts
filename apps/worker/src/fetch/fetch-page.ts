@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import robotsParser from 'robots-parser';
-import type { FetchFailure, FetchPage, FetchResult, Validators } from './types.ts';
+import type { FetchFailure, FetchPage, FetchPageInput, FetchResult, Validators } from './types.ts';
 import { type AllowLocal, checkAddresses, checkUrl, type Lookup } from './url-guard.ts';
 
 /** Minimum time between two page requests to one host (spec Decision 3). */
@@ -15,11 +15,28 @@ export const FETCH_BUDGET_MS = 20_000;
 export const ROBOTS_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_REDIRECTS = 5;
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
+/** Some platform feeds put every job description in the list (spec platform-feeds). */
+export const MAX_FEED_BYTES = 20 * 1024 * 1024;
 /** RFC 9309: parse at least the first 500 KiB of robots.txt. */
 const MAX_ROBOTS_BYTES = 500 * 1024;
 const BOT_TOKEN = 'JobAlertsBot';
 const BOT_VERSION = '0.1';
-const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml']);
+/** What each kind of request sends and accepts. */
+const ACCEPT = {
+  html: {
+    header: 'text/html,application/xhtml+xml',
+    types: new Set(['text/html', 'application/xhtml+xml']),
+    maxBytes: MAX_BODY_BYTES,
+    label: 'HTML',
+  },
+  json: {
+    header: 'application/json',
+    types: new Set(['application/json']),
+    maxBytes: MAX_FEED_BYTES,
+    label: 'JSON',
+  },
+};
+type Accepted = (typeof ACCEPT)[keyof typeof ACCEPT];
 const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
 
 export interface PageFetcherOptions {
@@ -275,6 +292,7 @@ export function createPageFetcher(options: PageFetcherOptions): { fetchPage: Fet
     response: Response,
     abort: () => void,
     validators: Validators,
+    accepted: Accepted,
   ): Promise<FetchResult | Redirect> {
     const { status } = response;
     if (status === 304) {
@@ -304,17 +322,17 @@ export function createPageFetcher(options: PageFetcherOptions): { fetchPage: Fet
 
     const header = response.headers.get('content-type') ?? '';
     const contentType = (header.split(';')[0] ?? '').trim().toLowerCase();
-    if (!HTML_TYPES.has(contentType)) {
+    if (!accepted.types.has(contentType)) {
       await discard(response);
       return fail(
         'unsupported-content-type',
-        `${contentType || 'no content type'} from ${url.href} is not HTML`,
+        `${contentType || 'no content type'} from ${url.href} is not ${accepted.label}`,
       );
     }
 
-    const { bytes, truncated } = await readBody(response, MAX_BODY_BYTES, abort);
+    const { bytes, truncated } = await readBody(response, accepted.maxBytes, abort);
     if (truncated) {
-      return fail('too-large', `${url.href} is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB`);
+      return fail('too-large', `${url.href} is larger than ${accepted.maxBytes / 1024 / 1024} MB`);
     }
     const next: Validators = {
       etag: response.headers.get('etag'),
@@ -333,10 +351,11 @@ export function createPageFetcher(options: PageFetcherOptions): { fetchPage: Fet
     };
   }
 
-  async function run(raw: string, validators: Validators): Promise<FetchResult> {
+  async function run({ url: raw, validators, accept }: FetchPageInput): Promise<FetchResult> {
+    const accepted = ACCEPT[accept ?? 'html'];
     const headers: Record<string, string> = {
       'user-agent': userAgent,
-      accept: 'text/html,application/xhtml+xml',
+      accept: accepted.header,
     };
     if (validators.etag !== null) headers['if-none-match'] = validators.etag;
     if (validators.lastModified !== null) headers['if-modified-since'] = validators.lastModified;
@@ -355,7 +374,7 @@ export function createPageFetcher(options: PageFetcherOptions): { fetchPage: Fet
 
       const outcome = await throttled(url.hostname, () =>
         timed(url, budget, headers, (response, abort) =>
-          handlePage(url, response, abort, validators),
+          handlePage(url, response, abort, validators, accepted),
         ),
       );
       if (!isRedirect(outcome)) return outcome;
@@ -373,10 +392,10 @@ export function createPageFetcher(options: PageFetcherOptions): { fetchPage: Fet
     }
   }
 
-  /** Download one career page. Never throws: every problem is a `failed` result. */
-  async function fetchPage(input: { url: string; validators: Validators }): Promise<FetchResult> {
+  /** Download one career page or feed. Never throws: every problem is a `failed` result. */
+  async function fetchPage(input: FetchPageInput): Promise<FetchResult> {
     try {
-      return await run(input.url, input.validators);
+      return await run(input);
     } catch (error) {
       return fail('network', `unexpected error: ${describeError(error)}`);
     }

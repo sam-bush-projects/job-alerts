@@ -1,0 +1,23 @@
+{
+  "jobs": [
+    {
+      "id": 4001001,
+      "title": "Senior Backend Engineer",
+      "absolute_url": "https://boards.example.com/example/jobs/4001001",
+      "location": { "name": "Remote" }
+    },
+    {
+      "id": 4001002,
+      "title": "Product Designer",
+      "absolute_url": "https://boards.example.com/example/jobs/4001002",
+      "location": { "name": "Berlin" }
+    },
+    {
+      "id": 4001003,
+      "title": "Platform Engineer",
+      "absolute_url": "https://careers.example.com/openings?gh_jid=4001003",
+      "location": { "name": "London" }
+    }
+  ],
+  "meta": { "total": 3 }
+}

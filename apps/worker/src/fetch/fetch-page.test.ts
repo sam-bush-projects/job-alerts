@@ -775,3 +775,46 @@ describe('page-fetching', () => {
     });
   });
 });
+
+describe('platform-feeds', () => {
+  const answer =
+    (type: string, body: string): Handler =>
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': type }).end(body);
+    };
+  const jsonOfSize = (bytes: number) => answer('application/json', `"${'a'.repeat(bytes - 2)}"`);
+
+  async function get(handler: Handler, accept?: 'json') {
+    const server = await startServer({ '/feed': handler });
+    const result = await fetcher().fetchPage({
+      url: `${server.origin}/feed`,
+      validators: EMPTY,
+      ...(accept ? { accept } : {}),
+    });
+    return { result, sent: server.pageRequests('/feed')[0]?.headers.accept };
+  }
+
+  it('AC-3: a JSON request sends Accept: application/json and fetches JSON, which a page request refuses', async () => {
+    const handler = answer('application/json; charset=utf-8', '{"jobs":[]}');
+
+    const { result, sent } = await get(handler, 'json');
+    expect(sent).toBe('application/json');
+    expectKind(result, 'fetched');
+    expect(result).toMatchObject({ body: '{"jobs":[]}', contentType: 'application/json' });
+    expect((await get(handler)).result).toMatchObject({ reason: 'unsupported-content-type' });
+  });
+
+  it('AC-3: a JSON request refuses text/html', async () => {
+    const { result } = await get(html(PAGE), 'json');
+
+    expect(result).toMatchObject({ kind: 'failed', reason: 'unsupported-content-type' });
+  });
+
+  it('AC-3: a JSON body of 6 MB is fetched and one over 20 MB is too-large; a page still stops at 5 MB', async () => {
+    expectKind((await get(jsonOfSize(6 * MB), 'json')).result, 'fetched');
+    expect((await get(jsonOfSize(20 * MB + 1), 'json')).result).toMatchObject({
+      reason: 'too-large',
+    });
+    expect((await get(html('a'.repeat(6 * MB)))).result).toMatchObject({ reason: 'too-large' });
+  });
+});

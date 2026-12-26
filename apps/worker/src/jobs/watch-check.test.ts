@@ -87,7 +87,7 @@ const storedJobs = (keep: (p: { title: string; url: string }) => boolean = () =>
 const storedJobsExcept = (...missing: { url: string }[]) =>
   storedJobs((p) => !missing.some((m) => m.url === p.url));
 
-const fetched = (slug: string): FetchResult => {
+const fetched = (slug: string): Extract<FetchResult, { kind: 'fetched' }> => {
   const page = loadFixture(slug);
   return {
     kind: 'fetched',
@@ -781,4 +781,67 @@ describe('watch-check', () => {
       expect(fetchPage).not.toHaveBeenCalled();
     });
   });
+});
+
+describe('platform-feeds', () => {
+  const FEED_SLUG = 'synthetic-greenhouse-feed';
+  const feed = loadFixture(FEED_SLUG);
+  const url = 'https://boards.greenhouse.io/example';
+  const added = feed.expected[2]!;
+  const feedRequest = expect.objectContaining({ url: feed.meta.url, accept: 'json' });
+
+  it('AC-4: the first check of a Greenhouse link stores 2 jobs silently, the next alerts on the third', async () => {
+    const { jobs } = JSON.parse(feed.body) as { jobs: unknown[] };
+    const first = { ...fetched(FEED_SLUG), body: JSON.stringify({ jobs: jobs.slice(0, 2) }) };
+    const { run, state, fetchPage, sendQueued, emails } = setup(fresh({ url }), [
+      first,
+      fetched(FEED_SLUG),
+    ]);
+
+    await run();
+    await sendQueued();
+    expect(state().postings).toHaveLength(2);
+    expect(emails).toHaveLength(0);
+
+    await run(LATER);
+    await sendQueued();
+
+    expect(state().alerts).toMatchObject([{ postingKey: added.url }]);
+    expect(emails).toHaveLength(1);
+    expect(emails[0]!.postings).toMatchObject([{ url: added.url }]);
+    expect(fetchPage.mock.calls).toEqual([[feedRequest], [feedRequest]]);
+  });
+
+  it.each<[string, FetchResult]>([
+    ['answers 404', failed('http-4xx', 'HTTP 404')],
+    ['answers 500', failed('http-5xx', 'HTTP 500')],
+    ['is blocked by robots.txt', failed('robots-disallowed', 'disallowed')],
+    ['is layout-changed', { ...fetched(FEED_SLUG), body: '{}' }],
+    [
+      "redirects to another company's feed",
+      { ...fetched(FEED_SLUG), url: 'https://boards-api.greenhouse.io/v1/boards/other/jobs' },
+    ],
+  ])(
+    'AC-5: when the feed %s, only the feed is requested and 1 failure is added',
+    async (_, res) => {
+      // The last job isn't stored, so a feed wrongly accepted would add it.
+      const postings = feed.expected.slice(0, 2).map(({ title, url: link }): StoredPosting => ({
+        watchId: WATCH_ID,
+        key: link,
+        title,
+        url: link,
+        firstSeenAt: T0,
+        lastSeenAt: T0,
+      }));
+      const { run, state, watchState, fetchPage } = setup(baselined({ url }), [res], { postings });
+      const before = state();
+
+      await run();
+
+      expect(fetchPage.mock.calls).toEqual([[feedRequest]]);
+      expect(watchState().consecutiveFailures).toBe(1);
+      expect(state().postings).toEqual(before.postings);
+      expect(state().alerts).toEqual(before.alerts);
+    },
+  );
 });

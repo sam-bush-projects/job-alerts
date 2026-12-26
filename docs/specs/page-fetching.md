@@ -19,14 +19,14 @@ A watch check can't spot new jobs until the worker downloads the career page, an
 - robots.txt: fetch, cache and honour it for our User-Agent.
 - A descriptive `User-Agent` with a contact URL.
 - A per-host minimum gap between requests (Decision 3).
-- Limits: request timeout, redirect count, body size, and HTML-only content types.
+- Limits: request timeout, redirect count, body size, and content types (HTML, or JSON when asked for).
 - New `watch` columns that remember the validators between checks, in this spec's own migration.
 - A script to capture a live page as a fixture in `test-fixtures/careers-pages/` (posting-extraction names this spec as its owner).
 
 **Out (and where it goes instead):**
 
 - Playwright fallback for JavaScript-rendered pages: v1 (plan: "v1: coverage and reliability").
-- Hiring-platform JSON feeds (Greenhouse, Lever and similar): v1, with their own spec.
+- Which links have a JSON feed, and reading it: `platform-feeds`. `fetchPage` only takes `accept: 'json'`.
 - Rate limits shared across several worker processes: v1 (Decision 3). MVP runs one worker process.
 - What a failure does to the watch's health fields, and when to stop: `watch-check` (AC-13 to AC-15).
 - Parsing the body into postings: `posting-extraction`.
@@ -39,6 +39,7 @@ A watch check can't spot new jobs until the worker downloads the career page, an
 fetchPage(input: {
   url: string;
   validators: { etag: string | null; lastModified: string | null; contentHash: string | null };
+  accept?: 'html' | 'json'; // default 'html' (platform-feeds)
 }): Promise<FetchResult>;
 
 type FetchResult =
@@ -65,10 +66,10 @@ Steps:
 1. Reject a URL that isn't `http:` or `https:`, or whose host is a loopback, private, link-local or NAT64-mapped (`64:ff9b::/96`) address (`invalid-url`). A host name is resolved first, and **every** address it resolves to must pass (Decision 11). A failed lookup is `network`. Tests set an explicit allow-local option, so a local test server can be used, and inject the DNS lookup.
 2. Load `/robots.txt` for the URL's origin (cached for 24 hours per origin). Any 4xx (such as 404, 410 or 403) means everything is allowed (Decision 10). A 5xx or network failure means everything is disallowed until the next attempt, following RFC 9309. If our User-Agent's group (or `*`) disallows the path, return `robots-disallowed` without requesting the page.
 3. Wait until at least the per-host gap has passed since the last request to that host (Decision 3).
-4. Send `GET` with `User-Agent`, `Accept: text/html,application/xhtml+xml`, and `If-None-Match` / `If-Modified-Since` from the stored validators.
+4. Send `GET` with `User-Agent`, `Accept: text/html,application/xhtml+xml` (`application/json` with `accept: 'json'`), and `If-None-Match` / `If-Modified-Since` from the stored validators.
 5. Follow at most 5 redirects; each hop's URL passes step 1 and its own robots.txt check.
 6. HTTP 304 → `not-modified` (validators unchanged). HTTP 429 or 503 with `Retry-After` → `failed` with `retryAfterSeconds`. Other 4xx/5xx → `http-4xx` / `http-5xx`.
-7. Only `text/html` and `application/xhtml+xml` are accepted. Bodies over 5 MB are cut off and reported as `too-large`. The whole fetch, robots.txt requests and redirect hops included, must finish within **20 seconds**, not counting waits for the per-host gap (Decision 12). Past that it is `timeout`.
+7. Only `text/html` and `application/xhtml+xml` are accepted. Bodies over 5 MB are cut off and reported as `too-large`. With `accept: 'json'`, only `application/json` is accepted and the limit is 20 MB. The whole fetch, robots.txt requests and redirect hops included, must finish within **20 seconds**, not counting waits for the per-host gap (Decision 12). Past that it is `timeout`.
 8. Decode the body as UTF-8 (or the charset in `Content-Type`), hash it with SHA-256, and compare with the stored `contentHash`. Same hash → `not-modified`. Otherwise return `fetched` with the final URL after redirects and the new `ETag`, `Last-Modified` and hash.
 
 `watch-check` passes the watch's stored validators in and saves the returned ones. On `failed` it leaves them unchanged.

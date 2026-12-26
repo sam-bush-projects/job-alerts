@@ -1,4 +1,5 @@
 export * from './auth.ts';
+export * from './job-board.ts';
 export * from './keywords.ts';
 export * from './posting.ts';
 export * from './queue.ts';

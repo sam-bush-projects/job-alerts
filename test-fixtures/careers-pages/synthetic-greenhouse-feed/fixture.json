@@ -1,0 +1,8 @@
+{
+  "source": "synthetic",
+  "url": "https://boards-api.greenhouse.io/v1/boards/example/jobs",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Greenhouse Job Board API shape. 3 jobs; the last links to a company page with gh_jid, which is part of its identity."
+}
