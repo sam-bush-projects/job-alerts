@@ -39,18 +39,33 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 2. `images.yml`: the concurrency groups and the `deploy` job. Tailscale action v4.4.0 is commit `064b10558093f38325e838ddea35486bdc6b1d5c`; inputs `oauth-client-id`, `audience`, `tags` (OIDC since 2026-12-26, asked by Sam; first built with an OAuth client secret).
 3. The runbook (approve, emergency undo, policy undo) and every other text the spec's Scope lists.
 
-### Slice 4 (AC-4, AC-6, AC-7, AC-8)
+### Slice 4 (AC-6, AC-7)
 
-Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling, one shared rollout budget and a real 60-second limit on `/healthz` in `deploy.sh` (12 hanging tries take 115 seconds now), `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources, except the three dev-only `package.json` files the spec names.
+Detailed 2026-12-26, before the build. First planned together with slice 6, and split because it passed 400 lines.
+
+1. `auto-deploy.test.ts` (red): `.github/scripts/deploy-needed.sh` in a temp SHA-256 repo with a `gh` stand-in that answers with GitHub's JSON (real `jq`). The answer is `needed=true` or `needed=false` in `$GITHUB_OUTPUT`; the script exits 0 in every case. The counted paths are compared with the `Dockerfile`'s `COPY` sources and the apps in the Kustomization.
+2. `deploy-needed.sh` (new, executable). It takes the newest deployment by `created_at`, then `id`, and counts commits with `git log --full-history <deployed>..HEAD -- <paths>`, so a change and its revert both count. Any error means `needed=true`, because a failed `changed` job would skip `deploy`.
+3. `images.yml`: job `changed` (push to `main` only). `deploy` needs `[changed, publish]` and runs unless `needed` is `'false'`.
+4. The runbook ("Deploy a version"), `docs/specs/README.md`, `packages/harness/AGENTS.md`, this file.
 
 ### Slice 5 (AC-9, AC-10)
 
 Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam supplies it without passwords.
 
+### Slice 6 (AC-4, AC-8)
+
+Built with slice 4 and reviewed once with no blocking finding, but not merged: the patch is `auto-deploy/slice-6.patch` in the project files. Apply it to `main` with `git apply --3way`, then run the checks, `reviewer` and /security-review again.
+
+- **Clock.** `deploy.sh` reads the time only from `date +%s`. In the tests, a `date` stand-in prints a number that `sleep` and slow calls advance, so every limit is tested without real waiting.
+- **Migration.** Polled every 5 seconds with `kubectl get job`, up to 270 seconds. A failed read stops the deploy, like every other failed call. `jobs/migrate.yaml` gets `activeDeadlineSeconds: 300`.
+- **Rollouts** share one budget of 300 seconds, never `0s`, which kubectl reads as no limit. **`/healthz`** stops at 60 seconds in total; 12 hanging tries take 115 seconds now.
+- **AC-8:** a runbook section, and a row in `docs/setup.md`.
+- One nit from the review is open: the last `/healthz` try can start at 55 seconds, although the message says 60.
+
 ### Risks
 
 - The tests use stand-ins, so Sam's first run of `deploy.sh` on the control node is the first real proof. (Done 2026-12-26: it deployed 6bda464, with his own cluster access, not the limited CI access.)
-- Until slice 4, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
+- Until slice 6, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
 - If slice 3 merges before the human setup, GitHub creates `production` without a reviewer.
 - Every slice changes `packages/harness/`, so the agent can't queue its PR unless Sam asks.
 
@@ -61,16 +76,19 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
 | 2   | merged      | claude/project-thread-fs8v1u | 158 |
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
-| 4   | not started |                              |     |
+| 4   | in review   | claude/project-thread-njuzlo |     |
 | 5   | not started |                              |     |
+| 6   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session. The CI access setup is done and deploys work. What is left of AC-5 is in the spec's Results.
+Start line: `Build slice 6 of docs/specs/auto-deploy.md`, in a new session, after slice 4's pull request has merged. Its code exists as a patch (see Plan). Slice 5 comes after it, and needs Sam's yes to correcting one line of `network-policies` in the same pull request.
 
-Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
+What is left of AC-5 is in the spec's Results.
+
+Read: the spec, this file, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 
 Lessons:
 
@@ -82,10 +100,12 @@ Lessons:
 - When `guard-merge` is loaded, a `gh api` call whose text names one of the three GraphQL mutations is denied, also in a PR body: write the body to a file and pass it with `--input`.
 - The Role and steps 1 to 3 of "CI access" were tried on a throwaway v1.38 API server with etcd and the controller manager (binaries from `dl.k8s.io` and etcd's GitHub releases, no nodes). Every kind of `kubectl` call in `deploy.sh` was allowed with the CI kubeconfig.
 - Slice 3 is the first here that ran `refactorer` (2026-12-26). It found nothing to change.
-- The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
+- The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()`. Since slice 4 it reads whole property paths, such as `needs.changed.outputs.needed`.
 - The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
 - PR 172 merged before the human setup, so the first deploy jobs ran without approval and failed at the Tailscale step. GitHub created `production` without a reviewer.
 - `k8s.samuelbush.me` has no public DNS record, so the first deploy that got past the Tailscale login (run 51996358786, attempt 1) failed at the lookup. The CI kubeconfig uses the address 192.168.86.200 with `tls-server-name`.
 - The Tailscale identity needs the scope `auth_keys`. With `oauth_keys` the login works, but `tailscale up` fails with `404 not found`.
 - Cloudflare's Bot Fight Mode blocked the runner's `/healthz` check, so run 51998765290 was red although the new version ran. It is off for the zone now, and WAF rules can't skip it on the free plan.
 - `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
+- A deployment that a newer one replaces while it waits ends as `error` on GitHub, and a new one can have no status for a moment (read from the API, 2026-12-26). `deploy-needed.sh` counts both as not succeeded.
+- If the `changed` job itself fails, for example at the checkout, `deploy` is skipped and the run is red. The commit has no deployment then, so the next merge still counts it.

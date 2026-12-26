@@ -1,11 +1,11 @@
-/** docs/specs/auto-deploy.md: deploy/k8s/deploy.sh run in a temp repo, with stand-ins on PATH; images.yml parsed. */
+/** docs/specs/auto-deploy.md: deploy.sh and deploy-needed.sh run in temp repos, with stand-ins on PATH; images.yml parsed. */
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse, parseAllDocuments } from 'yaml';
 import { REPO_ROOT } from './agents.ts';
-import { env, makeRepo, removeTemps, temp } from './conflict-autofix-fixture.ts';
+import { env, makeRepo, removeTemps, REPO, temp } from './conflict-autofix-fixture.ts';
 
 type Manifest = {
   kind: string;
@@ -22,7 +22,7 @@ const images = deployments.map((d) => repoOf(d.spec.template.spec.containers[0]!
 const WORKER = 'ghcr.io/sam-bush-projects/job-alerts-worker';
 const SECRET = 'SECRET-LOG someone@example.com';
 const LOG_COMMAND = /kubectl [^\n]*logs job\/job-alerts-migrate/;
-/** The one call that waits for the migration. Slice 4 replaces it with polling. */
+/** The one call that waits for the migration. Slice 6 replaces it with polling. */
 const migrationWait = {
   label: 'wait',
   args: [/--for[= ]condition=complete/, /job-alerts-migrate/, /--timeout[= ]270s/],
@@ -217,7 +217,14 @@ const one = (kind: string) => {
   return found[0]!;
 };
 
-type Step = { uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
+type Step = {
+  id?: string;
+  uses?: string;
+  run?: string;
+  if?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
 type Concurrency = string | { group: string; 'cancel-in-progress'?: boolean | string };
 type Job = {
   if?: string;
@@ -226,6 +233,7 @@ type Job = {
   permissions?: unknown;
   'timeout-minutes'?: number;
   concurrency?: Concurrency;
+  outputs?: Record<string, string>;
   steps: Step[];
 };
 type Workflow = {
@@ -238,7 +246,7 @@ const workflow = () =>
   parse(fs.readFileSync(join(REPO_ROOT, '.github/workflows/images.yml'), 'utf8')) as Workflow;
 const DEPLOY_SECRETS = ['KUBECONFIG'];
 
-type Context = Record<string, Record<string, string>>;
+type Context = Record<string, object>;
 /** Enough of GitHub's expression syntax for `if:` and `concurrency:` in this workflow. */
 function evaluate(expression: string, context: Context): unknown {
   const js = expression.replace(
@@ -246,8 +254,10 @@ function evaluate(expression: string, context: Context): unknown {
     (token) => {
       if (token === '==' || token === '!=') return `${token}=`;
       if (token.startsWith("'")) return JSON.stringify(token.slice(1, -1).replaceAll("''", "'"));
-      const [root = '', key = ''] = token.split('.');
-      return JSON.stringify(context[root]?.[key] ?? '');
+      const value = token
+        .split('.')
+        .reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], context);
+      return JSON.stringify(value ?? '');
     },
   );
   const format = (text: string, ...values: unknown[]) =>
@@ -279,11 +289,105 @@ const deployJob = () => {
   return job!;
 };
 
+const NEEDED = '.github/scripts/deploy-needed.sh';
+/** `gh api` for the two reads, with GitHub's JSON from $STATE. */
+const GH = String.raw`#!/usr/bin/env bash
+url= filter=
+while (($#)); do
+  case $1 in -q | --jq) filter=$2; shift ;; -H | --header) shift ;; repos/*) url=$1 ;; esac
+  shift
+done
+case $url in
+  'repos/${REPO}/deployments?'*environment=production*) call=list file=list ;;
+  repos/${REPO}/deployments/*/statuses*) call=statuses id=${'${url%/statuses*}'} file=statuses-${'${id##*/}'} ;;
+  *) echo "$url" >> "$STATE/unexpected"; exit 1 ;;
+esac
+[[ $FAIL == "$call" ]] && { echo '{"message":"Bad Gateway"}'; exit 1; }
+[[ $GARBLE == "$call" ]] && { echo '<html>'; exit 0; }
+if [[ $filter ]]; then jq -r "$filter" "$STATE/$file"; else cat "$STATE/$file"; fi
+`;
+
+type Deployed = { sha: string; states?: string[]; id?: number; day?: number };
+type Repo = {
+  a: string;
+  commit: (...files: string[]) => string;
+  git: (...args: string[]) => string;
+};
+const SUCCESS = ['success', 'in_progress', 'waiting'];
+
+/** Runs deploy-needed.sh in a new repo, after `arrange` added commits and listed the deployments. */
+function needed(arrange: (repo: Repo) => Deployed[], { fail = '', garble = '' } = {}) {
+  const root = temp();
+  const state = temp();
+  const git = makeRepo(root, () => {});
+  const commit = (...files: string[]) => {
+    for (const file of files) {
+      fs.mkdirSync(dirname(join(root, file)), { recursive: true });
+      fs.appendFileSync(join(root, file), 'change\n');
+    }
+    git('add', '--', ...files);
+    git('commit', '-q', '--no-verify', '-m', 'change');
+    return git('rev-parse', 'HEAD').trim();
+  };
+  expect(fs.existsSync(join(REPO_ROOT, NEEDED)), `${NEEDED} exists`).toBe(true);
+  fs.cpSync(join(REPO_ROOT, NEEDED), join(root, NEEDED));
+  git('add', NEEDED); // goes into commit A, unchanged
+  const deployed = arrange({ a: commit('apps/api/src/main.ts'), commit, git });
+  const list = deployed.map(({ sha, states = SUCCESS, id = 1, day = 1 }) => {
+    const statuses = states.map((s) => ({ state: s }));
+    fs.writeFileSync(join(state, `statuses-${id}`), JSON.stringify(statuses));
+    return { id, sha, environment: 'production', created_at: `2026-12-0${day}T00:00:00Z` };
+  });
+  fs.writeFileSync(join(state, 'list'), JSON.stringify(list));
+  fs.writeFileSync(join(state, 'gh'), GH, { mode: 0o755 });
+  const res = spawnSync('bash', [join(root, NEEDED)], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 20_000,
+    env: {
+      ...env,
+      PATH: `${state}:${env.PATH}`,
+      STATE: state,
+      FAIL: fail,
+      GARBLE: garble,
+      GH_TOKEN: 'token',
+      GITHUB_REPOSITORY: REPO,
+      GITHUB_OUTPUT: join(state, 'output'),
+    },
+  });
+  const output = res.stdout + res.stderr;
+  expect(res.status, output).toBe(0);
+  expect(fs.existsSync(join(state, 'unexpected')), 'only the two reads').toBe(false);
+  const answers = fs.readFileSync(join(state, 'output'), 'utf8').match(/^needed=.*$/gm);
+  expect(answers, output).toEqual([expect.stringMatching(/^needed=(true|false)$/)]);
+  const answer = answers![0] === 'needed=true';
+  expect(res.stdout.includes('nothing to deploy'), output).toBe(!answer);
+  return answer;
+}
+/** A deployed, then one commit per group of files. */
+const since = (...commits: string[][]) =>
+  needed(({ a, commit }) => {
+    for (const files of commits) commit(...files);
+    return [{ sha: a }];
+  });
+
+const words = (text: string) => text.trim().split(/\s+/);
+const DEV_ONLY = words(`packages/harness/package.json packages/retro/package.json
+  packages/test-utils/package.json`);
+/** The counted paths of the spec's Skipping section. */
+const PATHS =
+  words(`.github/workflows/images.yml Dockerfile .dockerignore package.json pnpm-lock.yaml
+  pnpm-workspace.yaml tsconfig.base.json patches apps/api apps/web apps/worker packages/db
+  packages/shared deploy/k8s`);
+const NOT_COUNTED = words(`docs/specs/a.md apps/api/AGENTS.md deploy/k8s/README.md
+  apps/worker/src/a.test.ts packages/shared/src/a.test.ts apps/web/app/a.test.tsx
+  deploy/k8s/deployer.yaml deploy/k8s/data/postgres.yaml packages/harness/src/specs.ts`);
+
 function expectArgs(call: { args: string[] }, ...patterns: RegExp[]) {
   for (const pattern of patterns) expect(call.args.join(' ')).toMatch(pattern);
 }
 
-describe('auto-deploy', () => {
+describe('auto-deploy', { timeout: 30_000 }, () => {
   it('AC-3: the Kustomization lists only plain files, with a Deployment per app', () => {
     expect(Object.keys(kustomization).sort()).toEqual(['apiVersion', 'kind', 'resources']);
     for (const file of kustomization.resources) {
@@ -584,5 +688,137 @@ describe('auto-deploy', () => {
       expect(JSON.stringify(job), name).not.toMatch(secret);
       expect(JSON.stringify(job.environment ?? ''), name).not.toContain('production');
     }
+  });
+
+  it.each([...NOT_COUNTED, ...DEV_ONLY])('AC-6: a change to %s is nothing to deploy', (file) => {
+    expect(since([file])).toBe(false);
+  });
+
+  it.each(PATHS)('AC-6: a change under %s deploys, also after a later docs commit', (path) => {
+    const isDir = fs.statSync(join(REPO_ROOT, path)).isDirectory();
+    expect(since([isDir ? `${path}/new.yaml` : path], ['docs/later.md'])).toBe(true);
+  });
+
+  it('AC-6: the counted paths hold every app and all that the Dockerfile copies', () => {
+    const dockerfile = fs.readFileSync(join(REPO_ROOT, 'Dockerfile'), 'utf8');
+    const copied = [...dockerfile.matchAll(/^COPY (?!--)(.+) \S+$/gm)].flatMap((m) => words(m[1]!));
+    const apps = names.map((name) => name.replace('job-alerts-', 'apps/'));
+    expect(copied).toContain('apps/web');
+    for (const source of [...apps, ...copied.filter((file) => !DEV_ONLY.includes(file))]) {
+      const covered = PATHS.some((path) => source === path || source.startsWith(`${path}/`));
+      expect(covered, source).toBe(true);
+    }
+  });
+
+  it('AC-6: a file moved out of a counted path deploys', () => {
+    const moved = needed(({ a, git }) => {
+      git('mv', 'apps/api/src/main.ts', 'moved.md');
+      git('commit', '-q', '--no-verify', '-m', 'move');
+      return [{ sha: a }];
+    });
+    expect(moved).toBe(true);
+  });
+
+  it('AC-6: a commit older than the deployed one is nothing to deploy', () => {
+    const older = needed(({ commit, git }) => {
+      const later = commit('apps/api/src/main.ts');
+      git('switch', '-q', '--detach', 'HEAD^');
+      return [{ sha: later }];
+    });
+    expect(older).toBe(false);
+  });
+
+  it.each([
+    ['failed or was rejected', ['failure', 'in_progress', 'waiting']],
+    ['errored', ['error', 'in_progress']],
+    ['is waiting for approval', ['waiting']],
+    ['is running', ['in_progress', 'waiting']],
+    ['has no status yet', []],
+  ])('AC-7: a newest deployment that %s deploys again, even for docs', (_, states) => {
+    const again = needed(({ a, commit }) => {
+      const b = commit('apps/api/src/main.ts');
+      commit('docs/c.md');
+      return [
+        { sha: a, id: 1, day: 1 },
+        { sha: b, id: 2, day: 2, states },
+      ];
+    });
+    expect(again).toBe(true);
+  });
+
+  it.each([
+    ['failed', true],
+    ['never got a deployment', false],
+  ])('AC-7: C reverts B, which %s: deploys', (_, listed) => {
+    const reverted = needed(({ a, commit, git }) => {
+      const b = commit('apps/api/src/main.ts');
+      git('revert', '--no-edit', 'HEAD');
+      const failed = { sha: b, id: 2, day: 2, states: ['failure'] };
+      return [{ sha: a }, ...(listed ? [failed] : [])];
+    });
+    expect(reverted).toBe(true);
+  });
+
+  it.each([
+    ['by creation time', { id: 9, day: 1 }, { id: 2, day: 2 }],
+    ['by id at the same time', { id: 1, day: 1 }, { id: 2, day: 1 }],
+  ])('AC-7: takes the newest deployment %s, in any order', (_, older, newest) => {
+    for (const [last, before, expected] of [
+      [['failure'], SUCCESS, true],
+      [SUCCESS, ['failure'], false],
+    ] as const) {
+      for (const reversed of [false, true]) {
+        const answer = needed(({ a, commit }) => {
+          commit('docs/c.md');
+          const list = [
+            { sha: a, ...older, states: [...before] },
+            { sha: a, ...newest, states: [...last] },
+          ];
+          return reversed ? list.reverse() : list;
+        });
+        expect(answer, `newest ${last[0]}, reversed ${reversed}`).toBe(expected);
+      }
+    }
+  });
+
+  it.each([
+    ['there is no deployment', () => []],
+    ['the deployed commit is unknown', () => [{ sha: 'a'.repeat(64) }]],
+  ])('AC-7: deploys when %s', (_, deployed) => {
+    expect(needed(deployed)).toBe(true);
+  });
+
+  it.each([{ fail: 'list' }, { fail: 'statuses' }, { garble: 'list' }, { garble: 'statuses' }])(
+    'AC-7: deploys when an API call goes wrong (%j)',
+    (broken) => {
+      expect(needed(({ a }) => [{ sha: a }], broken)).toBe(true);
+    },
+  );
+
+  it('AC-6: the changed job reads deployments and runs the script on a push to main', () => {
+    const job = workflow().jobs.changed;
+    expect(job, 'images.yml has a changed job').toBeDefined();
+    const condition = String(job!.if);
+    expect(evaluate(condition, pushes[0]!)).toBe(true);
+    expect(evaluate(condition, event('pull_request', 'refs/pull/1/merge'))).toBe(false);
+    expect(job!.permissions).toEqual({ contents: 'read', deployments: 'read' });
+    const checkout = job!.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with).toMatchObject({ 'fetch-depth': 0 });
+    const step = job!.steps.find((s) => s.run?.includes(NEEDED));
+    expect(step?.env?.GH_TOKEN).toMatch(/\$\{\{ *(github\.token|secrets\.GITHUB_TOKEN) *\}\}/);
+    expect(job!.outputs?.needed).toBe(`\${{ steps.${step?.id}.outputs.needed }}`);
+    expect(fs.statSync(join(REPO_ROOT, NEEDED)).mode & 0o111, 'executable').not.toBe(0);
+  });
+
+  it.each([
+    ['true', true],
+    ['', true],
+    ['false', false],
+  ])('AC-6: deploy needs changed, and with needed=%j it runs: %s', (value, runs) => {
+    const job = deployJob();
+    expect([job.needs].flat()).toEqual(expect.arrayContaining(['changed', 'publish']));
+    const condition = String(job.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/s, '$1');
+    const context = { ...pushes[0]!, needs: { changed: { outputs: { needed: value } } } };
+    expect(Boolean(evaluate(condition, context))).toBe(runs);
   });
 });

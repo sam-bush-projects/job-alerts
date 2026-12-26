@@ -377,6 +377,8 @@ Before the first deploy, follow [Worker egress](#worker-egress), then [Network p
 
 Each push to `main` starts an `images` workflow run. When it has published the images, its `deploy` job waits for approval. Nothing on the cluster changes until then.
 
+A merge that changes nothing on the cluster, such as docs or tests only, doesn't ask: the `changed` job prints `nothing to deploy`, and `deploy` is skipped. A docs merge still asks when the last deploy failed, was rejected or is still open. The `changed` log says why it deploys.
+
 1. If this merge, or any merge since the last successful deploy, adds a migration, read its SQL in `packages/db/migrations`. One deploy can carry several merges.
 2. Open the run under the repository's **Actions** tab, choose **Review deployments**, select `production`, then **Approve and deploy**.
 
