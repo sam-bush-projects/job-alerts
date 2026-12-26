@@ -96,7 +96,7 @@ Test file: `packages/harness/src/auto-deploy.test.ts`. Tests of the scripts run 
 
 ## Human setup
 
-Done by Sam after slice 2 merges and before slice 3 does. Otherwise the first `deploy` job fails, and GitHub creates `production` without a reviewer. Exact commands come with slice 2, and each step gets a row in `docs/setup.md`.
+Done by Sam after slice 2 merges and before the login with OIDC does. Slice 3 merged before it was done, so its first `deploy` job failed and GitHub created `production` without a reviewer. Exact commands come with slice 2, and each step gets a row in `docs/setup.md`.
 
 1. The runbook's "Network policies" section is done (2026-12-25). It came first, because CI may change the policies but not create them. For the same reason, make the `job-alerts-web` image package public and put web on the cluster (the runbook's "Web" section). Then check that the running pods meet the new Pod Security label (`kubectl label --dry-run=server` prints a warning for each that doesn't). Apply `deploy/k8s/namespace.yaml` and `deploy/k8s/deployer.yaml` from the control node, and build a kubeconfig from the token Secret (not from `kubectl create token`, which expires after about an hour).
 2. Create a Tailscale federated identity: issuer GitHub Actions, subject `repo:sam-bush-projects@368335401/job-alerts@1483018989:environment:production`, custom claim `ref` = `refs/heads/main`, scope Auth Keys: Write only, tag `tag:ci`. Its client ID goes into `images.yml`. The subject is GitHub's format with the owner and repository IDs, which repositories created after 2026-07-15 use. Without a `*`, no other repository, environment or branch matches. The tag and its access to the API server exist already, from Portfolio.

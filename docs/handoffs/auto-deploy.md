@@ -68,7 +68,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session, once the pull request that moves the Tailscale login to OIDC has merged. AC-5 waits for steps 4 and 5 of "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
+Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session, once the pull request that moves the Tailscale login to OIDC has merged. AC-5 waits for step 5 of "CI access" in `deploy/k8s/README.md` (its row is in `docs/setup.md`).
 
 Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 

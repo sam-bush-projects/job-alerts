@@ -59,7 +59,7 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | After the worker policy, check labels and apply the other network policies   | Network policies             | done 2026-12-25                                          |
 | Before auto-deploy slice 3 merges: give CI its cluster access and check it   | CI access, steps 1 to 3      | done 2026-12-26                                          |
 | Before the first deploy: create the deploy job's Tailscale OIDC login        | CI access, step 4            | done 2026-12-26                                          |
-| Before the first deploy: set up `production`, and add its secret last        | CI access, step 5            | not done                                                 |
+| Before the OIDC login merges: set up `production`, with its secret last      | CI access, step 5            | not done                                                 |
 
 ## Pending live procedures
 
