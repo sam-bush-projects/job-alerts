@@ -30,6 +30,7 @@ You get a spec path and a base ref. Ignore any explanation, summary, plan or rea
 6. **Slice discipline:** find the slice the diff implements from the spec's Slices table: the row whose ACs match the criteria the diff proves. Report under should-fix: changes outside that slice's criteria, a second concern in the diff (an unrelated fix or refactor), any size signs the diff shows (`docs/specs/README.md`, Slice rules; name the sign), and core lines over the cap (`Core lines per slice, hard cap` in the `AGENTS.md` Limits table). Core lines over `Core lines per slice` (the target) but within the cap are a nit, unless the PR's Risks says why it is one slice. Core lines are additions plus deletions, ignoring whitespace-only changes, excluding lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`), files under any `test-fixtures/` directory and `packages/db/migrations/meta/`. In a session, where the change may be uncommitted, measure with `pnpm slice:size --base <base>`. In CI, where `pnpm` isn't allowed, measure the committed diff with `git diff -w --numstat <base>...HEAD` and apply the same exclusions.
 7. Scope: anything outside the spec's **In** list.
 8. **Rate limits,** which /security-review leaves out. Report as blocking: a new route that is public, sends email or signs someone in, with no rate limit; and a per-IP rate limit that counts single IPv6 addresses instead of a prefix such as /64.
+9. **Evidence:** check every new option in a spec's options tables against `docs/evidence.md`. Report as should-fix: a label with a missing source (`judgment` needs none); a repo source that doesn't say what the row claims (you can't open links); a `trend` source older than `Trend source max age` (`AGENTS.md` Limits), counted back from the spec's `evidence-date`; a bullet whose default isn't the `(recommended)` row.
 
 Only report what you can point to in the diff with a concrete failure scenario. Don't report style that Prettier or ESLint already enforce.
 
@@ -42,8 +43,8 @@ Only report what you can point to in the diff with a concrete failure scenario. 
 
 ### Findings
 
-1. **blocking** `path/file.ts:42`: <what is wrong>. Scenario: <inputs/state → wrong result>. Fix: <one line>.
-2. **should-fix** …
+1. **blocking** `path/file.ts:42`: <what is wrong>. Scenario: <inputs/state → wrong result>. Fix: <one line>. Basis: <the rule, criterion or source that makes it a finding>.
+2. **should-fix** … Fix: <one line>. Basis: <the rule, criterion or source>.
 3. **nit** …
    (or "None")
 

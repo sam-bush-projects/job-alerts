@@ -90,4 +90,5 @@ Since: 2026-12-13
 | #106        | skipped |      | Not needed: merges, cancelled runs and `\` were handled; no other bot commits.    |
 | #107        | skipped |      | Template-only record: the `retro-collect-accuracy` AC-5 result.                   |
 | #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
+| #116        | pending |      | `evidence-based-recommendations` slice 2.                                         |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
