@@ -17,7 +17,7 @@ pnpm --filter @job-alerts/shared typecheck
 - `src/queue.ts`: queue names and job payload schemas (`WATCH_CHECK_QUEUE`, `watchCheckPayloadSchema`, `SEND_ALERTS_QUEUE`, `sendAlertsPayloadSchema`, `SCHEDULE_CHECKS_QUEUE`, `scheduleChecksPayloadSchema`, `SEND_SIGN_IN_LINK_QUEUE`, `sendSignInLinkPayloadSchema`).
 - `src/auth.ts`: `signInRequestSchema`, `createAuthToken`, `hashAuthToken` (SHA-256 hex), `signInTokenState` (valid, used or expired), `authTokenSchema` / `verifyTokenParamsSchema`, `SESSION_TTL_MS` and `SIGN_IN_LINK_TTL_MS` (spec: `docs/specs/auth-magic-link.md`).
 - `src/watch.ts`: `watchUrlSchema`, `newWatchSchema` (what a user enters to create a watch), `watchPatchSchema` (keywords and `paused`, never the URL), `watchIdParamsSchema` and `watchSchema` / `Watch` (the API response shape, with `watchHealthSchema` as its `health`).
-- `src/watch-state.ts`: `watchState(watch, now)`, the one rule for the state a user sees, and `OVERDUE_AFTER_MS` (spec: `docs/specs/watch-dashboard.md`).
+- `src/watch-state.ts`: `watchState(watch, now)`, the one rule for the state a user sees, `OVERDUE_AFTER_MS` (spec: `docs/specs/watch-dashboard.md`) and `UNSUPPORTED_CHECK_INTERVAL_MS`, which the worker's schedule uses too (spec: `docs/specs/unsupported-sites.md`).
 - `src/posting.ts`: `postingSchema` / `Posting` (key, title, absolute http(s) URL) and `postingKey(url)`, the stable key from the normalised URL.
 - `src/unsubscribe-token.ts`: `createUnsubscribeToken(watchId, secret)` and `verifyUnsubscribeToken(token, secret)` (async, Web Crypto HMAC-SHA256, `<watchId>.<base64url signature>`, `null` when invalid; spec: `docs/specs/alert-email.md`), and `unsubscribeTokenParamsSchema` for the `/unsubscribe/:token` route params (spec: `docs/specs/watch-management.md`).
 
