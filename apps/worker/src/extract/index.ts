@@ -14,7 +14,14 @@ export interface Page {
 
 export type ExtractResult =
   | { ok: true; strategy: 'schema-org' | 'css-selectors'; postings: Posting[] }
-  | { ok: false; reason: 'unsupported-page' | 'layout-changed'; message: string };
+  | {
+      ok: false;
+      reason: 'unsupported-page' | 'layout-changed' | 'extraction-error';
+      message: string;
+    };
+
+/** Why extraction gave no postings. */
+export type ExtractFailureReason = Extract<ExtractResult, { ok: false }>['reason'];
 
 /** Tries schema.org JSON-LD, then the host's CSS rule. Returns ok: false instead of throwing. */
 export function extract(page: Page): ExtractResult {
@@ -27,7 +34,7 @@ export function extractWithRules(page: Page, ruleList: readonly SelectorRule[]):
     return run(page, ruleList);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    return { ok: false, reason: 'unsupported-page', message: `extraction failed: ${detail}` };
+    return { ok: false, reason: 'extraction-error', message: `extraction failed: ${detail}` };
   }
 }
 

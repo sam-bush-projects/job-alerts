@@ -108,14 +108,14 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`refactor-step`](refactor-step.md) | Foundations | harness | approved (slices 1 and 2 of 3 done) |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
-| [`review-verdicts`](review-verdicts.md) | Foundations | harness | approved (AC-13 pending after merge) |
+| [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
 | [`skills`](skills.md) | Foundations | harness | implemented |
 | [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
 | [`subagents`](subagents.md) | Foundations | harness | implemented |
 | [`template-sync`](template-sync.md) | Foundations | harness | implemented |
 | [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
-| [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | approved |
+| [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | approved (slice 1 of 2 done) |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
 | [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |

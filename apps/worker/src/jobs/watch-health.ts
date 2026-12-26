@@ -1,13 +1,15 @@
+import type { ExtractFailureReason } from '../extract/index.ts';
 import type { WatchHealth } from '../store/types.ts';
 
-// How one check changes a watch's health fields (docs/specs/watch-check.md, Decisions 2, 6, 7, 9).
+// How one check changes a watch's health fields (docs/specs/watch-check.md, Decisions 2, 6, 7, 9;
+// docs/specs/unsupported-sites.md).
 
 /** Consecutive failed checks that set `status` to `failing` (Decision 2). */
 export const FAILING_AFTER = 3;
 
 export type CheckOutcome =
-  /** The fetch failed, or extraction returned `ok: false` (Decision 9). */
-  | { kind: 'failed'; message: string }
+  /** The fetch failed, or extraction returned `ok: false` with a `reason` (Decision 9). */
+  | { kind: 'failed'; message: string; reason?: ExtractFailureReason | undefined }
   /** HTTP 304 or identical content: a success that extracts nothing. */
   | { kind: 'not-modified' }
   /** Extraction succeeded with `postingCount` postings. */
@@ -21,10 +23,22 @@ export function isSuspectEmpty(watch: WatchHealth, postingCount: number): boolea
 /** The watch's health after a check at `now`. Pure. */
 export function nextHealth(watch: WatchHealth, outcome: CheckOutcome, now: Date): WatchHealth {
   if (outcome.kind === 'failed') {
+    // A page never read, on a site we don't know: not a failure of the page (unsupported-sites).
+    if (outcome.reason === 'unsupported-page' && watch.baselinedAt === null) {
+      return {
+        ...watch,
+        status: 'unsupported',
+        lastCheckedAt: now,
+        consecutiveFailures: 0,
+        lastError: outcome.message,
+      };
+    }
+    // Any other failed extraction means we know the site, so `unsupported` no longer applies.
+    const status = outcome.reason && watch.status === 'unsupported' ? 'ok' : watch.status;
     const consecutiveFailures = watch.consecutiveFailures + 1;
     return {
       ...watch,
-      status: consecutiveFailures >= FAILING_AFTER ? 'failing' : watch.status,
+      status: consecutiveFailures >= FAILING_AFTER ? 'failing' : status,
       lastCheckedAt: now,
       consecutiveFailures,
       lastError: outcome.message,
