@@ -38,7 +38,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `security-paths.ts`: the sensitive-path list (`.github/security-paths.txt`): `parsePatterns` and `sensitivePaths`. A new module that a `src/bin/` script imports needs its own line in the list.
 - `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path? With `--check` (`.github/workflows/review-verdicts.yml`), do the PR description's review lines pass?
 - `pr-verdicts.ts`: `verdictProblems`, the pure rules for those two lines.
-- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4 and AC-6 to AC-9: the script against temp git repos, the repo's list, the workflow, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 and AC-10 are live procedures).
+- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4, AC-6 to AC-9, AC-11 and AC-12: the script against temp git repos, the repo's list, the workflows, and the `open-pr` skill, PR template, `reviewer`, `.claude/rules/pr.md` and `AGENTS.md` (AC-5, AC-10 and AC-13 are live procedures).
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
@@ -48,7 +48,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `models.test.ts`: the `model-selection` spec's AC-1 to AC-4 (AC-5 is a live procedure).
 - `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts` and `src/bin/pr-queue.ts`.
 - `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it on their own PR once its checks pass, and on any other only when the human asked for that PR (`open-pr` step 6).
-- `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4, with a fake `gh`.
+- `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4 and the `review-verdicts` spec's AC-14, with a fake `gh`.
 - `merge-tree.ts`: the simulated merge (`git merge-tree --write-tree`, git 2.38 or later) and the git version check. Node built-ins only.
 - `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? With `--all --json`, which pairs of them conflict (`.github/workflows/pr-conflicts.yml`). Node built-ins only.
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
