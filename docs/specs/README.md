@@ -5,7 +5,7 @@ Every feature starts here: **spec → tests → code**. A spec says what the fea
 ## Workflow
 
 1. Copy `_template.md` to `docs/specs/<feature-slug>.md` (kebab-case, e.g. `watch-check.md`) and add it to the index below, in slug order.
-2. Fill in the spec with `status: draft`. List anything undecided under **Open questions**. Don't guess at product behaviour.
+2. Fill in the spec with `status: draft`. List anything undecided under **Open questions**. Don't guess at product behaviour. Each open question gets an options table with a basis and a source ([docs/evidence.md](../evidence.md)).
 3. A human reviews it and sets `status: approved`. **Don't implement a draft spec.**
 4. Write tests from the acceptance criteria first. They should fail.
 5. Implement until the tests pass and `pnpm check` is green.
@@ -89,7 +89,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
-| [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | approved |
+| [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | approved (slice 1 of 3 done) |
 | [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
 | [`grill-me`](grill-me.md) | Foundations | harness | approved |
 | [`guardrails`](guardrails.md) | Foundations | harness, db | implemented |
