@@ -329,3 +329,12 @@ describe('posting-extraction', () => {
     ]);
   });
 });
+
+describe('unsupported-sites', () => {
+  it('AC-3: extraction code that throws answers extraction-error', () => {
+    // A page URL that can't be parsed makes the extractor's own code throw.
+    const result = extract({ body: jobListPage([]), url: 'not a url', contentType: HTML });
+
+    expect(result).toMatchObject({ ok: false, reason: 'extraction-error' });
+  });
+});

@@ -60,3 +60,16 @@ describe('watch-dashboard', () => {
     expect(stateOf(at(ago(90 * MINUTE + 1000)))).toBe('overdue');
   });
 });
+
+describe('unsupported-sites', () => {
+  const unsupported = { status: 'unsupported', lastSucceededAt: null } as const;
+
+  it.each<[string, string, Changes]>([
+    ['with no failures', 'unsupported', unsupported],
+    ['with 1 failure', 'unsupported', { ...unsupported, consecutiveFailures: 1 }],
+    ['paused', 'paused', { ...unsupported, paused: true }],
+    ['not yet checked', 'waiting', { ...unsupported, lastCheckedAt: null, createdAt: ago(MINUTE) }],
+  ])('AC-5: an unsupported watch %s is "%s"', (_case, state, changes) => {
+    expect(stateOf(changes)).toBe(state);
+  });
+});
