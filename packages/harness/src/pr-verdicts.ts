@@ -2,43 +2,111 @@
 // (docs/specs/review-verdicts.md). Pure: no git, no env. A problem never quotes the description,
 // which anyone who can edit the PR controls.
 
-// A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`. A copied
-// `<n>`, `<reason>`, `NAME` or `FINDING` after it is an unfilled placeholder.
-const FILLED_REST = '(?:$|[,.;](?!.*(?:<\\w+>|\\bNAME\\b|\\bFINDING\\b)))';
-const PASS = new RegExp(`^pass${FILLED_REST}`);
-const NOT_NEEDED = new RegExp(`^not needed${FILLED_REST}`);
-const NOT_RUN = /^not run:\s*[^\s<]/;
-const ACCEPTED = /^accepted by\s+(?!NAME:)[^:\s<][^:]*:\s*(?!FINDING$)[^\s<]/;
+// A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`.
+const PASS = /^pass(?:$|[,.;])/;
+const NOT_NEEDED = /^not needed(?:$|[,.;])/;
+const NOT_RUN = /^not run:\s*\S/;
+const ACCEPTED = /^accepted by\s+[^:\s][^:]*:\s*\S/;
+// What the template leaves to fill in; no verdict passes with one left.
+const PLACEHOLDER = /<(?:n|reason|name|finding)>|\bNAME\b|\bFINDING\b/;
 
 // What can sit between the words of a name: `**Security review**:`, `<b>Security review</b>:`.
 const GAP = '(?:[\\s*_`]|<[^<>]*>)*';
 
-// Whichever starts first wins, as on GitHub: a code block (also one that opens on a list item or in
-// a quote), inline code, or an HTML comment. An unclosed block or comment runs to the end.
-const CODE_BLOCK =
-  /^(?:[ \t]|[-*+>]|\d+[.)])*(?<fence>`{3,}(?=[^`\n]*$)|~{3,}).*(?:\n(?![ \t>]*\k<fence>[`~]*[ \t]*$).*)*(?:\n.*)?/;
-const INLINE_CODE = /(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)/;
-const COMMENT = /<!--[^]*?(?:-->|$(?![^]))/;
-const CODE_OR_COMMENT = new RegExp(
-  [CODE_BLOCK, INLINE_CODE, COMMENT].map((part) => part.source).join('|'),
-  'gm',
-);
+const QUOTE = /^ {0,3}>/;
+const LIST_ITEM = /^ *(?:(?:[-*+]|\d+[.)]) +)+/;
+// The start of a code block. Later backticks make it inline code.
+const FENCE = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})/;
+const INLINE_CODE_OR_COMMENT = /(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/g;
 
-/** The lines of the Commands run section, without HTML comments and code blocks. */
-function commandsRun(body: string): string[] {
-  const text = body.replaceAll('\r\n', '\n');
+/** The line with each tab as the spaces up to the next tab stop. */
+const expandTabs = (line: string) =>
+  line
+    .split('\t')
+    .map((text, i, all) => (i < all.length - 1 ? text.padEnd(4 * (text.length >> 2) + 4) : text))
+    .join('');
+
+/** The line without the comments that end on it; comment marks in inline code are text. */
+function withoutComments(line: string): string {
   let shown = '';
   let from = 0;
-  for (const match of text.matchAll(CODE_OR_COMMENT)) {
-    shown += text.slice(from, match.index) + (match.groups?.ticks ? match[0] : '');
-    from = match.index + match[0].length;
+  for (const { 0: mark, index } of line.matchAll(INLINE_CODE_OR_COMMENT)) {
+    if (mark !== '<!--' || index < from) continue;
+    // From the first `-`: `<!-->` is a whole comment.
+    const end = line.indexOf('-->', index + 2);
+    if (end < 0) break;
+    shown += line.slice(from, index);
+    from = end + 3;
   }
+  return shown + line.slice(from);
+}
+
+/** The line without the quote marks it starts with, at most `max`, and how many there were. */
+function unquote(line: string, max = Infinity): { text: string; quotes: number } {
+  let quotes = 0;
+  let text = line;
+  for (; quotes < max && QUOTE.test(text); quotes++) text = text.replace(QUOTE, '');
+  return { text, quotes };
+}
+
+/** A blank line is in whatever is open, so its indent has no limit. */
+const indentOf = (text: string) => (text.trim() === '' ? Infinity : text.search(/\S/));
+
+/** The lines of the Commands run section that GitHub shows as text: no comments, no code blocks. */
+function commandsRun(body: string): string[] {
+  const lines: string[] = [];
   let inside = false;
-  return (shown + text.slice(from)).split('\n').filter((line) => {
+  let comment = false;
+  // The open code block: its fence, the quotes around it and the indent of its list item's text.
+  let block: { fence: string; quotes: number; indent: number } | undefined;
+  // The list items around the line: the quotes each is in and the indent of its text.
+  let items: { quotes: number; indent: number }[] = [];
+  for (const raw of body.split(/\r?\n/)) {
+    let line = expandTabs(raw);
+    if (comment) {
+      // The rest of the line that ends a comment is not Markdown, so it opens no code block.
+      const end = line.indexOf('-->');
+      if (end < 0) continue;
+      line = line.slice(end + 3);
+    } else {
+      // In a code block, a `>` beyond its own quotes is code.
+      const { text, quotes } = unquote(line, block?.quotes);
+      // A block also ends where its quote or list item does.
+      if (block && quotes === block.quotes && indentOf(text) >= block.indent) {
+        const mark = text.trim();
+        // Indented by 4 spaces or more, a fence is code.
+        const closes =
+          indentOf(text) < block.indent + 4 &&
+          mark.startsWith(block.fence) &&
+          !mark.replaceAll(block.fence.charAt(0), '');
+        if (closes) block = undefined;
+        continue;
+      }
+      block = undefined;
+      const rest = unquote(line);
+      const holds = (item: (typeof items)[0]) =>
+        item.quotes < rest.quotes ||
+        (item.quotes === rest.quotes && item.indent <= indentOf(rest.text));
+      items = items.filter(holds);
+      const marker = LIST_ITEM.exec(rest.text)?.[0];
+      if (marker) items.push({ quotes: rest.quotes, indent: marker.length });
+      const last = items.at(-1);
+      const indent = last?.quotes === rest.quotes ? last.indent : 0;
+      const fence = FENCE.exec(rest.text.slice(indent))?.groups?.fence;
+      if (fence) {
+        block = { fence, quotes: rest.quotes, indent };
+        continue;
+      }
+    }
+    line = withoutComments(line);
+    // Only a comment that starts a line hides the lines after it.
+    comment = /^ {0,3}<!--/.test(line);
+    if (comment) continue;
     const heading = /^##? +(.*?)\s*$/.exec(line);
     if (heading) inside = heading[1] === 'Commands run';
-    return inside && !heading;
-  });
+    else if (inside) lines.push(line);
+  }
+  return lines;
 }
 
 /**
@@ -48,15 +116,17 @@ function commandsRun(body: string): string[] {
 export function verdictProblems(body: string, changed: string[], sensitive: string[]): string[] {
   const lines = commandsRun(body);
   const problems: string[] = [];
-  // The verdict on the one `- ` line that starts with `name`. A problem if there is none, or if
-  // more than one line has the name anywhere, in any Markdown or case: the lines may contradict.
+  // The verdict on the one `- ` line that starts with `name`, or '' if it still has a placeholder.
+  // A problem if there is none, or if more than one line has the name anywhere, in any Markdown or
+  // case: the lines may contradict.
   const verdict = (name: string): string | undefined => {
     const start = `- ${name}`;
     const tokens = name.match(/\w+|[^\w\s]/g) ?? [];
     const named = new RegExp(tokens.map((token) => token.replace(/\W/, '\\$&')).join(GAP), 'i');
     const found = lines.filter((line) => named.test(line));
     if (found.length === 1 && found[0]?.startsWith(start)) {
-      return found[0].slice(start.length).trim();
+      const said = found[0].slice(start.length).trim();
+      return PLACEHOLDER.test(said) ? '' : said;
     }
     const count = found.length > 1 ? `more than one "${name}" line` : `no line starting "${start}"`;
     problems.push(`Commands run has ${count}`);
@@ -67,7 +137,7 @@ export function verdictProblems(body: string, changed: string[], sensitive: stri
   const docsOnly = changed.every((path) => path.startsWith('docs/') && path.endsWith('.md'));
   if (reviewer !== undefined && !PASS.test(reviewer) && !(docsOnly && NOT_RUN.test(reviewer))) {
     problems.push(
-      '"Reviewer (in session):" must say "pass", or "not run: <reason>" when every changed file is Markdown under docs/',
+      '"Reviewer (in session):" must say "pass", or "not run: <reason>" when every changed file is Markdown under docs/, with no placeholder left',
     );
   }
 
@@ -75,7 +145,7 @@ export function verdictProblems(body: string, changed: string[], sensitive: stri
   if (security === undefined || PASS.test(security) || ACCEPTED.test(security)) return problems;
   if (!NOT_NEEDED.test(security)) {
     problems.push(
-      '"Security review:" must say "pass", "accepted by <name>: <finding>" or "not needed"',
+      '"Security review:" must say "pass", "accepted by <name>: <finding>" or "not needed", with no placeholder left',
     );
   } else if (sensitive.length > 0) {
     problems.push(
