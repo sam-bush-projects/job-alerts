@@ -124,13 +124,13 @@ Changes after Sam's approval: one click instead of automatic deploys, the `chang
 
 ## Results
 
-2026-12-26 UTC, from the logs of the `images` runs on GitHub, and Cloudflare's security events for the health check. Both deploys waited until Sam approved them.
+2026-12-26 UTC, from the logs of the `images` runs on GitHub, Cloudflare's security events for the health check, and Sam's terminal on the control node. Both deploys waited until Sam approved them.
 
 - **AC-5:** partly seen, in two deploys. The image tags are confirmed.
   - Run 51998765290 (`dc91b0b`) carried merges that change the API, web and the worker. The migration and all three rollouts succeeded, but the job was red: `/healthz` did not answer 200. Cloudflare's security events show that Bot Fight Mode challenged the runner's requests, and Sam then turned it off.
   - Run 51999266260 (`b8a4c15`, a merge that changes only docs) was green in 1 minute 40 seconds. `deploy.sh` rolled out all three Deployments and ended with `deploy: b8a4c15… is live`, and `https://jobs.samuelbush.me/healthz` returned 200, also from outside GitHub.
   - Sam ran `kubectl -n job-alerts get deploy -o wide` on the control node after it, at about 20:20 UTC. The API, web and worker each showed 2/2 ready, with the image tag `b8a4c1531c2e23ae4b9fa5790de86045634a54c2b87d76276abaa30305d1a792`.
-  - Left: a green job for a merge that itself changes the API, web or worker. The run's log is enough, because `deploy.sh` ends with the commit that is live.
+  - Left: a green job for a merge that itself changes the API, web or worker, and the output of `kubectl -n job-alerts get deploy -o wide` after it.
 
 ## Dependencies
 
