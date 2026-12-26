@@ -10,6 +10,8 @@ metadata:
     app.kubernetes.io/component: worker
 spec:
   replicas: 2
+  # There is no readiness probe: a new pod counts as ready only if it stays up this long.
+  minReadySeconds: 15
   selector:
     matchLabels:
       app.kubernetes.io/name: job-alerts
