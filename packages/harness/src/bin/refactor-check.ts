@@ -1,4 +1,5 @@
-// `pnpm refactor:check --start | <tree>`: what a refactor changed (src/refactor-check.ts).
+// `pnpm refactor:check --start | <tree> | --undo <tree>`: what a refactor changed, and how to
+// undo it (src/refactor-check.ts).
 import { refactorCheck } from '../refactor-check.ts';
 
 // Drop GIT_* variables, as `snapshotTree()` does, so every git call uses the repo of `cwd`.
