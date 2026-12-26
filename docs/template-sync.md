@@ -85,5 +85,5 @@ Since: 2026-12-13
 | #101        | adapted | #175 | `review-assignment` slice 2. No last item, so nothing is ticked when queueing.    |
 | #102        | adapted | #179 | `review-verdicts` slice 2: what #153 left open. Quotes and tabs too.              |
 | #103        | skipped |      | `review-verdicts` slice 3 (#165) already has it, for `review` too.                |
-| #104        | pending |      | Only the rule to merge a script first. #182 already has its other two rules.      |
+| #104        | adapted | #187 | The script-first rule, with no red-run exception. #182 has the other two rules.   |
 | #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |
