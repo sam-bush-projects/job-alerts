@@ -84,6 +84,11 @@ describe('evidence-based-recommendations', () => {
     expect(run(numbered)).toEqual(['good: open question 1 has no options table']);
   });
 
+  it.each(['1.', '*'])('AC-1: a question marked %s fails, even with a valid table', (mark) => {
+    const text = edit(good, '- **Maximum age.**', `${mark} **Maximum age.**`);
+    expect(run(text)).toEqual(['good: open question 1 has no options table']);
+  });
+
   it("AC-1: the repo's specs pass, exempt only by name, this spec not among them", () => {
     const { check, legacy } = load();
     expect(legacy).toContain('vertical-slices');
