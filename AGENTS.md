@@ -14,9 +14,8 @@ Node 26 (from `.nvmrc`) and pnpm (pinned in `packageManager`).
 
 ```bash
 pnpm install  # install, set up the pre-commit hook
-pnpm check  # format, lint, typecheck, unit tests; each also runs alone, e.g. pnpm lint; pnpm format fixes formatting
-pnpm test  # unit + fixture tiers (no network)
-pnpm test:int  # Vitest *.int.test.ts against local Postgres + Redis
+pnpm check  # format, lint, typecheck, unit tests; each runs alone too (pnpm lint); pnpm format fixes
+pnpm test  # unit + fixture tiers (no network); pnpm test:int: *.int.test.ts on local Postgres + Redis
 pnpm exec vitest run <path>  # one test file; one package's script: pnpm --filter @job-alerts/<pkg> <script>
 docker compose up -d --wait  # local Postgres (host port 5433) + Redis (6379)
 pnpm db:generate  # create a migration from schema changes (no database needed); pnpm db:migrate applies them (local only)
@@ -27,8 +26,9 @@ pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-o
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
-pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (protects tests, specs, migrations, etc.)
-pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; --open opens issues, else read-only)
+pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (guards tests, specs etc.)
+pnpm setup:check  # GitHub settings vs docs/setup.md (needs `gh` login); exit 1 on a fail
+pnpm template:sync [--open]  # unported template PRs (docs/template-sync.md, needs `gh`); --open: issues
 pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:api
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```

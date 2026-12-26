@@ -1,4 +1,4 @@
-// The `gh` runner shared by the commands that read GitHub (`template:sync`, `pr:queue`).
+// The `gh` runner shared by the commands that read GitHub (`template:sync`, `pr:queue`, `setup:check`).
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 

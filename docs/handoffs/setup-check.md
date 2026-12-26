@@ -20,24 +20,29 @@ Reviewed 2026-12-26 by the main session. Every automated test goes in `packages/
 1. Tests for AC-5 to AC-8 in a temp project. The slice 1 cases need default answers for the new calls.
 2. `src/setup-check.ts`: `get` and `list` gain a skip on HTTP 403 or 404, and `list` a key for object answers. Labels, workflows, CodeQL, `production`, secrets. Pending rows come from `table(section(…))` in `specs.ts`.
 3. `production`: read the list `repos/<repo>/environments`. A list without it is `fail`; 403 or 404 on the list is `skip`.
-4. `secrets`: one known to be missing is `fail`, even if the other call is denied. Otherwise a denied call makes it `skip`. If `production` doesn't exist, its secrets count as missing.
+4. `secrets`: one known to be missing is `fail`, even if the other call is denied. Otherwise a denied call makes it `skip`. If `production` doesn't exist, its secrets count as missing; test that this is `fail`, not `skip`.
 5. Docs: `docs/setup.md` (rows for workflows, the `production` reviewer and each secret; the three stale "Before auto-deploy slice 3 merges" rows; AC-9 under Pending live procedures), the `retro` skill's step 1, the spec index, and the #22 row to `adapted`. The PR has `Closes #74`.
 
 **Risks:** a cloud thread gets 403 for environments and secrets, so only AC-9 proves those answers. A workflow file that isn't on `main` yet reads as unknown on GitHub.
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
+| #   | State       | Branch                         | PR  |
+| --- | ----------- | ------------------------------ | --- |
+| 1   | in review   | `claude/project-thread-t601ta` |     |
+| 2   | not started |                                |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/setup-check.md`, in a new session.
+Start line: `Build slice 2 of docs/specs/setup-check.md`, in a new session, once slice 1's PR has merged.
 
-Read: the spec and this plan.
+Read: the spec, this plan and `packages/harness/src/setup-check.ts`.
 
-Lessons: none yet.
+Lessons:
+
+- The spec and this plan went in first, as #177: with them, slice 1 passed the 600-line cap. Its tests alone are 294 lines, so keep slice 2's in tables.
+- `.github/rulesets/main.json` is the expected value and `test-fixtures/setup-check/ruleset.json` is GitHub's answer. Never copy one from the other.
+- `list()` in `setup-check.ts`, `list()` in `pr-queue.ts` and `fetchPages()` in `template-sync.ts` page through GitHub in nearly the same way. One shared helper is a possible later cleanup.
+- In a second git worktree, two harness tests fail because `.git` is a file there. Use a clone.
