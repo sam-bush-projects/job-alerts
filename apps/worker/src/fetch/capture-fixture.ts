@@ -27,8 +27,9 @@ export interface CaptureFixtureOptions {
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
- * Save one live page as a fixture in the format of docs/testing.md: `page.html`, `fixture.json`
- * and a stub `expected.json` (kept if it already exists, so a refresh keeps the human's work).
+ * Save one live page or feed as a fixture in the format of docs/testing.md: `page.html`
+ * (`page.json` for the `json-feed` strategy), `fixture.json` and a stub `expected.json` (kept if it
+ * already exists, so a refresh keeps the human's work).
  * Throws, writing nothing, when the name is invalid or the page can't be fetched.
  */
 export async function captureFixture(options: CaptureFixtureOptions): Promise<string> {
@@ -40,9 +41,11 @@ export async function captureFixture(options: CaptureFixtureOptions): Promise<st
     throw new Error(`Strategy must be one of ${FIXTURE_STRATEGIES.join(', ')}.`);
   }
 
+  const isFeed = strategy === 'json-feed';
   const result = await fetchPage({
     url,
     validators: { etag: null, lastModified: null, contentHash: null },
+    accept: isFeed ? 'json' : 'html',
   });
   if (result.kind === 'failed') {
     throw new Error(`Capture failed (${result.reason}): ${result.message}`);
@@ -55,7 +58,7 @@ export async function captureFixture(options: CaptureFixtureOptions): Promise<st
 
   const dir = join(root, name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'page.html'), result.body);
+  writeFileSync(join(dir, isFeed ? 'page.json' : 'page.html'), result.body);
   writeFileSync(
     join(dir, 'fixture.json'),
     json({
@@ -63,7 +66,7 @@ export async function captureFixture(options: CaptureFixtureOptions): Promise<st
       url: result.url,
       capturedAt: new Date(now()).toISOString().slice(0, 10),
       // Fixtures store HTML as text/html; XHTML pages are saved the same way.
-      contentType: 'text/html',
+      contentType: isFeed ? 'application/json' : 'text/html',
       strategy,
       notes:
         'Captured with pnpm fixture:capture. expected.json still needs filling in by reading the page.',
