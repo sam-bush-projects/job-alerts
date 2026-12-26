@@ -23,12 +23,12 @@ pnpm db:generate  # create a migration from schema changes (no database needed);
 pnpm db:readonly-role  # create/update the SELECT-only role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
 pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
-pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` logged in)
+pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` login)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
-pnpm refactor:check --start | <tree>  # did a refactor touch tests?
-pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
+pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (protects tests, specs, migrations, etc.)
+pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; --open opens issues, else read-only)
 pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:api
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
@@ -98,7 +98,7 @@ Send blocking findings back to `implementer` (or `test-writer` for test gaps) an
 
 Spec: `docs/specs/session-per-slice.md`.
 
-- One session per task or slice: write a spec, build one slice, run one retro.
+- One session per task or slice: a spec, one slice, one retro.
 - A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the reviewed plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main`, reads it and builds. The plan is not reviewed again.
 - Hand off when the slice's PR is open (`open-pr` finishes first), after the context has been summarized, or when it passes half the window. Finish the current step first.
 - No session polls, watches or sleeps on CI: report the PR link and CI state, then stop (`open-pr` step 4).
@@ -169,7 +169,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 
 ## Definition of done
 
-1. Every item here that applies holds. An approved spec exists in `docs/specs/`, every acceptance criterion has a passing `AC-n:` test, and the spec's status is updated.
+1. An approved spec exists in `docs/specs/`, every acceptance criterion has a passing `AC-n:` test, and the spec's status is updated.
 2. `pnpm check` passes. Report the exact commands you ran and their results. Don't claim success before validation is complete.
 3. Schema changes have a new migration, flagged for human review.
 4. Watch-loop changes test the baseline, no-change, new-posting, keyword match/exclude, duplicate and page-failure paths.

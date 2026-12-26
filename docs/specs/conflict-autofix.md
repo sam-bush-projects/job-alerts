@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -127,6 +127,10 @@ To turn it off: `gh variable set CONFLICT_AUTOFIX --body off -R sam-bush-project
 
 ## Live procedure results
 
-AC-10, recorded after merge.
-
-Note for the run: scratch PR B should also bring in a workflow file that only `main` changed. It is untested whether the Claude app may push that.
+- **AC-10:** 2026-12-26 UTC, passed, in two runs instead of one. Cloud thread, with scratch PRs A ([#162](https://github.com/sam-bush-projects/job-alerts/pull/162)), B ([#160](https://github.com/sam-bush-projects/job-alerts/pull/160), text conflict) and C ([#161](https://github.com/sam-bush-projects/job-alerts/pull/161), binary conflict):
+  - A merged as `199af10`. Its description said "should fix" followed by B's number, which GitHub read as a closing keyword, so B closed with it. [The run A started](https://github.com/sam-bush-projects/job-alerts/actions/runs/51887147118) therefore handled C only. B was reopened and fixed by [a manual run](https://github.com/sam-bush-projects/job-alerts/actions/runs/51887300573) (`workflow_dispatch` with B's number). Both runs finished green. One run that fixes one PR and labels another was not seen.
+  - B got the merge commit `77e48a4` by `claude[bot]`: two parents, shown as Verified, both PRs' lines kept, no other change. Its CI started without help, every check passed, `review` included, and `pnpm pr:queue 160` put it in the merge queue.
+  - The merge also brought `conflict-autofix.yml` and `review-verdicts.yml` into B, which only `main` had changed. The Claude app may push that.
+  - C got the `conflict-autofix-failed` label and one comment naming `docs/scratch-autofix.bin`. Nothing was pushed: its head stayed `c1bfad3`.
+  - [The next merge's run](https://github.com/sam-bush-projects/job-alerts/actions/runs/51887664198) (#163) logged `conflict-autofix: PR 161 skipped: labelled conflict-autofix-failed`. C was then closed unmerged, and the PR that added this record removed the scratch files.
+  - [A later run](https://github.com/sam-bush-projects/job-alerts/actions/runs/51888731105) resolved a real conflict in `docs/setup.md`, on the PR that added this record (#166). It kept the right rows but dropped the file's final newline, so `check` and `review` went red for that, not because of the bot, and a session had to run Prettier. Claude can't run it there: `node` and `pnpm` are denied.

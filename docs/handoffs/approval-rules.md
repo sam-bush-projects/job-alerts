@@ -49,6 +49,6 @@ Read: the spec's AC-5 and its row in `docs/setup.md`.
 
 Lessons:
 
-- `AGENTS.md` has about 10 bytes left. Trim a repeated phrase in place to add anything.
+- `AGENTS.md` has about 30 bytes left. Trim a repeated phrase in place to add anything.
 - `planner` runs in step 3 of `implement-spec`: `approval-rules.test.ts` takes the first step that names it as the plan step.
 - A note in `docs/template-sync.md` longer than its column makes Prettier pad the whole table, which conflicts with other PRs.

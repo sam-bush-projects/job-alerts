@@ -1,6 +1,6 @@
 import type { Posting } from '@job-alerts/shared';
 import { load, type CheerioAPI } from 'cheerio';
-import { baseUrl, toPostings, type RawPosting } from './normalise.ts';
+import { asString, baseUrl, isRecord, toPostings, type RawPosting } from './normalise.ts';
 
 /**
  * Reads schema.org `JobPosting` nodes from every JSON-LD block, in page order.
@@ -38,14 +38,6 @@ function collect(data: unknown, out: RawPosting[]): void {
 
 function isJobPosting(type: unknown): boolean {
   return type === 'JobPosting' || (Array.isArray(type) && type.includes('JobPosting'));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function asString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }
 
 /** JSON-LD strings may still hold HTML entities (`&amp;`); decode them as text, never as markup. */
