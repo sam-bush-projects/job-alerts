@@ -81,7 +81,7 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 
 Start line: none. Every slice is built.
 
-Once slices 3 to 5 are deployed, a human runs AC-11, AC-14 and AC-15 and finishes AC-8 (`docs/setup.md`, Pending live procedures). They are recorded in the spec, which then becomes `implemented`.
+Once slices 3 to 5 are deployed, a human runs AC-11, AC-14 and AC-15 (`docs/setup.md`, Pending live procedures); AC-8 passed on 2026-12-26. They are recorded in the spec, which then becomes `implemented`.
 
 The `feed-capture` worktree on Sam's Claude VM is no longer needed; Sam removes it.
 
