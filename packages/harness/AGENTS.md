@@ -30,7 +30,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `review-gate.test.ts`: the `pre-push-review` spec's AC-1 to AC-3 and AC-5 to AC-8: `review-record` and `review-gate` run as child processes against temp git repos; and the `merge-main-before-push` spec's AC-1 to AC-3.
 - `merge-main-before-push.test.ts`: the `merge-main-before-push` spec's AC-4: the `open-pr` skill and the `AGENTS.md` `review-gate` line (AC-5 is a live procedure).
 - `specs.ts`: `checkSpecSlices`, `checkGoldenSlice` (the `AGENTS.md` Golden slice lines: paths exist, spec has a walking skeleton, handler imports the domain), `LEGACY_UNSLICED` and `readLimit` (the `AGENTS.md` Limits reader); `checkSpecEvidence` (the options table of each spec's open questions) and `LEGACY_NO_EVIDENCE`.
-- `evidence.test.ts`: the `evidence-based-recommendations` spec's AC-1 to AC-4; fixture in `test-fixtures/evidence/`.
+- `evidence.test.ts`: the `evidence-based-recommendations` spec's AC-1 to AC-6: the checker (fixture in `test-fixtures/evidence/`), and the `write-spec` and `implement-spec` skills and the `planner` and `reviewer` agents.
 - `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/` and `test-fixtures/golden-slice/` (one project root per case; its README lists them).
 - `approval-rules.test.ts`: the `approval-rules` spec's AC-1 to AC-4: the rule texts that say who reviews a plan and when to commit, push and open a PR (AC-5 is a live procedure).
 - `handoffs.ts`: `checkHandoffs`, the check of `docs/handoffs/*.md` (`spec:`, the three sections and the slice table; `_template.md` is skipped).

@@ -75,16 +75,18 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
 | 2   | merged      | claude/project-thread-fs8v1u | 158 |
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
-| 4   | in progress | claude/project-thread-njuzlo |     |
+| 4   | in review   | claude/project-thread-njuzlo |     |
 | 5   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session. The CI access setup is done and deploys work. What is left of AC-5 is in the spec's Results.
+Start line: `Build slice 5 of docs/specs/auto-deploy.md`, in a new session, after slice 4's pull request has merged. It needs from Sam: the Postgres and Redis manifests on the control node, without passwords, and a yes to correcting one line of `network-policies` in the same pull request.
 
-Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
+What is left of AC-5 is in the spec's Results. AC-8 is a live check, in the runbook's "Check: a broken worker keeps the old one running".
+
+Read: the spec, this file, `deploy/k8s/worker-egress.yaml`, `deploy/k8s/network-policies.yaml` and `packages/harness/src/auto-deploy.test.ts`.
 
 Lessons:
 
@@ -96,10 +98,13 @@ Lessons:
 - When `guard-merge` is loaded, a `gh api` call whose text names one of the three GraphQL mutations is denied, also in a PR body: write the body to a file and pass it with `--input`.
 - The Role and steps 1 to 3 of "CI access" were tried on a throwaway v1.38 API server with etcd and the controller manager (binaries from `dl.k8s.io` and etcd's GitHub releases, no nodes). Every kind of `kubectl` call in `deploy.sh` was allowed with the CI kubeconfig.
 - Slice 3 is the first here that ran `refactorer` (2026-12-26). It found nothing to change.
-- The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
+- The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()`. Since slice 4 it reads whole property paths, such as `needs.changed.outputs.needed`.
 - The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
 - PR 172 merged before the human setup, so the first deploy jobs ran without approval and failed at the Tailscale step. GitHub created `production` without a reviewer.
 - `k8s.samuelbush.me` has no public DNS record, so the first deploy that got past the Tailscale login (run 51996358786, attempt 1) failed at the lookup. The CI kubeconfig uses the address 192.168.86.200 with `tls-server-name`.
 - The Tailscale identity needs the scope `auth_keys`. With `oauth_keys` the login works, but `tailscale up` fails with `404 not found`.
 - Cloudflare's Bot Fight Mode blocked the runner's `/healthz` check, so run 51998765290 was red although the new version ran. It is off for the zone now, and WAF rules can't skip it on the free plan.
 - `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
+- The time in `deploy.sh` comes only from `date +%s`, so the tests pass every limit on a stand-in clock, without waiting.
+- A deployment that a newer one replaces while it waits ends as `error` on GitHub, and a new one can have no status for a moment (read from the API, 2026-12-26). `deploy-needed.sh` counts both as not succeeded.
+- If the `changed` job itself fails, for example at the checkout, `deploy` is skipped and the run is red. The commit has no deployment then, so the next merge still counts it.

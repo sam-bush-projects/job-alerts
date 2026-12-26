@@ -488,14 +488,6 @@ describe('setup-check', () => {
   it.each<[string, Edit]>([
     ['on page 1', () => {}],
     ['past page 1', (w) => (w.filler = 100)],
-    [
-      'limited to protected branches',
-      (w) =>
-        (w.environments[0]!.deployment_branch_policy = {
-          protected_branches: true,
-          custom_branch_policies: false,
-        }),
-    ],
   ])('AC-6: production and secrets %s are ok, by name only', async (_name, edit) => {
     const r = await check(project(edit));
     expect(r).toMatchObject({ code: 0, stderr: '' });
@@ -524,6 +516,15 @@ describe('setup-check', () => {
       'every branch may deploy',
       (w) => (w.environments[0]!.deployment_branch_policy = null),
       { production: /branch/i },
+    ],
+    [
+      'only protected branches, which may be every branch',
+      (w) =>
+        (w.environments[0]!.deployment_branch_policy = {
+          protected_branches: true,
+          custom_branch_policies: false,
+        }),
+      { production: /protected branches/i },
     ],
     ...['*', '**/*'].map((name): [string, Edit, Record<string, RegExp>] => [
       `a ${name} branch pattern`,

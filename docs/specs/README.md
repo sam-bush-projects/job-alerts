@@ -89,7 +89,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
-| [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | approved (slice 1 of 3 done) |
+| [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | approved (slice 2 of 3 done) |
 | [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
 | [`grill-me`](grill-me.md) | Foundations | harness | approved |
 | [`guardrails`](guardrails.md) | Foundations | harness, db | implemented |
@@ -111,7 +111,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
-| [`setup-check`](setup-check.md) | Foundations | harness | implemented |
+| [`setup-check`](setup-check.md) | Foundations | harness | approved (AC-9 pending after merge) |
 | [`skills`](skills.md) | Foundations | harness | implemented |
 | [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
 | [`subagents`](subagents.md) | Foundations | harness | implemented |

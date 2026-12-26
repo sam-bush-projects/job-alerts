@@ -40,21 +40,21 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
 
 | #   | State       | Branch                         | PR  |
 | --- | ----------- | ------------------------------ | --- |
-| 1   | in review   | `claude/project-thread-c21dse` | 202 |
-| 2   | not started |                                |     |
+| 1   | merged      | `claude/project-thread-c21dse` | 202 |
+| 2   | in review   | `claude/project-thread-zzx85z` | 207 |
 | 3   | not started |                                |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/evidence-based-recommendations.md`, in a new session, once slice 1's PR has merged.
+Start line: `Build slice 3 of docs/specs/evidence-based-recommendations.md`, in a new session, once slice 2's PR has merged.
 
-Read: the spec, the plan above and `docs/evidence.md`.
+Read: the spec, the plan above, `.claude/skills/retro/SKILL.md` and `docs/retros/_template.md`.
 
 Lessons:
 
-- The spec and plan went in first, as #201: slice 1 alone is about 410 core lines, just over the target.
-- Slice 2 also updates `docs/evidence.md`, last section: say that the reviewer compares the default with the recommended row and reads repo sources, but can't open links.
-- `AGENTS.md` is at about 17,990 of 18,000 bytes and 199 lines. Slices 2 and 3 don't need to change it.
+- Text-only slices skip the `refactorer`. In `evidence.test.ts`, `item()` reads one numbered step and `flat()` ignores wrapping: reuse them for AC-7.
+- Two harness tests need the Node version in `.nvmrc`: with another major, `.claude/hooks/run.sh` refuses to run a hook.
+- `AGENTS.md` is at about 17,990 of 18,000 bytes and 199 lines. Slice 3 doesn't need to change it.
 - Ledger rows: commit `pending` first, then set the final status and the port PR number in a second commit on the same branch.

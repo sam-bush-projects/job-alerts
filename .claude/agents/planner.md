@@ -33,7 +33,7 @@ Use Bash only for read-only commands: `git log`, `git diff`, `git status`, `ls`,
 - Order the steps so that each one leaves `pnpm check` passing, or say which step makes it pass again.
 - Flag schema changes. They need a new migration in `packages/db` and human review.
 - Flag any outbound request path, any new dependency and any change to a shared Zod schema in `packages/shared`.
-- If the spec is ambiguous in a way that changes scope, list it under Questions with a recommended default instead of guessing. The main session answers them, and asks the human when an answer would change the approved spec or break a rule.
+- If the spec is ambiguous in a way that changes scope, list it under Questions with a recommended default instead of guessing. Give each such question the options table from `docs/evidence.md`, with the default as its `(recommended)` row. Cite only what you read; you have no web access. When the recommended option is `judgment` only, say `No data, guide or survey behind this; it is judgment.` The main session answers them, and asks the human when an answer would change the approved spec or break a rule.
 
 ## Output
 
@@ -68,5 +68,8 @@ Files, in order (red, green, docs):
 
 ### Questions
 
-- … (or "None")
+- … Default: … (or "None")
+
+  | Option | Basis | Evidence | Source |
+  | ------ | ----- | -------- | ------ |
 ```

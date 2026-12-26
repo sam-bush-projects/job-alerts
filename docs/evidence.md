@@ -49,6 +49,6 @@ Each open question in a spec is a bullet at the start of a line, then a table wi
 - Each label is known and has its source. With several dates, the oldest counts; dates inside links or code don't.
 - No `trend` source is too old.
 
-It does not load links, read the sources or compare the bullet's default with the recommended row. Open each link yourself before you cite it.
+It does not load links, read the sources or compare the bullet's default with the recommended row. The reviewer compares the default with the recommended row and reads repo sources, but can't open links. Open each link yourself before you cite it.
 
 Specs older than the check are exempt by name (`LEGACY_NO_EVIDENCE`).
