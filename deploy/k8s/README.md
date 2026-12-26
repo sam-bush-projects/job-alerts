@@ -434,7 +434,7 @@ Do all steps before the pull request that adds the Tailscale OIDC login merges. 
    kubectl apply -f deploy/k8s/namespace.yaml -f deploy/k8s/deployer.yaml
    ```
 
-2. Build a kubeconfig from the token Secret. The heredoc keeps the token off every command line. Don't use `kubectl create token`, because that token expires.
+2. Build a kubeconfig from the token Secret. It uses the API server's address, because `k8s.samuelbush.me` is only in the home network's DNS and GitHub's runner can't look it up. `tls-server-name` keeps the certificate check on that name. The heredoc keeps the token off every command line. Don't use `kubectl create token`, because that token expires.
 
    ```bash
    (
@@ -447,7 +447,8 @@ Do all steps before the pull request that adds the Tailscale OIDC login merges. 
    clusters:
      - name: job-alerts
        cluster:
-         server: https://k8s.samuelbush.me:6443
+         server: https://192.168.86.200:6443
+         tls-server-name: k8s.samuelbush.me
          certificate-authority-data: ${ca:?}
    users:
      - name: job-alerts-deployer
@@ -464,7 +465,7 @@ Do all steps before the pull request that adds the Tailscale OIDC login merges. 
    )
    ```
 
-3. Check it. The first command prints one `(server dry run)` line per object and changes nothing. `Forbidden` means that an object doesn't exist on the cluster yet, or that `deployer.yaml` doesn't name it. The other two print `no`. If the node can't reach `k8s.samuelbush.me`, run these on a machine in the tailnet, with the file and this checkout.
+3. Check it. The first command prints one `(server dry run)` line per object and changes nothing. `Forbidden` means that an object doesn't exist on the cluster yet, or that `deployer.yaml` doesn't name it. The other two print `no`. If the node can't reach `192.168.86.200`, run these on a machine in the tailnet, with the file and this checkout.
 
    ```bash
    kubectl --kubeconfig ~/job-alerts-ci.kubeconfig apply -k deploy/k8s --dry-run=server
@@ -483,7 +484,7 @@ Do all steps before the pull request that adds the Tailscale OIDC login merges. 
 
    Choose **Generate credential**. The client ID and audience it shows are not secrets: they stand in the `deploy` job in `images.yml`, so a new identity needs a pull request. This repository needs its own identity, not Portfolio's. The tag and its access to the API server exist already, from Portfolio.
 
-   If a deploy fails at the Tailscale step because the subject doesn't match, change the subject to GitHub's older format, `repo:sam-bush-projects/job-alerts:environment:production`, and re-run the failed job. A re-run of a commit from before this login uses that commit's workflow, so it always fails there.
+   If `tailscale up` fails with `creating authkey: Status: 404`, the identity has the wrong scope: it must list `auth_keys`, not `oauth_keys`. If a deploy fails at the Tailscale step because the subject doesn't match, change the subject to GitHub's older format, `repo:sam-bush-projects/job-alerts:environment:production`, and re-run the failed job. A re-run of a commit from before this login uses that commit's workflow, so it always fails there.
 
 5. Create the GitHub environment `production`, as Sam. Agents never do this step: `guard-merge` denies it. Create the environment first and add the secret last.
 
