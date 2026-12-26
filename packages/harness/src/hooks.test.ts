@@ -691,6 +691,8 @@ describe('auto-deploy', () => {
   it.each([
     `gh api -X POST ${PENDING} -f state=approved`,
     `gh api -XPOST ${PENDING}`,
+    `gh api -iXPOST ${PENDING}`,
+    `gh api -iX PUT ${ENV}`,
     `gh api ${PENDING} --method=POST`,
     `gh api ${PENDING} -F 'environment_ids[]=1' -f state=approved`,
     `gh api ${PENDING} --input body.json`,

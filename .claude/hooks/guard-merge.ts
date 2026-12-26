@@ -338,6 +338,8 @@ function ghReasonFor(pos: string[], args: string[]): string | undefined {
   )
     return envIsProduction(args) ? DEPLOY_DENY_REASON : undefined;
   if (pos[0] === 'api') {
+    // `-i` takes no value, so gh reads `-iX PUT` as `-i -X PUT`.
+    args = args.map((a) => a.replace(/^-i+(?=[a-zA-Z])/, '-'));
     const paths = positionals(args, (f) => GH_API_VALUE_FLAGS.has(f)).slice(1);
     // Any method on `ccr/auto_merge`: taking a PR out of the queue (`DELETE`) is a human step too.
     if (
