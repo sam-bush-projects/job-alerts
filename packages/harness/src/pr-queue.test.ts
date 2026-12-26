@@ -1,4 +1,4 @@
-/** Spec: docs/specs/agent-queue.md (AC-1 to AC-4). `gh` is a fake: no network. */
+/** Specs: docs/specs/agent-queue.md (AC-1 to AC-4), review-verdicts.md (AC-14). `gh` is a fake. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +26,7 @@ function readyPr() {
       ...{ number: 7, node_id: 'PR_node7', state: 'open', draft: false },
       mergeable: true as boolean | null,
       auto_merge: null as object | null,
+      user: { login: 'sbush92' },
       head: { sha: SHA, repo: repo as typeof repo | null },
       base: { ref: 'main', repo },
     },
@@ -46,7 +47,11 @@ function readyPr() {
       { type: 'copilot_code_review', parameters: { review_on_push: false } },
       { type: 'merge_queue', parameters: { merge_method: 'SQUASH' } },
     ] as { type: string; parameters?: object }[],
-    runs: [...required.map((name, i) => check(i + 1, name)), check(5, 'CodeQL', 'success', CODEQL)],
+    runs: [
+      ...required.map((name, i) => check(i + 1, name)),
+      check(5, 'CodeQL', 'success', CODEQL),
+      ...[check(6, 'review'), check(7, 'review-verdicts')],
+    ],
     statuses: [] as { context: string; state: string }[],
     /** Items `total_count` reports beyond those listed. */
     unlisted: { runs: 0, statuses: 0 },
@@ -421,4 +426,52 @@ describe('agent-queue', () => {
       expect(r.calls).toBe(0);
     },
   );
+});
+
+describe('review-verdicts', () => {
+  const names = ['review', 'review-verdicts'] as const;
+  const howToStart = { review: /draft.*ready/i, 'review-verdicts': /edit.*description/i };
+  /** Swaps the named check's runs for `more`. */
+  const only =
+    (name: string, ...more: Data['runs']): Edit =>
+    (d) => {
+      without(name)(d);
+      runs(...more)(d);
+    };
+  const run = (id: number, name: string, conclusion: string | null) => check(id, name, conclusion);
+
+  describe.each(names)('the %s check', (name) => {
+    const skipped = run(21, name, 'skipped');
+
+    it.each<[string, Data['runs']]>([
+      ['no run', []],
+      ['only skipped runs', [run(20, name, 'skipped'), skipped]],
+      ['only a success from another app', [check(20, name, 'success', 9)]],
+    ])('AC-14: refuses %s and says how to start one', async (_name, more) => {
+      const r = await queue(only(name, ...more));
+      expectRefused(r, new RegExp(`"${name}"`));
+      expect(r.stdout).toMatch(howToStart[name]);
+    });
+
+    it.each<[string, Data['runs']]>([
+      ['a red run with a newer skipped one', [run(20, name, 'failure'), skipped]],
+      ['an unfinished run with a newer skipped one', [run(20, name, null), skipped]],
+      ['a neutral run', [run(20, name, 'neutral')]],
+    ])('AC-14: refuses %s with one line', async (_name, more) => {
+      expectRefused(await queue(only(name, ...more)), new RegExp(`"${name}"`));
+    });
+
+    it('AC-14: queues on a success with a newer skipped run', async () => {
+      expectQueued(await queue(only(name, run(20, name, 'success'), skipped)));
+    });
+  });
+
+  it('AC-14: queues a Dependabot PR that has neither run', async () => {
+    expectQueued(
+      await queue((d) => {
+        d.pr.user.login = 'dependabot[bot]';
+        for (const name of names) without(name)(d);
+      }),
+    );
+  });
 });
