@@ -394,7 +394,8 @@ describe('watch-check', () => {
       expect(state().postings).toEqual([]);
       expect(watchState()).toMatchObject({
         baselinedAt: null,
-        consecutiveFailures: 1,
+        status: 'unsupported',
+        consecutiveFailures: 0,
         lastError: message,
         lastSucceededAt: null,
         lastPostingCount: null,
@@ -780,6 +781,143 @@ describe('watch-check', () => {
       await expect(processWatchCheck({ watchId: WATCH_ID }, deps)).resolves.toBeUndefined();
       expect(fetchPage).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('unsupported-sites', () => {
+  const UNSUPPORTED = 'no schema.org JobPosting and no CSS rule for careers.example.com';
+
+  const notExtracted =
+    (
+      reason: 'unsupported-page' | 'layout-changed' | 'extraction-error',
+      message = UNSUPPORTED,
+    ): ((page: Page) => ExtractResult) =>
+    () => ({ ok: false, reason, message });
+
+  /** A watch whose first check found a page on a site we don't know. */
+  const unsupported = (values: Partial<WatchForCheck> = {}) =>
+    fresh({ status: 'unsupported', lastCheckedAt: T0, lastError: UNSUPPORTED, ...values });
+
+  it.each<[string, Partial<WatchForCheck>]>([
+    ['a new watch', {}],
+    [
+      'a failing watch with no baseline and 3 failures',
+      { status: 'failing', consecutiveFailures: 3, lastCheckedAt: T0, lastError: 'timeout' },
+    ],
+  ])(
+    'AC-2: %s that gets unsupported-page is unsupported with 0 failures, and stays so on the next check',
+    async (_, values) => {
+      const { run, state, watchState, sendQueued, emails } = setup(
+        fresh(values),
+        [fetched(JOBS), fetched(JOBS)],
+        { extract: notExtracted('unsupported-page') },
+      );
+
+      for (const at of [NOW, LATER]) {
+        await run(at);
+        await sendQueued();
+
+        expect(watchState()).toMatchObject({
+          status: 'unsupported',
+          consecutiveFailures: 0,
+          lastError: UNSUPPORTED,
+          lastCheckedAt: at,
+          lastSucceededAt: null,
+          baselinedAt: null,
+        });
+        expect(state().postings).toEqual([]);
+        expect(state().alerts).toEqual([]);
+        expect(emails).toHaveLength(0);
+      }
+    },
+  );
+
+  it('AC-3: a baselined ok watch that gets unsupported-page has 1 failure and stays ok', async () => {
+    const { run, watchState } = setup(baselined(), [fetched(JOBS)], {
+      postings: storedJobs(),
+      extract: notExtracted('unsupported-page'),
+    });
+
+    await run();
+
+    expect(watchState()).toMatchObject({ status: 'ok', consecutiveFailures: 1 });
+  });
+
+  it.each([
+    ['ok', 'layout-changed'],
+    ['ok', 'extraction-error'],
+    ['unsupported', 'layout-changed'],
+    ['unsupported', 'extraction-error'],
+  ] as const)(
+    'AC-3: an %s watch with no baseline that gets %s has 1 failure and is ok',
+    async (status, reason) => {
+      const watch = status === 'unsupported' ? unsupported() : fresh();
+      const { run, watchState } = setup(watch, [fetched(JOBS)], {
+        extract: notExtracted(reason, `check failed: ${reason}`),
+      });
+
+      await run();
+
+      expect(watchState()).toMatchObject({
+        status: 'ok',
+        consecutiveFailures: 1,
+        lastError: `check failed: ${reason}`,
+      });
+    },
+  );
+
+  it.each(['layout-changed', 'extraction-error'] as const)(
+    'AC-3: an unsupported watch with 2 failures that gets %s has 3 and is failing',
+    async (reason) => {
+      const { run, watchState } = setup(unsupported({ consecutiveFailures: 2 }), [fetched(JOBS)], {
+        extract: notExtracted(reason),
+      });
+
+      await run();
+
+      expect(watchState()).toMatchObject({ status: 'failing', consecutiveFailures: 3 });
+    },
+  );
+
+  /** A new watch after its first check, on a page the extractor doesn't know. */
+  async function afterUnsupportedCheck(later: FetchResult[]) {
+    let known = false;
+    const check = setup(fresh(), [fetched(JOBS), ...later], {
+      extract: (page) => (known ? extract(page) : notExtracted('unsupported-page')(page)),
+    });
+    await check.run();
+    expect(check.watchState().status).toBe('unsupported');
+    /** From now on the real extractor reads the page. */
+    const support = () => {
+      known = true;
+    };
+    return { ...check, support };
+  }
+
+  it('AC-4: when a later check of an unsupported watch extracts 3 postings, that check is the baseline and sends 0 emails', async () => {
+    const { run, support, state, watchState, sendQueued, emails } = await afterUnsupportedCheck([
+      fetched(JOBS),
+    ]);
+    support();
+
+    await run(LATER);
+    await sendQueued();
+
+    expect(watchState()).toMatchObject({ status: 'ok', lastError: null, baselinedAt: LATER });
+    expect(state().postings).toHaveLength(3);
+    expect(state().alerts).toEqual([]);
+    expect(emails).toHaveLength(0);
+  });
+
+  it('AC-4: an unsupported watch stays unsupported after 2 failed fetches and is failing after the 3rd', async () => {
+    const { run, watchState } = await afterUnsupportedCheck([failed(), failed(), failed()]);
+
+    await run(LATER);
+    expect(watchState()).toMatchObject({ status: 'unsupported', consecutiveFailures: 1 });
+    await run(LATER);
+    expect(watchState()).toMatchObject({ status: 'unsupported', consecutiveFailures: 2 });
+    await run(LATER);
+    expect(watchState()).toMatchObject({ status: 'failing', consecutiveFailures: 3 });
   });
 });
 

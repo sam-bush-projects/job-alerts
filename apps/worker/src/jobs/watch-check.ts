@@ -1,5 +1,5 @@
 import { findJobBoard, type WatchCheckPayload } from '@job-alerts/shared';
-import type { ExtractResult, Page } from '../extract/index.ts';
+import type { ExtractFailureReason, ExtractResult, Page } from '../extract/index.ts';
 import type { FetchPage, Validators } from '../fetch/types.ts';
 import type { MatchPosting } from '../match/types.ts';
 import type { Logger } from '../registry.ts';
@@ -54,9 +54,9 @@ async function checkWatch(
 
   const now = clock();
   const health = (outcome: CheckOutcome): WatchHealth => nextHealth(watch, outcome, now);
-  const fail = async (message: string) => {
+  const fail = async (message: string, reason?: ExtractFailureReason) => {
     logger.warn({ watchId, error: message }, 'watch-check: check failed');
-    await store.updateWatch(watchId, health({ kind: 'failed', message }));
+    await store.updateWatch(watchId, health({ kind: 'failed', message, reason }));
     return false;
   };
 
@@ -84,7 +84,7 @@ async function checkWatch(
     contentType: fetched.contentType,
   });
   // Validators are not saved, so the next check extracts the page again (Decision 9).
-  if (!extracted.ok) return fail(extracted.message);
+  if (!extracted.ok) return fail(extracted.message, extracted.reason);
 
   const { postings } = extracted;
   const update = health({ kind: 'extracted', postingCount: postings.length });

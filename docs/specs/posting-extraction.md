@@ -50,10 +50,10 @@ extract(page: { body: string; url: string; contentType: string; requestedUrl?: s
 
 type ExtractResult =
   | { ok: true; strategy: 'json-feed' | 'schema-org' | 'css-selectors'; postings: Posting[] }
-  | { ok: false; reason: 'unsupported-page' | 'layout-changed'; message: string };
+  | { ok: false; reason: 'unsupported-page' | 'layout-changed' | 'extraction-error'; message: string };
 ```
 
-`extract` is synchronous, pure and deterministic: the same input always gives the same output. It never throws for bad page content; it returns `ok: false` instead.
+`extract` is synchronous, pure and deterministic: the same input always gives the same output. It never throws for bad page content; it returns `ok: false` instead. If its own code throws, the reason is `extraction-error` (`unsupported-sites`).
 
 ### Strategy order
 
@@ -124,7 +124,7 @@ Test file: `packages/shared/src/posting.test.ts` (table-driven).
 Resolved with the product owner on 2026-12-09.
 
 1. **CSS-selector rules live in code:** a typed array in `apps/worker/src/extract/rules.ts`, one entry per site, matched by exact hostname, added through `add-extractor`. No per-watch selector column and no migration.
-2. **`ok: false` is a failed check in `watch-check`,** like a fetch failure: `consecutiveFailures` + 1, `lastError` set to the `message`, no posting changes, 0 emails, `failing` after 3. Added to `watch-check` as AC-27.
+2. **`ok: false` is a failed check in `watch-check`,** like a fetch failure: `consecutiveFailures` + 1, `lastError` set to the `message`, no posting changes, 0 emails, `failing` after 3. Added to `watch-check` as AC-27. Exception: `unsupported-page` on a watch with no baseline isn't a failed check (`unsupported-sites`).
 3. **The key is the normalised URL.** A rule may list extra query parameters to drop, for a site that puts a session ID or a changing parameter in its job links.
 4. **schema.org JSON-LD is MVP,** as the plan's MVP phase scope says.
 5. **`cheerio` is added to `apps/worker`** as the HTML parser for both strategies.

@@ -43,7 +43,7 @@ export type WatchPatch = z.infer<typeof watchPatchSchema>;
 
 /** How the last checks went (watch-dashboard). `lastError` is internal and never included. */
 export const watchHealthSchema = z.object({
-  status: z.enum(['ok', 'failing', 'empty']),
+  status: z.enum(['ok', 'failing', 'empty', 'unsupported']),
   consecutiveFailures: z.number().int().min(0),
   lastCheckedAt: z.iso.datetime().nullable(),
   lastSucceededAt: z.iso.datetime().nullable(),
