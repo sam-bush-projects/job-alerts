@@ -80,3 +80,4 @@ Since: 2026-12-13
 | #96         | adapted | #165 | `review-verdicts` slice 3. Runs on every PR; rules in the prompt; `pr:queue` too. |
 | #99         | adapted | #164 | `approval-rules` slice 1. The own-limits stop stays; queueing was already here.   |
 | #100        | adapted | #156 | The `refactorer` here already read uncommitted work from the merge base.          |
+| #101        | adapted | #175 | `review-assignment` slice 2. No last item, so nothing is ticked when queueing.    |

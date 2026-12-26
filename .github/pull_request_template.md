@@ -40,7 +40,7 @@ None
 
 ## Reviewer checklist
 
-<!-- For the human reviewer. Agents leave these unticked. -->
+<!-- The agent that opens the PR ticks each item it has checked itself, and leaves the rest empty with a short reason on the same line (`open-pr` step 3). For the human reviewer too. -->
 
 - [ ] Commits are signed (GitHub shows Verified).
 - [ ] No secrets, credentials or `.env` files in the diff.
