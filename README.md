@@ -33,6 +33,7 @@ The first check for a watch records existing postings as a baseline and does not
 - Create, edit, pause, and delete watches
 - Career-page URL, include keywords, and exclude keywords
 - Baseline existing postings on the first fetch
+- Auto-detect and read Greenhouse, Lever, and Ashby feeds
 - Posting deduplication and keyword matching
 - Alert emails containing the job title, link, and matched keyword
 - Dashboard status including last checked and last change
@@ -40,7 +41,7 @@ The first check for a watch records existing postings as a baseline and does not
 
 ### Planned for v1
 
-- Auto-detect and read Greenhouse, Lever, Ashby, and Workable feeds
+- Find hiring-platform job lists embedded in company pages, and read Workable feeds
 - Read schema.org `JobPosting` markup
 - Use Playwright as a JavaScript-rendered-page fallback
 - Daily digest and per-watch frequencies
@@ -132,7 +133,7 @@ These controls reduce blocking risk, hosting cost, duplicate requests, and legal
 
 ## Project structure
 
-A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker runtime work; `apps/api` and `apps/web` are being built spec by spec.
+A pnpm monorepo. The harness, the packages, `apps/worker`, `apps/api` and `apps/web` work; features are added spec by spec.
 
 ```text
 apps/
@@ -329,7 +330,7 @@ You talk to Claude in plain English at the `>` prompt. It reads files, runs comm
 How this repository expects work to flow (details in [AGENTS.md](AGENTS.md)):
 
 1. **Spec first.** Every feature needs an approved spec in `docs/specs/`. Ask Claude to `/write-spec` for a new one; a human (you) reviews it and sets `status: approved`. For a rough idea, run `/grill-me` first.
-2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, and reviews its own diff. You approve the plan before it builds.
+2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer, refactorer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, cleans it up, and reviews its own diff. You approve the plan before it builds.
 3. **Open a pull request** with `/open-pr`. CI runs the checks, an AI reviewer posts a comment, and Claude adds its own PR to the merge queue once its checks pass. Changes to its own limits wait for you. Claude never merges directly.
 
 Other skills: `/add-migration` (database schema changes), `/add-extractor` (career-page parsers), `/retro` (the weekly retro).
@@ -397,17 +398,17 @@ The repository follows a specs-first workflow:
 6. CI and reviewer agents verify the change.
 7. A human approves every spec, reads every migration, and queues changes to the agents' own limits.
 
-Planned agent roles include a planner, implementer, reviewer, and test writer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
+Planned agent roles include a planner, test writer, implementer, refactorer, and reviewer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
 
 ## Roadmap
 
-| Phase                        | Scope                                                                             | Exit gate                                                           |
-| ---------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Foundations and harness      | Monorepo, CI, local Docker setup, database schema, saved career-page fixtures     | An agent opens passing CI without human edits                       |
-| MVP: core loop               | Magic-link sign-in, watch management, fetchers, extraction, diff, matching, email | First live alert, then five users watching twenty pages             |
-| v1: coverage and reliability | Platform feeds, Playwright fallback, health alerts, digest, filters               | Two clean weeks with at least 90% detection and under 1% duplicates |
-| Mobile and polish            | PWA, onboarding, accessibility, performance, privacy and unsubscribe audit        | Launch checklist complete                                           |
-| Later                        | LLM extraction, browser extension, resume scoring                                 | Prioritize from beta usage                                          |
+| Phase                        | Scope                                                                                             | Exit gate                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Foundations and harness      | Monorepo, CI, local Docker setup, database schema, saved career-page fixtures                     | An agent opens passing CI without human edits                       |
+| MVP: core loop               | Magic-link sign-in, watch management, fetchers, extraction, platform feeds, diff, matching, email | First live alert, then five users watching twenty pages             |
+| v1: coverage and reliability | Embedded platform lists, Playwright fallback, health alerts, digest, filters                      | Two clean weeks with at least 90% detection and under 1% duplicates |
+| Mobile and polish            | PWA, onboarding, accessibility, performance, privacy and unsubscribe audit                        | Launch checklist complete                                           |
+| Later                        | LLM extraction, browser extension, resume scoring                                                 | Prioritize from beta usage                                          |
 
 ## Risks
 

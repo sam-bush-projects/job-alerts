@@ -85,7 +85,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`approval-rules`](approval-rules.md) | Foundations | harness | draft |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved (slice 1 of 5 done) |
-| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (slices 1, 2, 4 and 5 of 5 done) |
+| [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | approved (AC-10 pending after merge) |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
@@ -101,9 +101,11 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`monorepo-bootstrap`](monorepo-bootstrap.md) | Foundations | shared, db, worker | implemented |
 | [`network-policies`](network-policies.md) | MVP | harness | implemented |
 | [`page-fetching`](page-fetching.md) | MVP | worker, db | implemented |
+| [`platform-feeds`](platform-feeds.md) | MVP | shared, worker, api, web | approved |
 | [`posting-extraction`](posting-extraction.md) | MVP | worker, shared | implemented |
 | [`pr-loop`](pr-loop.md) | Foundations | harness | implemented |
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
+| [`refactor-step`](refactor-step.md) | Foundations | harness | approved (AC-4 pending after merge) |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
@@ -113,8 +115,9 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`subagents`](subagents.md) | Foundations | harness | implemented |
 | [`template-sync`](template-sync.md) | Foundations | harness | implemented |
 | [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
+| [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | approved |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
-| [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | approved (slice 6 of 6 done; AC-23 pending) |
+| [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |
 | [`watch-management`](watch-management.md) | MVP | api, worker, shared | approved (AC-1 to AC-22, AC-24 done; wired with auth-magic-link; AC-23 manual) |
 | [`worker-egress`](worker-egress.md) | MVP | worker, harness | implemented |

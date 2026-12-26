@@ -22,12 +22,12 @@ function toRegExp(glob: string): RegExp {
 }
 
 /**
- * Markdown and tests, where /security-review reports nothing. GitHub and Claude Code run a file
- * under `.github/` or `.claude/` whatever its name, so test-like names there count.
+ * Markdown and test source files, where /security-review reports nothing. GitHub and Claude Code
+ * run a file under `.github/` or `.claude/` whatever its name, so test-like names there count.
  */
 function isExempt(path: string): boolean {
   if (path.endsWith('.md')) return true;
-  return !/^\.(github|claude)\//.test(path) && /\.(test|spec)\.[^/]*$/.test(path);
+  return !/^\.(github|claude)\//.test(path) && /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
 }
 
 /** The repo-relative, `/`-separated paths that need a security review, in the order given. */

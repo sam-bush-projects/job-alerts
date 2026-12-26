@@ -6,7 +6,7 @@ Product and technical source of truth: `job-notification-app-project-plan.md`. B
 
 ## Status
 
-Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker` and `apps/api` work. `apps/web` is being built (`docs/specs/watch-dashboard.md`). `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
@@ -32,7 +32,7 @@ pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
 
-Run the narrowest check first, then `pnpm check`, which the pre-commit hook and CI both run. Don't bypass the hook with `--no-verify`. A new package needs a `package.json` named `@job-alerts/<name>`, a `tsconfig.json` extending `../../tsconfig.base.json`, and a `typecheck` script (`tsc -p tsconfig.json`). Its `*.test.ts` files are picked up automatically. Run `pnpm install` once after adding it.
+Run the narrowest check first, then `pnpm check`, which the pre-commit hook and CI both run. Don't bypass the hook with `--no-verify`. A new package needs a `package.json` named `@job-alerts/<name>`, a `tsconfig.json` extending `../../tsconfig.base.json`, and a `typecheck` script (`tsc -p tsconfig.json`). Its `*.test.ts` files are picked up automatically. Run `pnpm install` after.
 
 ## Architecture map
 
@@ -75,7 +75,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 - **One worktree per session:** each session works in its own git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
 - **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
-- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over adding dependencies.
+- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
@@ -83,14 +83,15 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 
 ## Subagents
 
-Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is approved once, then steps 2 to 5 run per slice, one slice per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
-1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
+1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves it.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
-3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
-4. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). Don't pass a summary, the plan or your reasoning; it reads the diff itself.
+3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes, never edits tests, fixtures or criteria, and reports a test it thinks is wrong.
+4. **`refactorer`**: give it the spec path, slice and base ref, no plan. It cleans up the slice's source, never tests. If it fails, undo and go on.
+5. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). No summary, plan or reasoning; it reads the diff itself.
 
-The plan is approved once. Steps 2 to 4 then run once per slice, one slice per session (see Sessions), through the `implement-spec` skill. Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. After 2 review rounds that still have blocking findings, stop and ask a human.
+Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. Blocking findings left after 2 review rounds: ask a human.
 
 ## Sessions
 
@@ -106,7 +107,7 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions.
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, reviewer 50.
+Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, refactorer 40, reviewer 50. At its cap, output is partial: stop, report and ask (`refactorer`: undo, go on).
 
 | Limit                          | Where                                    | Value               |
 | ------------------------------ | ---------------------------------------- | ------------------- |
@@ -119,8 +120,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Core lines per slice, hard cap | `packages/harness/src/slice-size.ts`     | 600                 |
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
-
-When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
+| Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
 
 ## Guardrails
 
@@ -152,8 +152,7 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 - `write-spec` drafts a spec for a human to approve; `implement-spec` builds one slice per session; `add-migration` and `add-extractor` cover schema changes and career pages (`add-extractor` waits for `posting-extraction`).
 - `open-pr`: opens the PR, reports its CI state without waiting, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
-- `retro`: the weekly retro (Learning loop).
-- `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
+- `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
 
 ## Learning loop
 
@@ -190,7 +189,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to 
 
 Explain what behaviour changed and why, with test evidence and migration details. The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
 
-The loop: the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e` and `integration`; the reviewer agent posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. A `queued` result may still be held by GitHub.
+The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. A `queued` result may still be held by GitHub.
 
 - No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody. Don't request the other maintainers.
 - Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).
