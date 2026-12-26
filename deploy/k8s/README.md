@@ -241,7 +241,7 @@ Do these steps before your next [deploy](#deploy-a-version), which includes the 
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
    ```
 
-   Then remove it from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policy back. That pull request must also take the policy's name out of `deployer.yaml` and change the tests that expect it.
+   Then remove it from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, possibly after it has migrated and started the new version, and a run of `deploy.sh` by hand brings the policy back. That pull request must also take the policy's name out of `deployer.yaml` and change the tests that expect it.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
@@ -306,7 +306,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
-   Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policies back. That pull request must also take the policies' names out of `deployer.yaml` and change the tests that expect them.
+   Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, possibly after it has migrated and started the new version, and a run of `deploy.sh` by hand brings the policies back. That pull request must also take the policies' names out of `deployer.yaml` and change the tests that expect them.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 
@@ -384,7 +384,7 @@ To leave the cluster as it is, choose **Reject** instead. A deploy that isn't ap
 
 The job runs `deploy/k8s/deploy.sh`. It runs the migration Job and applies the Kustomization with the images of that commit, then waits for the rollouts and `/healthz`. It exits 1 at the first failure.
 
-You can also run the script yourself, on the control node, in a clean checkout with full history (not a shallow clone):
+You can also run the script yourself, but not while a `deploy` job runs, because nothing keeps the two apart. On the control node, in a clean checkout with full history (not a shallow clone):
 
 1. Get the newest `main`, and wait until its images are published:
 
