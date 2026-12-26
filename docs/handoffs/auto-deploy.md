@@ -39,32 +39,33 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 2. `images.yml`: the concurrency groups and the `deploy` job. Tailscale action v4.4.0 is commit `064b10558093f38325e838ddea35486bdc6b1d5c`; inputs `oauth-client-id`, `audience`, `tags` (OIDC since 2026-12-26, asked by Sam; first built with an OAuth client secret).
 3. The runbook (approve, emergency undo, policy undo) and every other text the spec's Scope lists.
 
-### Slice 4 (AC-4, AC-6, AC-7, AC-8)
+### Slice 4 (AC-6, AC-7)
 
-Detailed 2026-12-26, before the build. Files in order:
+Detailed 2026-12-26, before the build. First planned together with slice 6, and split because it passed 400 lines.
 
-1. `auto-deploy.test.ts` (red). Keep the additions small: about 200 lines, with tables.
-   - **Clock.** `deploy.sh` reads the time only from `date +%s`. A `date` stand-in prints a number kept in `$STATE/clock`, which `sleep N` advances by N, and which a slow call advances by its own length (an option: label → seconds). It records no call. `curl` hangs advance at most its `--max-time`. So every limit is tested without real waiting.
-   - **Poll.** `migrationWait` becomes the `get job` call after `create`: `-o jsonpath={.status.conditions[?(@.status=="True")].type}`. The stand-in answers with the types separated by spaces: empty while running, `SuccessCriteriaMet Complete`, or `FailureTarget Failed`.
-   - AC-4: a failed Job is seen at the first check after it fails (5 seconds at most), a Job that never completes stops at 270 seconds, an old Job that isn't gone, rollouts that pass 300 seconds together (each `--timeout` is what is left of one budget, never `0s`, which means no limit to kubectl), and a hanging `/healthz` that stops at 60 seconds in total.
-   - AC-6 and AC-7: `.github/scripts/deploy-needed.sh` in a temp SHA-256 repo with a `gh` stand-in that answers `repos/<repo>/deployments?environment=production…` and `repos/<repo>/deployments/<id>/statuses…` with GitHub's JSON (real `jq`). The answer is `needed=true` or `needed=false` in `$GITHUB_OUTPUT`; the script exits 0 in every case. The lists come in any order: the script takes the newest by `created_at`, then `id`.
-   - The counted paths are compared with the `Dockerfile`'s `COPY` sources and with the apps in the Kustomization. The `evaluate` helper learns `needs.changed.outputs.needed`.
-   - AC-8: a text check of the runbook section, and the row in `docs/setup.md`.
-2. `.github/scripts/deploy-needed.sh` (new, executable). Env: `GH_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_OUTPUT`; the commit is `HEAD`. It counts commits with `git log --full-history <deployed>..HEAD -- <paths>`, so a change and its revert both count. Any error means `needed=true`.
-3. `images.yml`: job `changed` (push to `main` only, `contents: read`, `deployments: read`, `fetch-depth: 0`, output `needed`). `deploy` needs `[changed, publish]` and runs unless `needed` is `'false'`.
-4. `deploy.sh`: polling, one rollout budget, the `/healthz` limit. `jobs/migrate.yaml`: `activeDeadlineSeconds: 300`.
-5. The runbook ("Deploy a version", and a new section for AC-8), `docs/setup.md`, `docs/specs/README.md`, `packages/harness/AGENTS.md`, this file.
-
-A failed read while polling stops the deploy, like every other failed call. The deploy job's own limit of 15 minutes covers 60 + 270 + 300 + 60 seconds and the setup.
+1. `auto-deploy.test.ts` (red): `.github/scripts/deploy-needed.sh` in a temp SHA-256 repo with a `gh` stand-in that answers with GitHub's JSON (real `jq`). The answer is `needed=true` or `needed=false` in `$GITHUB_OUTPUT`; the script exits 0 in every case. The counted paths are compared with the `Dockerfile`'s `COPY` sources and the apps in the Kustomization.
+2. `deploy-needed.sh` (new, executable). It takes the newest deployment by `created_at`, then `id`, and counts commits with `git log --full-history <deployed>..HEAD -- <paths>`, so a change and its revert both count. Any error means `needed=true`, because a failed `changed` job would skip `deploy`.
+3. `images.yml`: job `changed` (push to `main` only). `deploy` needs `[changed, publish]` and runs unless `needed` is `'false'`.
+4. The runbook ("Deploy a version"), `docs/specs/README.md`, `packages/harness/AGENTS.md`, this file.
 
 ### Slice 5 (AC-9, AC-10)
 
 Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam supplies it without passwords.
 
+### Slice 6 (AC-4, AC-8)
+
+Built with slice 4 and reviewed once with no blocking finding, but not merged: the patch is `auto-deploy/slice-6.patch` in the project files. Apply it to `main` with `git apply --3way`, then run the checks, `reviewer` and /security-review again.
+
+- **Clock.** `deploy.sh` reads the time only from `date +%s`. In the tests, a `date` stand-in prints a number that `sleep` and slow calls advance, so every limit is tested without real waiting.
+- **Migration.** Polled every 5 seconds with `kubectl get job`, up to 270 seconds. A failed read stops the deploy, like every other failed call. `jobs/migrate.yaml` gets `activeDeadlineSeconds: 300`.
+- **Rollouts** share one budget of 300 seconds, never `0s`, which kubectl reads as no limit. **`/healthz`** stops at 60 seconds in total; 12 hanging tries take 115 seconds now.
+- **AC-8:** a runbook section, and a row in `docs/setup.md`.
+- One nit from the review is open: the last `/healthz` try can start at 55 seconds, although the message says 60.
+
 ### Risks
 
 - The tests use stand-ins, so Sam's first run of `deploy.sh` on the control node is the first real proof. (Done 2026-12-26: it deployed 6bda464, with his own cluster access, not the limited CI access.)
-- Until slice 4, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
+- Until slice 6, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
 - If slice 3 merges before the human setup, GitHub creates `production` without a reviewer.
 - Every slice changes `packages/harness/`, so the agent can't queue its PR unless Sam asks.
 
@@ -77,16 +78,17 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
 | 4   | in review   | claude/project-thread-njuzlo |     |
 | 5   | not started |                              |     |
+| 6   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/auto-deploy.md`, in a new session, after slice 4's pull request has merged. It needs from Sam: the Postgres and Redis manifests on the control node, without passwords, and a yes to correcting one line of `network-policies` in the same pull request.
+Start line: `Build slice 6 of docs/specs/auto-deploy.md`, in a new session, after slice 4's pull request has merged. Its code exists as a patch (see Plan). Slice 5 comes after it, and needs Sam's yes to correcting one line of `network-policies` in the same pull request.
 
-What is left of AC-5 is in the spec's Results. AC-8 is a live check, in the runbook's "Check: a broken worker keeps the old one running".
+What is left of AC-5 is in the spec's Results.
 
-Read: the spec, this file, `deploy/k8s/worker-egress.yaml`, `deploy/k8s/network-policies.yaml` and `packages/harness/src/auto-deploy.test.ts`.
+Read: the spec, this file, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 
 Lessons:
 
@@ -105,6 +107,5 @@ Lessons:
 - The Tailscale identity needs the scope `auth_keys`. With `oauth_keys` the login works, but `tailscale up` fails with `404 not found`.
 - Cloudflare's Bot Fight Mode blocked the runner's `/healthz` check, so run 51998765290 was red although the new version ran. It is off for the zone now, and WAF rules can't skip it on the free plan.
 - `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
-- The time in `deploy.sh` comes only from `date +%s`, so the tests pass every limit on a stand-in clock, without waiting.
 - A deployment that a newer one replaces while it waits ends as `error` on GitHub, and a new one can have no status for a moment (read from the API, 2026-12-26). `deploy-needed.sh` counts both as not succeeded.
 - If the `changed` job itself fails, for example at the checkout, `deploy` is skipped and the run is red. The commit has no deployment then, so the next merge still counts it.

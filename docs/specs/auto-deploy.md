@@ -104,15 +104,16 @@ Done by Sam after slice 2 merges and before the login with OIDC does. Slice 3 me
 
 ## Slices
 
-| #   | ACs                    | What ships                                                                                                                                    | Est. core lines |
-| --- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-3                   | Walking skeleton: a human deploys the checked-out commit with one command, `deploy.sh`, which migrates, rolls out and checks the new version. | 400             |
-| 2   | AC-2, AC-11            | The limited cluster access for CI, which nothing uses yet, and the guard that stops agents from approving a deploy.                           | 340             |
-| 3   | AC-1, AC-5             | After a merge to `main` and Sam's click, CI runs `deploy.sh`.                                                                                 | 300             |
-| 4   | AC-4, AC-6, AC-7, AC-8 | Merges that change nothing on the cluster don't ask for a click, and each failure has a time limit and a clear message.                       | 390             |
-| 5   | AC-9, AC-10            | The Postgres and Redis manifests in the repo, with their runbook section.                                                                     | 280             |
+| #   | ACs         | What ships                                                                                                                                    | Est. core lines |
+| --- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-3        | Walking skeleton: a human deploys the checked-out commit with one command, `deploy.sh`, which migrates, rolls out and checks the new version. | 400             |
+| 2   | AC-2, AC-11 | The limited cluster access for CI, which nothing uses yet, and the guard that stops agents from approving a deploy.                           | 340             |
+| 3   | AC-1, AC-5  | After a merge to `main` and Sam's click, CI runs `deploy.sh`.                                                                                 | 300             |
+| 4   | AC-6, AC-7  | Merges that change nothing on the cluster don't ask for a click.                                                                              | 370             |
+| 5   | AC-9, AC-10 | The Postgres and Redis manifests in the repo, with their runbook section.                                                                     | 280             |
+| 6   | AC-4, AC-8  | Each failure of a deploy has a time limit and a clear message.                                                                                | 250             |
 
-Size signs: slice 2 joins two things and changes files in two areas, because the guard must exist before the approval does. Slice 4 joins skipping and time limits, because each is small and both finish the same job; if it grows past 400 lines, AC-4 and AC-8 split off. Slices 1 and 3 correct the specs named in Scope, so `pnpm slice:size` exits 1. Sam approved that on 2026-12-25 with the plan, but not going over the 600-line cap. Slice 5 corrects one line of `network-policies`, so it needs the same approval. Until slice 4 merges, every merge asks for a click.
+Size signs: slice 2 joins two things and changes files in two areas, because the guard must exist before the approval does. Slice 6 split off from slice 4, which first joined skipping and time limits: together they came out at 579 lines, over the 400 at which this spec splits them. It doesn't need slice 5. Slices 1 and 3 correct the specs named in Scope, so `pnpm slice:size` exits 1. Sam approved that on 2026-12-25 with the plan, but not going over the 600-line cap. Slice 5 corrects one line of `network-policies`, so it needs the same approval. Until slice 4 merges, every merge asks for a click.
 
 ## Open questions
 
