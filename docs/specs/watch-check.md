@@ -47,7 +47,7 @@ The `send-alerts` job loads the watch's unsent alerts, sends **one** email listi
 
 Proposed data (final shape is set in `packages/db`):
 
-- **watch** (health columns added to the `monorepo-bootstrap` table): `status` (`ok` | `failing` | `empty`), `baselinedAt`, `lastCheckedAt` (last attempt), `lastSucceededAt` (last successful fetch, including not modified), `lastChangedAt` (new postings last found), `lastPostingCount` (null until the first successful extraction), `consecutiveFailures`, `lastError`
+- **watch** (health columns added to the `monorepo-bootstrap` table): `status` (`ok` | `failing` | `empty` | `unsupported`, see `unsupported-sites`), `baselinedAt`, `lastCheckedAt` (last attempt), `lastSucceededAt` (last successful fetch, including not modified), `lastChangedAt` (new postings last found), `lastPostingCount` (null until the first successful extraction), `consecutiveFailures`, `lastError`
 - **posting:** `watchId`, `key`, `title`, `url`, `firstSeenAt`, `lastSeenAt`, unique on (`watchId`, `key`)
 - **alert:** `watchId`, `postingKey`, `matchedKeywords`, `sentAt` (null = unsent, the outbox), unique on (`watchId`, `postingKey`)
 
@@ -85,7 +85,7 @@ Test file: `apps/worker/src/jobs/watch-check.test.ts`. Fetch, clock and email ar
 - **AC-14:** Given a watch with 2 consecutive failures, when the 3rd consecutive check fails, then `status` becomes `failing`. (Decision 2.)
 - **AC-15:** Given a `failing` watch, when a check succeeds, then `status` becomes `ok`, `consecutiveFailures` is reset to 0 and `lastError` is cleared.
 - **AC-16:** Given a baselined watch whose last successful check found at least 1 posting, when a check extracts **0** postings, then stored postings are kept, **0** emails are sent and `status` becomes `empty` (a suspected broken extractor, not "all jobs removed").
-- **AC-27:** Given any watch, when extraction returns `ok: false` (`unsupported-page` or `layout-changed`), then no postings change, **0** emails are sent, `consecutiveFailures` goes up by 1, `lastError` is set to the extraction `message`, `lastSucceededAt` is unchanged, and 3 consecutive failures set `status` to `failing`, as for a fetch failure. (Decision 9.)
+- **AC-27:** Given any watch, when extraction returns `ok: false` (`unsupported-page`, `layout-changed` or `extraction-error`), except `unsupported-page` on a watch with no baseline (`unsupported-sites`), then no postings change, **0** emails are sent, `consecutiveFailures` goes up by 1, `lastError` is set to the extraction `message`, `lastSucceededAt` is unchanged, and 3 consecutive failures set `status` to `failing`, as for a fetch failure; below 3, an `unsupported` watch goes back to `ok`. (Decision 9.)
 
 ### Disappeared postings
 
@@ -131,7 +131,7 @@ Resolved with the product owner on 2026-12-06, after planning surfaced them:
 
 Resolved with the product owner on 2026-12-09, from `posting-extraction`:
 
-9. **An extraction failure is a failed check.** When `extract` returns `ok: false`, the check counts as failed, exactly like a fetch failure (AC-13, AC-14, AC-27). Otherwise an unsupported page would baseline 0 postings and look healthy.
+9. **An extraction failure is a failed check.** When `extract` returns `ok: false`, the check counts as failed, exactly like a fetch failure (AC-13, AC-14, AC-27). Otherwise an unsupported page would baseline 0 postings and look healthy. `unsupported-sites` narrows this: `unsupported-page` on a watch with no baseline is not a failed check, and sets `status` to `unsupported`.
 
 ## Dependencies
 
