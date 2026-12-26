@@ -341,7 +341,7 @@ These are on purpose. Don't work around them; if one blocks real work, raise it 
 
 - Claude can't read or edit `.env` files (`.env.example` is fine). Keep secrets out of the repository and out of Claude's reach.
 - Claude's commands run in a sandbox: they can only write inside the repository and the temp folder, and only reach npm and GitHub. Anything else prompts you.
-- Claude can't merge pull requests, approve them, push to `main`, force-push, or add the `migration-reviewed` label. Those are human steps.
+- Claude can't merge pull requests, approve them, push to `main`, force-push, add the `migration-reviewed` label, approve a deployment, or change the `production` environment. Those are human steps.
 - Edits to `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.github/workflows/` and database migrations always ask you first.
 - Every Claude edit is formatted and typechecked automatically, and Claude runs `pnpm check` before it finishes.
 

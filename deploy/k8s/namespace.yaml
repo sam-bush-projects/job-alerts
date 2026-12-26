@@ -2,3 +2,6 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: job-alerts
+  labels:
+    # No pod may take over its node: CI can create Jobs here (deployer.yaml).
+    pod-security.kubernetes.io/enforce: baseline
