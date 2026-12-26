@@ -73,7 +73,7 @@ Reviewed by the building agent (Sam approves specs only, 2026-12-25). Tests firs
 | --- | --------- | ------------------------------ | ---- |
 | 1   | merged    | `claude/project-thread-7fcicn` | #149 |
 | 2   | merged    | `claude/project-thread-pvh916` | #153 |
-| 3   | in review | `claude/project-thread-tuh3ex` | #162 |
+| 3   | in review | `claude/project-thread-tuh3ex` |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

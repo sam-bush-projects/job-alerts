@@ -61,6 +61,7 @@ Purpose: take finished, approved-spec work to an open pull request with a review
 
 5. When the review comment is there (in a woken thread or a new session), read it with `gh pr view --comments`. Fix blocking findings as in "Fixing an open PR" below; the reviewer runs again when you mark the PR ready. Don't push for should-fix findings alone: add each one to the PR's Risks with a reason or a follow-up. The same 2 rounds limit applies; after that, stop and ask a human.
    - A `blocked` or `partial` CI review turns `review` red, and `pnpm pr:queue` refuses the PR.
+   - When the description named no valid spec, correct its `Spec:` line, then mark the PR draft and ready again once: editing the description doesn't start the review.
    - For a finding you think is wrong, say why under the PR's Risks and ask the human, who merges the PR or has it fixed; never start new reviews until one passes.
 6. Queue the PR with `pnpm pr:queue <n>` once every check has passed. A PR you opened in this session or thread needs no ask. Queue any other PR only when the human asked for that PR.
    - **After an autofix** (the last push is a merge commit by `claude[bot]`): before `pnpm pr:queue`, read its resolution with `git show --remerge-diff <sha>`, because no in-session review saw it.
