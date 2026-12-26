@@ -38,23 +38,22 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
 
 ## Slices
 
-| #   | State       | Branch                         | PR  |
-| --- | ----------- | ------------------------------ | --- |
-| 1   | merged      | `claude/project-thread-c21dse` | 202 |
-| 2   | in review   | `claude/project-thread-zzx85z` | 207 |
-| 3   | not started |                                |     |
+| #   | State     | Branch                         | PR  |
+| --- | --------- | ------------------------------ | --- |
+| 1   | merged    | `claude/project-thread-c21dse` | 202 |
+| 2   | merged    | `claude/project-thread-zzx85z` | 207 |
+| 3   | in review | `claude/project-thread-344g7f` | 211 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/evidence-based-recommendations.md`, in a new session, once slice 2's PR has merged.
-
-Read: the spec, the plan above, `.claude/skills/retro/SKILL.md` and `docs/retros/_template.md`.
+Start line: none. Every slice is built, no live procedure is left, and the spec is `implemented`.
 
 Lessons:
 
-- Text-only slices skip the `refactorer`. In `evidence.test.ts`, `item()` reads one numbered step and `flat()` ignores wrapping: reuse them for AC-7.
+- Text-only slices skip the `refactorer`. In `evidence.test.ts`, `item()` reads one numbered step and `flat()` ignores wrapping.
 - Two harness tests need the Node version in `.nvmrc`: with another major, `.claude/hooks/run.sh` refuses to run a hook.
-- `AGENTS.md` is at about 17,990 of 18,000 bytes and 199 lines. Slice 3 doesn't need to change it.
+- `AGENTS.md` is at about 17,990 of 18,000 bytes and 199 lines.
 - Ledger rows: commit `pending` first, then set the final status and the port PR number in a second commit on the same branch.
+- The next retro has nothing to compare: no retro up to W51 named a measure. It writes "None" and names the first ones.

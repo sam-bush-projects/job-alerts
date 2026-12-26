@@ -1,5 +1,5 @@
 /**
- * Spec: docs/specs/evidence-based-recommendations.md (slices 1 and 2: AC-1 to AC-6).
+ * Spec: docs/specs/evidence-based-recommendations.md (slices 1 to 3: AC-1 to AC-7).
  *
  * `src/specs.ts` exports `checkSpecEvidence(specsDir, agentsMd): string[]` and
  * `LEGACY_NO_EVIDENCE`.
@@ -78,6 +78,8 @@ const WRITE_SPEC = '.claude/skills/write-spec/SKILL.md';
 const IMPLEMENT_SPEC = '.claude/skills/implement-spec/SKILL.md';
 const PLANNER = '.claude/agents/planner.md';
 const REVIEWER = '.claude/agents/reviewer.md';
+const RETRO = '.claude/skills/retro/SKILL.md';
+const RETRO_TEMPLATE = 'docs/retros/_template.md';
 
 /** `part` says to show options in the table of docs/evidence.md. */
 function expectTheTable(part: string, where: string): void {
@@ -274,5 +276,47 @@ describe('evidence-based-recommendations', () => {
     expect(check, 'a trend past the Limits value').toContain('Trend source max age');
     expect(check, 'the default against the recommended row').toMatch(/\bdefault\b/i);
     expect(check).toContain('(recommended)');
+  });
+
+  it("AC-7: the retro template tables each lesson's retro:collect measure and this week's value", () => {
+    const changes = flat(specs.section(read(RETRO_TEMPLATE), 'Changes'));
+    expect(changes).toContain('| Lesson | Measure | This week |');
+    expect(changes, 'the measure is a collector column').toContain('retro:collect');
+    expect(changes, 'a lesson no column covers').toContain('no column measures this');
+  });
+
+  it('AC-7: the retro template’s Data compares each measure with the previous retro', () => {
+    const data = flat(specs.section(read(RETRO_TEMPLATE), 'Data'));
+    expect(data).toContain('| Lesson | Measure | Value then | Value now |');
+    const sentence = data
+      .split(/(?<=\.) /)
+      .find((text) => /\bcompare\b/i.test(text) && /\b(previous|last) retro\b/i.test(text));
+    expect(sentence, 'a Data sentence compares with the previous retro').toBeDefined();
+    expect(sentence).toMatch(/\beach measure\b/i);
+  });
+
+  it("AC-7: retro step 1 compares the previous retro's measures with this week's data", () => {
+    const step = item(RETRO, 'Steps', 1);
+    expect(step).toMatch(/\bcompare\b/i);
+    expect(step).toMatch(/\b(previous|last) retro\b/i);
+    expect(step).toMatch(/\bmeasure/i);
+    expect(step).toMatch(/\bthis week['’]s data\b/i);
+    expect(step, 'what to write when it named none').toContain('"None"');
+  });
+
+  it('AC-7: retro step 3 finds a root cause for a measure that did not improve', () => {
+    const step = item(RETRO, 'Steps', 3);
+    expect(step).toMatch(/\broot cause\b/i);
+    expect(step).toMatch(/\bmeasure\b[^.]*\b(did not|didn['’]t) improve\b/i);
+  });
+
+  it('AC-7: retro step 4 names the column each lesson should move, and its value this week', () => {
+    const step = item(RETRO, 'Steps', 4);
+    expect(step).toMatch(/\blesson/i);
+    expect(step).toContain('retro:collect');
+    expect(step).toMatch(/\bcolumn\b[^.]*\bshould move\b/i);
+    expect(step, 'a lesson no column covers').toContain('no column measures this');
+    expect(step).toMatch(/\bvalue this week\b|\bthis week['’]s value\b/i);
+    expect(step, 'weeks differ in PR count').toMatch(/\bnumber of PRs\b/i);
   });
 });
