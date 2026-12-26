@@ -63,7 +63,7 @@ Reviewed by the building agent (Sam approves specs only, 2026-12-25). Tests firs
 1. `.github/workflows/pr-review.yml`: an `id` on the Claude step, `--json-schema` in `claude_args`, the verdict rules under CI context, and a last step after "Require the review comment" that reads the verdict from `env` with inline `node -e`. Start from the template's `ai-review.yml` (#96). Keep `--allowedTools` and the turn limit: other tests pin them.
 2. `packages/harness/src/pr-queue.ts`: for `review` and `review-verdicts` from GitHub Actions (app 15368), drop skipped runs before the newest one is picked, and want a `success`. An unfinished or red run gives one line, not two. Skip the missing-run rule when `user.login` is `dependabot[bot]`. The fixtures of a ready PR in the existing tests need both runs.
 3. `open-pr` steps 5 and 6, "Fixing an open PR" (it says that old, skipped runs count as passed) and `.claude/rules/pr.md`. No step is renumbered.
-4. The AC-13 row in `docs/setup.md`, the #96 row in `docs/template-sync.md`, the spec index. `AGENTS.md` can't grow by a line.
+4. The AC-13 row in `docs/setup.md`, the spec index. The #96 row in `docs/template-sync.md` goes in the AC-13 PR, which knows this PR's number. `AGENTS.md` can't grow by a line.
 
 `pr-review.yml` and `pr-queue.ts` are on the sensitive list, so /security-review runs before the push.
 
