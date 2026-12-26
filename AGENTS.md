@@ -2,31 +2,32 @@
 
 Job-alerts: users add career-page URLs with include/exclude keywords; a worker polls the pages, extracts postings, and emails deduplicated alerts for new matching jobs. A dashboard shows watch status and health.
 
-Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Each package has its own `AGENTS.md`: read it before you edit that package.
+Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Read a package's own `AGENTS.md` before you edit it.
 
 ## Status
 
-Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. State of each feature: `docs/specs/README.md`. Commands marked _planned_ don't exist yet: if you need one, report it, never as passing.
 
 ## Commands
 
 Node 26 (from `.nvmrc`) and pnpm (pinned in `packageManager`).
 
 ```bash
-pnpm install  # install workspace, set up the pre-commit hook
+pnpm install  # install, set up the pre-commit hook
 pnpm check  # format, lint, typecheck, unit tests; each also runs alone, e.g. pnpm lint; pnpm format fixes formatting
-pnpm test  # Vitest unit + fixture tiers, all packages (no network)
+pnpm test  # unit + fixture tiers (no network)
 pnpm test:int  # Vitest *.int.test.ts against local Postgres + Redis
 pnpm exec vitest run <path>  # one test file; one package's script: pnpm --filter @job-alerts/<pkg> <script>
 docker compose up -d --wait  # local Postgres (host port 5433) + Redis (6379)
 pnpm db:generate  # create a migration from schema changes (no database needed); pnpm db:migrate applies them (local only)
-pnpm db:readonly-role  # create/update the SELECT-only Postgres role for the postgres MCP server (local only)
+pnpm db:readonly-role  # create/update the SELECT-only role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
-pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
-pnpm retro:collect --since YYYY-MM-DD  # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
+pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
+pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
+pnpm refactor:check --start | <tree>  # did a refactor touch tests?
 pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
 pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:api
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
@@ -75,7 +76,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 - **One worktree per session:** each session works in its own git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
 - **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
-- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
+- **Follow existing patterns.** Otherwise choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
@@ -124,7 +125,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 
 ## Guardrails
 
-Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before you change `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
+Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before changing `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
 
 - **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role` and `pnpm dev` run outside it.
 - **No production credentials** in the repo, a `.env` file or an agent's shell.
@@ -136,10 +137,10 @@ Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/sp
 
 ## Hooks
 
-Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each one covers: `.claude/rules/hooks.md`. Read it before you change a hook, or when one blocks something wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
+Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each covers: `.claude/rules/hooks.md`. Read it before changing a hook, or when one blocks wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
 
 - `guard-env.ts`: denies `.env` and `.env.*` files, except `.env.example`.
-- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, and adding the `migration-reviewed` label.
+- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, adding the `migration-reviewed` label, and deploy approvals or `production` changes.
 - `after-edit.ts`: formats the edited file and typechecks its package.
 - `review-record.ts`: records a passing `reviewer` report for the working tree.
 - `review-gate.ts`: denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. New content needs a new review. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`.
@@ -160,9 +161,9 @@ Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: we
 
 ## Connected tools
 
-MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to check facts instead of guessing. Setup is a human step: `docs/setup.md`, Machines and sessions.
+MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts with them; don't guess. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
-- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, including `~/.bashrc`.
+- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, not even `~/.bashrc`.
 - `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
 - `playwright`: look at UI changes on `localhost`. Serve the page first.
 
@@ -182,17 +183,17 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Use them to 
 - Never connect to production systems or add production credentials.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
-- A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking (the plan approval in Subagents still applies). Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`. Every migration needs human review.
+- A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking (the plan approval in Subagents still applies). Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`. Never approve a deployment or change the `production` environment. Every migration needs human review.
 - Ask before acting when product behaviour is ambiguous in a way that changes scope.
 
 ## Pull requests
 
 Explain what behaviour changed and why, with test evidence and migration details. The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
 
-The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. A `queued` result may still be held by GitHub.
+The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
 
 - No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody. Don't request the other maintainers.
 - Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up.
 - Every repository setting is a human step: give the exact command and keep its row in `docs/setup.md` current.
-- Read `.claude/rules/pr.md` before you change a workflow or a repository setting, add or remove a language, queue a stacked PR, or when a required check fails for an infrastructure reason.
+- Read `.claude/rules/pr.md` before changing a workflow or a repository setting, adding or removing a language, queuing a stacked PR, or when a required check fails for an infrastructure reason.

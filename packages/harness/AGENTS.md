@@ -15,12 +15,14 @@ pnpm --filter @job-alerts/harness typecheck
 
 - `agents.ts`: `loadAgents` and `parseAgent` for `.claude/agents/*.md`.
 - `agents.test.ts`: the `subagents` spec's AC-1 to AC-6.
-- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3: the `refactorer` agent, its `docs/models.md` row and turn cap, and its step in `implement-spec` and `AGENTS.md` (AC-4 is a live procedure).
+- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3 and AC-7: the `refactorer` agent, its `docs/models.md` row and turn cap, its step in `implement-spec` and `AGENTS.md`, and `refactor:check` in the skills (AC-4 is a live procedure).
+- `refactor-check.ts`: `refactorCheck()`, run by `src/bin/refactor-check.ts` (`pnpm refactor:check`): did a refactor change a protected file? It snapshots with `snapshotTree()` from `.claude/hooks/review-record.ts`.
+- `refactor-check.test.ts`: the `refactor-step` spec's AC-5 and AC-6, against temp git repos.
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
 - `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.
 - `grill-me.test.ts`: the `grill-me` spec's AC-1 to AC-4: the `grill-me` and `write-spec` skills, `docs/briefs/_template.md`, `AGENTS.md` and `README.md` (AC-5 is a live procedure).
-- `hooks.test.ts`: the `hooks` spec's AC-1 to AC-7 and AC-10 to AC-19 (AC-8 is a live-session procedure, AC-9 is the `pnpm check` run); runs the hook commands against a throwaway project under the system temp dir and the scripts in `.claude/hooks/` as child processes.
+- `hooks.test.ts`: the `hooks` spec's AC-1 to AC-7 and AC-10 to AC-19 (AC-8 is a live-session procedure, AC-9 is the `pnpm check` run); runs the hook commands against a throwaway project under the system temp dir and the scripts in `.claude/hooks/` as child processes; and the `auto-deploy` spec's AC-11 (the `guard-merge` deploy rules and the `AGENTS.md` Boundaries).
 - `pr-loop.test.ts`: the `pr-loop` spec's harness criteria (AC-1 to AC-8): PR template, `open-pr` skill, `ci.yml`, `pr-review.yml`, `AGENTS.md`, and the `guard-merge` hook run as a child process.
 - `guardrails.test.ts`: the `guardrails` spec's AC-1 to AC-8, AC-10 and AC-13 to AC-16: sandbox and permission rules in `.claude/settings.json`, the credential scan of `git ls-files`, `maxTurns` caps, the `migration-review` workflow and `.github/scripts/migration-review.sh` (run against temp git repos), and the `guard-merge` label rule (what it allows and denies, and the deny reason). AC-9 lives in `hooks.test.ts`.
 - `learning-loop.test.ts`: the `learning-loop` spec's harness criteria (AC-6 to AC-8, AC-11): the `retro` skill, `docs/retros/`, the `AGENTS.md` section and commands, and `.github/workflows/retro.yml`. The `collect` logic is tested in `packages/retro`.
@@ -61,7 +63,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands), and the `watch-dashboard` spec's AC-20 to AC-22 with a text check for AC-23: reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the API's and worker's `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 - `worker-egress.test.ts`: the `worker-egress` spec's AC-1 to AC-3: `deploy/k8s/worker-egress.yaml`, with its blocked ranges compared to `apps/worker/src/fetch/url-guard.ts` read as text (AC-4 is a live procedure).
 - `network-policies.test.ts`: the `network-policies` spec's AC-1 to AC-3: `deploy/k8s/network-policies.yaml` against the pod labels in the manifests (AC-4 and AC-5 are live procedures; text checks that the README holds their commands, and that the README and spec create the migration Job from the worker's current image).
-- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-3: `deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`.
+- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-2 (`deploy/k8s/deployer.yaml`, `namespace.yaml` and `worker.yaml`, parsed) and AC-3 (`deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`).
 
 ## Conventions
 

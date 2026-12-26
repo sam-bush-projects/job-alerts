@@ -667,3 +667,84 @@ process.exit(${opts.exit});
     expect(gitStatus()).toBe(repoStatusBefore);
   });
 });
+
+// ---- auto-deploy: guard-merge ----------------------------------------------
+
+describe('auto-deploy', () => {
+  const decision = (command: string) => {
+    const res = runHook('guard-merge.ts', {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command },
+      cwd: REPO_ROOT,
+    });
+    expect(res.status, res.stderr).toBe(0);
+    if (!res.stdout.trim()) return undefined;
+    const out = JSON.parse(res.stdout) as {
+      hookSpecificOutput?: { permissionDecision?: string };
+    };
+    return out.hookSpecificOutput?.permissionDecision;
+  };
+  const PENDING = 'repos/o/r/actions/runs/123/pending_deployments';
+  const ENV = 'repos/o/r/environments/production';
+
+  it.each([
+    `gh api -X POST ${PENDING} -f state=approved`,
+    `gh api -XPOST ${PENDING}`,
+    `gh api -iXPOST ${PENDING}`,
+    `gh api -iX PUT ${ENV}`,
+    `gh api ${PENDING} --method=POST`,
+    `gh api ${PENDING} -F 'environment_ids[]=1' -f state=approved`,
+    `gh api ${PENDING} --input body.json`,
+    `gh api -X PUT ${ENV}`,
+    `gh api --method DELETE /${ENV}`,
+    `gh api ${ENV}/deployment-branch-policies -f name=feature`,
+    `gh api -X POST ${ENV}/secrets/KUBECONFIG`,
+    `gh api -X PATCH ${ENV}/variables/NAME -f value=x`,
+    `gh api -X POST ${ENV}/deployment_protection_rules -F integration_id=1`,
+    'gh secret set KUBECONFIG --env production < kubeconfig',
+    'gh secret set --env=production KUBECONFIG',
+    'gh secret delete KUBECONFIG -e production',
+    'gh secret delete -eproduction KUBECONFIG',
+    'gh secret remove KUBECONFIG --env production',
+    'gh variable set -e production NAME --body x',
+    'gh variable set NAME --body x --env production',
+    'gh variable delete --env production NAME',
+    'gh variable delete NAME --env=production',
+    `gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'`,
+    `gh api graphql -f query='mutation { updateEnvironment(input: {}) { clientMutationId } }'`,
+    `gh api graphql -f query='mutation { deleteEnvironment(input: {}) { clientMutationId } }'`,
+  ])('AC-11: denies %s', (command) => {
+    expect(decision(command)).toBe('deny');
+  });
+
+  it.each([
+    `gh api ${PENDING}`,
+    `gh api -X GET ${PENDING} -f per_page=1`,
+    `gh api ${ENV}`,
+    `gh api ${ENV}/deployment-branch-policies --jq '.branch_policies[].name'`,
+    `gh api --method=GET ${ENV}/variables -F per_page=30`,
+    'gh api -X PUT repos/o/r/environments/staging',
+    'gh api -X PUT repos/o/r/environments/production-preview',
+    'gh secret list --env production',
+    'gh variable list -e production',
+    'gh secret set NAME --body production',
+    'gh secret set NAME --env staging',
+    'gh variable delete NAME',
+    `git commit -m "docs: never gh api -X POST ${PENDING}"`,
+    'gh pr create --title x --body "Run gh secret set KUBECONFIG --env production"',
+    'grep -rn "approveDeployments\\|deleteEnvironment" .claude/hooks',
+  ])('AC-11: allows %s', (command) => {
+    expect(decision(command)).not.toBe('deny');
+  });
+
+  it('AC-11: AGENTS.md Boundaries forbid approving a deployment and changing production', () => {
+    const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+    const section = /^## Boundaries\s*\n([\s\S]*?)(?=^## )/m.exec(agents)?.[1] ?? '';
+    const never = section.split(/(?<=\.)\s|\n/).filter((sentence) => /\bnever\b/i.test(sentence));
+    expect(never.join('\n')).toMatch(/approve[^.\n]*\bdeployment/i);
+    expect(never.join('\n')).toMatch(
+      /change[^.\n]*(`?production`? environment|that environment|environment `production`)/i,
+    );
+  });
+});

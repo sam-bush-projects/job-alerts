@@ -57,6 +57,9 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | First deploy: namespace, Secret, migrations, apps                            | First deploy                 | done 2026-12-25                                          |
 | Check that the cluster enforces NetworkPolicy, then apply the worker policy  | Worker egress                | done 2026-12-25 (Cilium)                                 |
 | After the worker policy, check labels and apply the other network policies   | Network policies             | done 2026-12-25                                          |
+| Before auto-deploy slice 3 merges: give CI its cluster access and check it   | CI access, steps 1 to 3      | not done                                                 |
+| Before auto-deploy slice 3 merges: create the Tailscale OAuth client         | CI access, step 4            | not done                                                 |
+| Before auto-deploy slice 3 merges: create `production` and add its secrets   | CI access, step 5            | not done                                                 |
 
 ## Pending live procedures
 
@@ -72,5 +75,4 @@ A spec stays `approved` until these are recorded in it. This lists shipped slice
 | `session-per-slice`      | AC-6      | The next spec with two or more open slices, each slice built in a new session started with only the handoff's start line            | 2026-12-24    | pending                                                                                   |
 | `merge-main-before-push` | AC-5      | A local Claude Code session with the hooks loaded, on a scratch branch from `origin/main~1`                                         | 2026-12-24    | pending                                                                                   |
 | `grill-me`               | AC-5      | A Claude Code session in this repo and a real idea: run `/grill-me <idea>`                                                          | 2026-12-25    | pending                                                                                   |
-| `refactor-step`          | AC-4      | The next slice of any spec, built with `/implement-spec`: the `refactorer` runs before the `reviewer`                               | after merge   | pending                                                                                   |
 | `conflict-autofix`       | AC-10     | The `conflict-autofix` rows under Repository settings done, then three scratch PRs (A, B with a text conflict, C with a binary one) | after merge   | pending after merge                                                                       |

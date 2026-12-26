@@ -27,6 +27,27 @@ No assertion is removed.
 4. `docs/models.md`, `README.md`, the "Subagents" row in `job-notification-app-project-plan.md` and `packages/harness/AGENTS.md`.
 5. `docs/setup.md` (the AC-4 row), the spec index, this file and the ai-bootstrap #93 row in `docs/template-sync.md`.
 
+### Slice 2: `pnpm refactor:check` (AC-5 to AC-7)
+
+Spec change approved 2026-12-26 by Sam; the building thread reviewed this plan itself.
+
+| Criterion  | Test                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-5, AC-6 | `packages/harness/src/refactor-check.test.ts` (new): `src/bin/refactor-check.ts` as a child process, in temp SHA-256 git repos.                                             |
+| AC-7       | `refactor-step.test.ts`: `implement-spec` step 8, `open-pr` step 6 and the `package.json` script. The own-limits pattern in `pr-queue-rules.test.ts` allows the new script. |
+
+1. `packages/harness/src/refactor-check.ts` exports `refactorCheck(args, cwd)`, which returns `stdout`, `stderr` and `code`, as `sliceSize()` does; `src/bin/refactor-check.ts` runs it. It reuses `snapshotTree()` from `.claude/hooks/review-record.ts` and drops `GIT_*` variables.
+2. `package.json` script, `.github/security-paths.txt`, `implement-spec` step 8, `open-pr` step 6.
+3. `AGENTS.md` (17,995 of 18,000 bytes: trim first), `packages/harness/AGENTS.md`, the ai-bootstrap #95 row in `docs/template-sync.md` (`pending` until slice 3).
+4. Run the `refactorer` on this slice, and record AC-4 in the spec.
+
+### Slice 3: `--undo` and the `Refactor:` line (AC-8, AC-9, new thread)
+
+1. Tests first: AC-8 in `refactor-check.test.ts`, AC-9 in `refactor-step.test.ts`. The AC-3 tests that look for a copy change to the snapshot.
+2. `--undo <tree>`: restore changed `.gitignore` files first, so that an ignored file never looks added, and remove nothing if a restore fails. Leave the index alone. Compare the hash at the end.
+3. `implement-spec` step 8 uses `--undo` in place of the copy, and says to restore a file under `.claude/` with Write. The `Refactor:` line in `open-pr` and the PR template.
+4. Set the ai-bootstrap #95 row to `adapted`.
+
 ### Risks
 
 - The tests prove what the skill says, not how an agent behaves. AC-4 covers that.
@@ -34,19 +55,23 @@ No assertion is removed.
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | in review | claude/project-thread-ty9um9 | #156 |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | merged      | claude/project-thread-ty9um9 | #156 |
+| 2   | in review   | claude/project-thread-8l7odd |      |
+| 3   | not started |                              |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Record AC-4 of docs/specs/refactor-step.md`, in the session that builds the next slice of any spec, after slice 1 merges. No slice is left to build here.
+Start line: `Build slice 3 of docs/specs/refactor-step.md`, in a new session, after slice 2 merges.
 
-Read: AC-4 in the spec, and its row in `docs/setup.md`. The template's slice 2 (a command that proves no test changed and undoes a failed refactor) is ported later as new criteria, once it merges there.
+Read: the plan for slice 3 above, AC-8 and AC-9 in the spec, and the template's `scripts/refactor-check.mjs` and its test (sam-bush-projects/ai-bootstrap #95), which already have `--undo`.
 
 Lessons:
 
-- `AGENTS.md` is a few bytes under its 18,000-byte cap: trim it before you add to it.
-- The `refactorer` was skipped for this slice, because it changes no source file (tests, docs and agent text only).
+- `AGENTS.md` is a few bytes under its 18,000-byte cap and at 199 lines: trim it before you add to it.
+- The undo sentence in `implement-spec` step 8 can't hold a colon before "undo", because of the AC-3 test's pattern. That test changes in slice 3 anyway.
+- `docs/specs/agent-queue.md` also lists the agents' own limits, without `refactor:check`: a PR touches one spec, so it needs its own docs PR. The test in `pr-queue-rules.test.ts` allows both lists until then.
+- In a cloud thread with several repos checked out, agents with the same name collide. Name this repo's agent file in the prompt.
