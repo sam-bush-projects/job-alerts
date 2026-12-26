@@ -76,4 +76,39 @@ describe('platform-feeds', () => {
     expect(findJobBoard(LEVER_LIST)?.feedUrl).toBe(LEVER_FEED);
     expect(findJobBoard(url)?.feedUrl).toBeUndefined();
   });
+
+  const ASHBY_LIST = 'https://jobs.ashbyhq.com/acme';
+  const ASHBY_FEED = 'https://api.ashbyhq.com/posting-api/job-board/acme';
+  const ASHBY_SPACED_FEED = 'https://api.ashbyhq.com/posting-api/job-board/Acme%20Labs';
+
+  it.each([
+    [ASHBY_LIST, ASHBY_FEED],
+    ['https://jobs.ashbyhq.com/acme/', ASHBY_FEED],
+    ['http://jobs.ashbyhq.com/acme', ASHBY_FEED],
+    // Encoded exactly once: not `Acme%2520Labs`, and not a bare space.
+    ['https://jobs.ashbyhq.com/Acme%20Labs', ASHBY_SPACED_FEED],
+  ])('AC-12: %s is an Ashby job list', (url, feedUrl) => {
+    expect(findJobBoard(url)).toMatchObject({ platform: 'ashby', feedUrl });
+    expect(jobFeedPlatform(feedUrl)).toBe('ashby');
+  });
+
+  it.each([
+    'https://jobs.ashbyhq.com/',
+    'https://jobs.ashbyhq.com.example.org/acme',
+    'https://jobs.ashbyhq.com/%E0%A4%A',
+    'https://jobs.ashbyhq.com/.',
+    'https://jobs.ashbyhq.com/..',
+    'https://jobs.ashbyhq.com/%2E%2E',
+  ])('AC-12: %s is not a job board, unlike a company link', (url) => {
+    expect(findJobBoard(ASHBY_LIST)?.platform).toBe('ashby');
+    expect(findJobBoard(url)).toBeNull();
+  });
+
+  it.each([
+    'https://jobs.ashbyhq.com/acme/9f8e7d6c-0001-4b1a-9c2d-000000000001',
+    'https://jobs.ashbyhq.com/acme/9f8e7d6c-0001-4b1a-9c2d-000000000001/application',
+  ])('AC-12: %s, a single job, has no feed address, unlike the job list', (url) => {
+    expect(findJobBoard(ASHBY_LIST)?.feedUrl).toBe(ASHBY_FEED);
+    expect(findJobBoard(url)?.feedUrl).toBeUndefined();
+  });
 });

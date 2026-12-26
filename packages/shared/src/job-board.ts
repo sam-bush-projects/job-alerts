@@ -1,7 +1,7 @@
 // Which links are a hiring platform's job list, and where its JSON feed is
 // (docs/specs/platform-feeds.md).
 
-export type JobPlatform = 'greenhouse' | 'lever';
+export type JobPlatform = 'greenhouse' | 'lever' | 'ashby';
 
 export interface JobBoard {
   platform: JobPlatform;
@@ -54,6 +54,15 @@ const PLATFORMS: readonly Platform[] = [
       ['jobs.eu.lever.co', (name) => `https://api.eu.lever.co/v0/postings/${name}?mode=json`],
     ]),
     feedPattern: /^https:\/\/api(\.eu)?\.lever\.co\/v0\/postings\/[^/?#]+\?mode=json$/,
+    linkName: onlySegment,
+    reservedNames: [],
+  },
+  {
+    platform: 'ashby',
+    feeds: new Map([
+      ['jobs.ashbyhq.com', (name) => `https://api.ashbyhq.com/posting-api/job-board/${name}`],
+    ]),
+    feedPattern: /^https:\/\/api\.ashbyhq\.com\/posting-api\/job-board\/[^/?#]+$/,
     linkName: onlySegment,
     reservedNames: [],
   },
