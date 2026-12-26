@@ -33,25 +33,24 @@ Approved 2026-12-23 by Sam, before handoffs existed. Slices 1 to 3 were built fr
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-qxr4wu | #100 |
-| 2   | merged    | claude/project-thread-qxr4wu | #104 |
-| 3   | merged    | claude/project-thread-qxr4wu | #106 |
-| 4   | merged    | claude/project-thread-qxr4wu | #109 |
-| 5   | merged    | claude/project-thread-arz7y1 | #116 |
-| 6   | in review | claude/project-thread-1ndng3 |      |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-qxr4wu | #100 |
+| 2   | merged | claude/project-thread-qxr4wu | #104 |
+| 3   | merged | claude/project-thread-qxr4wu | #106 |
+| 4   | merged | claude/project-thread-qxr4wu | #109 |
+| 5   | merged | claude/project-thread-arz7y1 | #116 |
+| 6   | merged | claude/project-thread-1ndng3 | #140 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. No start line.
-
-After slice 6's PR has merged and Sam has deployed it: record AC-23 (date, commands, result) in the spec, set the spec to `implemented`, and remove its row in `docs/setup.md`.
+Start line: none. Every slice is merged, AC-23 is recorded in the spec, and the spec is `implemented`.
 
 Lessons:
 
+- Publish the image before the Ingress points at a new workload: apply `web.yaml`, wait for its rollout, then apply `api.yaml`.
 - `network-policies` (#135) denies every connection in the namespace, so a new workload needs its own policy. Web's is in `web.yaml` and lets Traefik reach port 3000. It wasn't in the plan: #135 merged while this slice was in review.
 - `auto-deploy` still has to add web: its image tag and rollout wait in `deploy.sh`, its object names (NetworkPolicy included) in `deployer.yaml`, and `apps/web` as a counted path.
 - `FROM --platform=…` on a local stage doesn't change its platform, so the web build starts from `node:26-slim` itself.
