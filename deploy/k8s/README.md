@@ -472,11 +472,24 @@ Do this after slice 2 of the spec merges and before slice 3 does. Otherwise the 
    kubectl --kubeconfig ~/job-alerts-ci.kubeconfig -n job-alerts auth can-i delete pods
    ```
 
-4. Create a Tailscale OAuth client. Open <https://console.tailscale.com/admin/settings/trust-credentials>, choose **Credential**, then **OAuth**, give it the scope **Keys > Auth Keys > Write** only and the tag `tag:ci`, and choose **Generate credential**. Copy the ID and the secret, which is shown once. The tag and its access to the API server exist already, from Portfolio.
+4. Create the Tailscale login for the deploy job. It stores no secret: GitHub signs a token for each job, and Tailscale checks it. Open <https://console.tailscale.com/admin/settings/trust-credentials>, choose **Credential**, then **OpenID Connect**, and enter:
 
-5. Create the GitHub environment `production`, on a machine where `gh` is signed in as Sam. Agents never do this step: `guard-merge` denies it. If that machine isn't the control node, copy `~/job-alerts-ci.kubeconfig` to it.
+   | Field        | Value                                                                           |
+   | ------------ | ------------------------------------------------------------------------------- |
+   | Issuer       | GitHub Actions                                                                  |
+   | Subject      | `repo:sam-bush-projects@368335401/job-alerts@1483018989:environment:production` |
+   | Custom claim | `ref` = `refs/heads/main`                                                       |
+   | Scope        | **Keys > Auth Keys > Write** only, with the tag `tag:ci`                        |
 
-   Create the environment first and add the secrets last. Only `main` may use it, and Sam (`sbush92`, whose id `gh api users/sbush92 --jq .id` prints) must approve each deploy:
+   Choose **Generate credential**. The client ID and audience it shows are not secrets: they stand in the `deploy` job in `images.yml`, so a new identity needs a pull request. This repository needs its own identity, not Portfolio's. The tag and its access to the API server exist already, from Portfolio.
+
+   If a deploy fails at the Tailscale step because the subject doesn't match, change the subject to GitHub's older format, `repo:sam-bush-projects/job-alerts:environment:production`, and re-run the failed job. A re-run of a commit from before this login uses that commit's workflow, so it always fails there.
+
+5. Create the GitHub environment `production`, as Sam. Agents never do this step: `guard-merge` denies it. Create the environment first and add the secret last.
+
+   Without `gh`, as on the control node, use [Settings > Environments](https://github.com/sam-bush-projects/job-alerts/settings/environments) > `production`. Turn on **Required reviewers** with `sbush92`, leave **Prevent self-review** off and save. Limit the deployment branches to `main`. Reload the page and check both. Then add the environment secret `KUBECONFIG` with the contents of `~/job-alerts-ci.kubeconfig`, and delete that file.
+
+   With `gh`, copy `~/job-alerts-ci.kubeconfig` to that machine and run the commands below. Only `main` may use it, and Sam (`sbush92`, whose id `gh api users/sbush92 --jq .id` prints) must approve each deploy:
 
    ```bash
    gh api -X PUT repos/sam-bush-projects/job-alerts/environments/production --input - <<'EOF'
@@ -501,16 +514,14 @@ Do this after slice 2 of the spec merges and before slice 3 does. Otherwise the 
 
    The first prints `{"prevent_self_review":false,"reviewers":["sbush92"]}` and the second `["main"]`. If not, stop here.
 
-   Then add the three secrets. The last two commands prompt for the value from step 4:
+   Then add the secret:
 
    ```bash
    gh secret set KUBECONFIG --env production -R sam-bush-projects/job-alerts < ~/job-alerts-ci.kubeconfig
-   gh secret set TS_OAUTH_CLIENT_ID --env production -R sam-bush-projects/job-alerts
-   gh secret set TS_OAUTH_SECRET --env production -R sam-bush-projects/job-alerts
    gh secret list --env production -R sam-bush-projects/job-alerts
    ```
 
-   The list names all three. Then run `rm ~/job-alerts-ci.kubeconfig` on every machine that has the file.
+   The list names `KUBECONFIG`. Then run `rm ~/job-alerts-ci.kubeconfig` on every machine that has the file.
 
 To revoke the access, delete the token Secret:
 

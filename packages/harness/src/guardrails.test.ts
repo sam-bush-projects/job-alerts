@@ -313,9 +313,8 @@ describe('guardrails', () => {
       expect(hits).toEqual([]);
     });
 
-    it('AC-4: workflows use only the two tokens, and images.yml also the deploy secrets', () => {
+    it('AC-4: workflows use only the two tokens, and images.yml also KUBECONFIG', () => {
       const everywhere = ['GITHUB_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'];
-      const deploy = ['KUBECONFIG', 'TS_OAUTH_CLIENT_ID', 'TS_OAUTH_SECRET'];
       const dir = join(REPO_ROOT, '.github/workflows');
       const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
       expect(files.length).toBeGreaterThan(0);
@@ -325,7 +324,7 @@ describe('guardrails', () => {
             (m) => m[1],
           ),
         );
-        const allowed = file === 'images.yml' ? [...everywhere, ...deploy] : everywhere;
+        const allowed = file === 'images.yml' ? [...everywhere, 'KUBECONFIG'] : everywhere;
         for (const name of names) expect(allowed, `${file}: secrets.${name}`).toContain(name);
       }
     });

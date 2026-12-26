@@ -35,8 +35,8 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 
 ### Slice 3 (AC-1, AC-5), files in order
 
-1. Tests (red): AC-1, `guardrails.test.ts` AC-4 (the three secrets, in `images.yml` only), and the two-step undo in `network-policies.test.ts`.
-2. `images.yml`: the concurrency groups and the `deploy` job. Tailscale action v4.4.0 is commit `064b10558093f38325e838ddea35486bdc6b1d5c`; inputs `oauth-client-id`, `oauth-secret`, `tags`.
+1. Tests (red): AC-1, `guardrails.test.ts` AC-4 (the deploy secrets, in `images.yml` only), and the two-step undo in `network-policies.test.ts`.
+2. `images.yml`: the concurrency groups and the `deploy` job. Tailscale action v4.4.0 is commit `064b10558093f38325e838ddea35486bdc6b1d5c`; inputs `oauth-client-id`, `audience`, `tags` (OIDC since 2026-12-26, asked by Sam; first built with an OAuth client secret).
 3. The runbook (approve, emergency undo, policy undo) and every other text the spec's Scope lists.
 
 ### Slice 4 (AC-4, AC-6, AC-7, AC-8)
@@ -49,7 +49,7 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 
 ### Risks
 
-- The tests use stand-ins, so Sam's first run of `deploy.sh` on the control node is the first real proof.
+- The tests use stand-ins, so Sam's first run of `deploy.sh` on the control node is the first real proof. (Done 2026-12-26: it deployed 6bda464, with his own cluster access, not the limited CI access.)
 - Until slice 4, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
 - If slice 3 merges before the human setup, GitHub creates `production` without a reviewer.
 - Every slice changes `packages/harness/`, so the agent can't queue its PR unless Sam asks.
@@ -60,7 +60,7 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | --- | ----------- | ---------------------------- | --- |
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
 | 2   | merged      | claude/project-thread-fs8v1u | 158 |
-| 3   | in review   | claude/project-thread-n1tboe |     |
+| 3   | merged      | claude/project-thread-n1tboe | 172 |
 | 4   | not started |                              |     |
 | 5   | not started |                              |     |
 
@@ -68,7 +68,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session, once slice 3's PR has merged. That PR may merge only after Sam has done "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
+Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session, once the pull request that moves the Tailscale login to OIDC has merged. AC-5 waits for steps 4 and 5 of "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
 
 Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 
@@ -84,5 +84,6 @@ Lessons:
 - Slice 3 is the first here that ran `refactorer` (2026-12-26). It found nothing to change.
 - The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
 - The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
+- PR 172 merged before the human setup, so the first deploy jobs ran without approval and failed at the Tailscale step. GitHub created `production` without a reviewer.
 - `k8s.samuelbush.me` has no public DNS record, so the runner needs the tailnet's DNS to resolve it.
 - `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
