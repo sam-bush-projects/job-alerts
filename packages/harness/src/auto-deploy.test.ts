@@ -179,6 +179,44 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
   return { status: res.status, output, calls, labels, changes, call, root, overlay, overlayDir };
 }
 
+type Obj = {
+  kind: string;
+  metadata: { name: string; namespace?: string; annotations?: Record<string, string> };
+  type?: string;
+  rules?: Rule[];
+  roleRef?: object;
+  subjects?: { kind: string; name: string; namespace?: string }[];
+};
+type Rule = { apiGroups: string[]; resources: string[]; verbs: string[]; resourceNames?: string[] };
+/** The rows of "What CI may do" whose objects the Kustomization renders: apiGroup, resource, verbs. */
+const RENDERED: Record<string, [string, string, string[]]> = {
+  Deployment: ['apps', 'deployments', ['get', 'patch', 'list', 'watch']],
+  Service: ['', 'services', ['get', 'patch']],
+  Ingress: ['networking.k8s.io', 'ingresses', ['get', 'patch']],
+  PodDisruptionBudget: ['policy', 'poddisruptionbudgets', ['get', 'patch']],
+  NetworkPolicy: ['networking.k8s.io', 'networkpolicies', ['get', 'patch']],
+};
+/** One entry per permission, so that how the Role groups and orders its rules doesn't matter. */
+const grants = (rules: Rule[]) => [
+  ...new Set(
+    rules.flatMap(({ apiGroups, resources, verbs, resourceNames }) =>
+      apiGroups.flatMap((group) =>
+        resources.flatMap((resource) =>
+          (resourceNames?.length ? resourceNames : ['(any name)']).flatMap((name) =>
+            verbs.map((verb) => `${group}/${resource} ${name} ${verb}`),
+          ),
+        ),
+      ),
+    ),
+  ),
+];
+const deployer = () => docs('deployer.yaml') as unknown as Obj[];
+const one = (kind: string) => {
+  const found = deployer().filter((o) => o.kind === kind);
+  expect(found, kind).toHaveLength(1);
+  return found[0]!;
+};
+
 function expectArgs(call: { args: string[] }, ...patterns: RegExp[]) {
   for (const pattern of patterns) expect(call.args.join(' ')).toMatch(pattern);
 }
@@ -311,5 +349,75 @@ describe('auto-deploy', () => {
     const run = deploy({ tags: Object.fromEntries(names.map((name) => [name, tag()])) });
     expect(run.status, run.output).toBe(0);
     expect(run.changes).toHaveLength(changing.length);
+  });
+
+  it('AC-2: deployer.yaml holds only a ServiceAccount, its token, a Role and a RoleBinding', () => {
+    expect(
+      deployer()
+        .map((o) => o.kind)
+        .sort(),
+    ).toEqual(['Role', 'RoleBinding', 'Secret', 'ServiceAccount']);
+    for (const o of deployer()) expect(o.metadata.namespace, o.kind).toBe('job-alerts');
+  });
+
+  it('AC-2: the token Secret is for that ServiceAccount and has no data', () => {
+    const token = one('Secret');
+    expect(token.type).toBe('kubernetes.io/service-account-token');
+    expect(token.metadata.annotations).toMatchObject({
+      'kubernetes.io/service-account.name': one('ServiceAccount').metadata.name,
+    });
+    expect(token).not.toHaveProperty('data');
+    expect(token).not.toHaveProperty('stringData');
+  });
+
+  it('AC-2: the RoleBinding binds that ServiceAccount to that Role', () => {
+    const binding = one('RoleBinding');
+    expect(binding.roleRef).toEqual({
+      apiGroup: 'rbac.authorization.k8s.io',
+      kind: 'Role',
+      name: one('Role').metadata.name,
+    });
+    expect(binding.subjects).toHaveLength(1);
+    expect(binding.subjects![0]).toMatchObject({
+      kind: 'ServiceAccount',
+      name: one('ServiceAccount').metadata.name,
+    });
+    expect(binding.subjects![0]!.namespace ?? 'job-alerts').toBe('job-alerts');
+  });
+
+  it('AC-2: the Role rules equal the table in What CI may do, by name', () => {
+    const rendered = kustomization.resources.flatMap(docs) as unknown as Obj[];
+    const expected: Rule[] = rendered.map(({ kind, metadata }) => {
+      expect(Object.keys(RENDERED), `${kind} ${metadata.name}`).toContain(kind);
+      const [group, resource, verbs] = RENDERED[kind]!;
+      return { apiGroups: [group], resources: [resource], resourceNames: [metadata.name], verbs };
+    });
+    expected.push(
+      {
+        apiGroups: ['batch'],
+        resources: ['jobs'],
+        resourceNames: ['job-alerts-migrate'],
+        verbs: ['get', 'list', 'watch', 'patch', 'delete'],
+      },
+      { apiGroups: ['batch'], resources: ['jobs'], verbs: ['create'] },
+      { apiGroups: [''], resources: ['pods'], verbs: ['get', 'list'] },
+    );
+    const rules = one('Role').rules!;
+    for (const rule of rules) expect(rule).not.toHaveProperty('nonResourceURLs');
+    const actual = grants(rules);
+    expect(actual.sort()).toEqual(grants(expected).sort());
+    expect(actual.join('\n')).not.toContain('*');
+    expect(actual.filter((g) => /\/(deployments|services) (postgres|redis) /.test(g))).toEqual([]);
+  });
+
+  it('AC-2: namespace.yaml enforces the baseline level and is not in the Kustomization', () => {
+    expect(docs('namespace.yaml')[0]).toMatchObject({
+      metadata: { labels: { 'pod-security.kubernetes.io/enforce': 'baseline' } },
+    });
+    expect(kustomization.resources).not.toContain('namespace.yaml');
+  });
+
+  it('AC-2: the worker must stay up for 15 seconds to count as ready', () => {
+    expect(docs('worker.yaml')[0]).toMatchObject({ spec: { minReadySeconds: 15 } });
   });
 });
