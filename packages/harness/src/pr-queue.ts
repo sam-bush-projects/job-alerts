@@ -2,6 +2,8 @@
 // through `gh api` and, only if it meets every condition, turns on auto-merge for it, which adds it
 // to the merge queue. The call is GraphQL, pinned to the head commit it checked; when cloud
 // sessions refuse that (HTTP 403), it reads the head commit again and uses `ccr/auto_merge`.
+// Its `review` and `review-verdicts` checks must have passed, not only been skipped
+// (`docs/specs/review-verdicts.md`), except on a Dependabot PR that has neither.
 // Exit 0: queued, or already queued. Exit 1: one `pr-queue: not queued:` line per failed condition,
 // or for a head commit that changed. Exit 2: bad arguments, a `gh` error, an unexpected response or
 // unknown mergeability. Node built-ins only.
@@ -10,6 +12,13 @@ import { resolveRepo, type SyncDeps, type SyncResult } from './template-sync.ts'
 const PAGE_SIZE = 100;
 /** Conclusions of a finished check run that do not block. */
 const PASSED = new Set(['success', 'neutral', 'skipped']);
+/** The app id of GitHub Actions. */
+const ACTIONS = 15368;
+/** Checks that need a `success` run from GitHub Actions, and how to start one. */
+const MUST_PASS = new Map([
+  ['review', 'mark the PR draft and ready again'],
+  ['review-verdicts', 'edit the PR description'],
+]);
 const MUTATION = `mutation($id: ID!, $oid: GitObjectID!) {
   enablePullRequestAutoMerge(input: { pullRequestId: $id, expectedHeadOid: $oid }) {
     pullRequest { number }
@@ -23,6 +32,7 @@ export type Pull = {
   draft: boolean;
   mergeable: boolean | null;
   auto_merge?: object | null;
+  user?: { login: string } | null;
   head: { sha: string; repo: Repo | null };
   base: { ref: string; repo: Repo };
 };
@@ -48,6 +58,10 @@ export type CheckRun = {
 export type Status = { context: string; state: string };
 export type PullState = { pr: Pull; rules: Rule[]; runs: CheckRun[]; statuses: Status[] };
 
+function mustPass({ name, app }: CheckRun): boolean {
+  return app?.id === ACTIONS && MUST_PASS.has(name);
+}
+
 /** True if the rule makes a PR wait for an approving review. */
 function needsApproval({ type, parameters: p }: Rule): boolean {
   if (type !== 'pull_request') return false;
@@ -60,18 +74,28 @@ function needsApproval({ type, parameters: p }: Rule): boolean {
 }
 
 /** Checks and commit statuses that have not passed, and required ones that are missing. */
-function checkReasons({ rules, runs, statuses }: PullState): string[] {
+function checkReasons({ pr, rules, runs, statuses }: PullState): string[] {
   // Only the newest run (highest id) of the same name and app counts.
   const newest = new Map<string, CheckRun>();
-  for (const run of runs) {
+  // A skipped run of these checks says nothing, and must not hide an older red one.
+  const counted = runs.filter((run) => !(mustPass(run) && run.conclusion === 'skipped'));
+  for (const run of counted) {
     const key = JSON.stringify([run.app?.id, run.name]);
     if (run.id > (newest.get(key)?.id ?? -1)) newest.set(key, run);
   }
   const reasons: string[] = [];
-  for (const { name, status, conclusion } of newest.values()) {
+  for (const run of newest.values()) {
+    const { name, status, conclusion } = run;
+    const passed = mustPass(run) ? conclusion === 'success' : PASSED.has(conclusion ?? '');
     if (status !== 'completed') reasons.push(`check "${name}" has not finished`);
-    else if (!PASSED.has(conclusion ?? '')) {
-      reasons.push(`check "${name}" finished as ${conclusion}`);
+    else if (!passed) reasons.push(`check "${name}" finished as ${conclusion}`);
+  }
+  // Dependabot PRs get no secrets, and `review-verdicts` skips them.
+  if (pr.user?.login !== 'dependabot[bot]') {
+    for (const [name, start] of MUST_PASS) {
+      if (!counted.some((run) => mustPass(run) && run.name === name)) {
+        reasons.push(`check "${name}" has no run that was not skipped; ${start}`);
+      }
     }
   }
   for (const { context, state } of statuses) {
