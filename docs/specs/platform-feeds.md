@@ -8,7 +8,7 @@ packages: [shared, worker, api, web]
 
 ## Problem
 
-The worker can read a career page only if the page holds schema.org `JobPosting` data, and few real pages do. Many companies host their job list on Greenhouse, Lever or Ashby, and each of these publishes the same list as a public JSON feed. The plan's row "Auto-detect common hiring platforms (Greenhouse, Lever, Ashby, Workable) and read their JSON feeds" calls that "cleaner and cheaper than scraping HTML". Sam moved this row from v1 to the MVP on 2026-12-25, because the MVP gate (five users watching twenty pages) can't be reached without it.
+The worker can read a career page only if the page holds schema.org `JobPosting` data, and few real pages do. Many companies host their job list on Greenhouse, Lever or Ashby, and each of these publishes the same list as a public JSON feed. The plan's row, then worded "Auto-detect common hiring platforms (Greenhouse, Lever, Ashby, Workable) and read their JSON feeds", calls that "cleaner and cheaper than scraping HTML". Sam moved this row from v1 to the MVP on 2026-12-25, because the MVP gate (five users watching twenty pages) can't be reached without it.
 
 ## Scope
 
@@ -23,7 +23,7 @@ The worker can read a career page only if the page holds schema.org `JobPosting`
 
 - Company pages that embed a platform's list (`acme.com/careers`): v1 in the plan, but Sam wants it next, in its own spec once this one works.
 - BambooHR: a later spec, only if BambooHR gives permission. Its terms (section 4.2) forbid automated monitoring.
-- Workable, and other platforms: not planned until Sam wants to watch a page on one.
+- Workable: v1 (plan). Other platforms: not planned until Sam wants to watch a page on one.
 - The "Not supported yet" state for every other site: `unsupported-sites`.
 - Browser rendering, and location or department filters: v1 (plan).
 - Reading job descriptions, or matching keywords against them: not planned. Keywords match titles only (`keyword-matching`).
@@ -129,7 +129,7 @@ Test file: `apps/worker/src/extract/extract.test.ts`, unless a criterion names a
 
 Size signs: slice 1 changes more than 4 source files, because it is one behaviour's whole path (link, fetch, extract, check). Slice 5 joins two messages that are too small to ship alone, and both answer the same question: what will this link watch?
 
-Until slice 5, a single-job link is accepted and then fails its checks, as it does today.
+Until slice 5, a single-job link is accepted and handled as any other page, as it is today.
 
 **Human steps before a slice:**
 
@@ -146,7 +146,7 @@ Until slice 5, a single-job link is accepted and then fails its checks, as it do
 
 ## Open questions
 
-None open. Sam approved the spec on 2026-12-25 with every default below.
+None open. Sam approved the spec on 2026-12-25 with every default below. The reviewer's findings then changed AC-2. The spec's PR lists them for Sam to confirm before it merges.
 
 - [x] 1. Greenhouse also hosts boards on `job-boards.eu.greenhouse.io`, but its documentation names no EU feed. Default: leave them unsupported until someone wants to watch one.
 - [x] 2. A captured feed is committed to the repository with the company's real job titles and descriptions. Default: yes, one small company per platform, with any personal data (such as a recruiter's name or email address) removed and noted.

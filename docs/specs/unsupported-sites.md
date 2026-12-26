@@ -37,6 +37,8 @@ A watch that **has** a baseline worked before, so `unsupported-page` there still
 
 Today `extract` also answers `unsupported-page` when its own code throws. That is our bug, not an unknown site, so slice 1 gives it the reason `extraction-error`, which is always a failed check.
 
+If an `unsupported` watch gets `layout-changed` or `extraction-error`, the worker does know the site now. `status` goes back to `ok` with `consecutiveFailures` 1, so the dashboard shows "Retrying", and the usual rules and 30-minute checks apply.
+
 **Data:** the `status` column's check constraint gains `unsupported`, in a new migration that changes no rows. `watchHealthSchema` in `packages/shared` gains the same value.
 
 **What the user sees:** `watchState` gains the state `unsupported`, placed after `waiting` and before `failing`.
@@ -65,7 +67,7 @@ Test file: `apps/worker/src/jobs/watch-check.test.ts`, unless a criterion names 
 
 - **AC-1:** Given a database with a watch in each existing status, when the migration runs, then all 3 rows are unchanged, a watch can be saved with `status` `unsupported`, and one with `status` `other` is refused. (Test file: `packages/db/src/watch-status.int.test.ts`.)
 - **AC-2:** Given a watch with no baseline, when extraction answers `unsupported-page`, then `status` is `unsupported`, `consecutiveFailures` is 0, `lastError` is the message, `lastCheckedAt` is the time of the check, `lastSucceededAt` and `baselinedAt` are null, and 0 postings, alerts or emails exist. A second such check gives the same result. A watch with no baseline that was `failing` with 3 failures ends the same way.
-- **AC-3:** Given a baselined watch and `unsupported-page`, or a watch with no baseline and `layout-changed` or `extraction-error`, when it is checked, then `consecutiveFailures` goes up by 1 and `status` isn't `unsupported`. Given extraction code that throws, `extract` answers `extraction-error`. (Test files: this one, and `apps/worker/src/extract/extract.test.ts`.)
+- **AC-3:** Given a baselined watch and `unsupported-page`, or a watch with no baseline and `status` `ok` or `unsupported` and `layout-changed` or `extraction-error`, when it is checked, then `consecutiveFailures` goes up by 1 and `status` is `ok`. Given extraction code that throws, `extract` answers `extraction-error`. (Test files: this one, and `apps/worker/src/extract/extract.test.ts`.)
 - **AC-4:** Given an `unsupported` watch, when a check extracts 3 postings, then `status` is `ok`, `lastError` is null, 3 postings are stored, `baselinedAt` is set and 0 emails are sent. Given instead 3 failed fetches in a row, then `status` is `unsupported` after the first and second, and `failing` after the third.
 - **AC-5:** Given an `unsupported` watch, when the dashboard opens, then it shows the label "Not supported yet" and "We don't support this site yet." The label stays the same with `consecutiveFailures` 1, and is "Paused" when the watch is paused. (Test files: `apps/web/src/dashboard/dashboard.test.tsx` and `packages/shared/src/watch-state.test.ts`.)
 
@@ -88,7 +90,7 @@ Size sign: slice 1 touches more than 4 source files, because one status passes t
 
 ## Open questions
 
-None open. Sam approved the spec on 2026-12-25 with every default below.
+None open. Sam approved the spec on 2026-12-25 with every default below. The reviewer's findings then changed AC-2, AC-3 and AC-8. The spec's PR lists them for Sam to confirm before it merges.
 
 - [x] 1. A "Check now" button would let a user retry an unsupported watch after support ships. Default: no. Deleting and adding the watch again does the same, because it has no history to lose.
 
