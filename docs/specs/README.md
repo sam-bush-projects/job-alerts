@@ -116,6 +116,6 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | approved |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
-| [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | approved (slice 6 of 6 done; AC-23 pending) |
+| [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |
 | [`watch-management`](watch-management.md) | MVP | api, worker, shared | approved (AC-1 to AC-22, AC-24 done; wired with auth-magic-link; AC-23 manual) |
 | [`worker-egress`](worker-egress.md) | MVP | worker, harness | implemented |

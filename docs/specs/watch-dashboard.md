@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [web, api, shared, harness]
 ---
@@ -170,6 +170,15 @@ None open. Sam approved the spec on 2026-12-23 with every default below, web in 
 - [x] 4. Is a 60-second reload right? Default: yes. It matches the scheduler, which runs every minute.
 - [x] 5. Should the dashboard list the jobs it found? Default: not in the MVP. The plan's row names only last checked, last change and status.
 - [x] 6. New dependencies in `apps/web`: `next`, `react`, `react-dom`, `tailwindcss`, shadcn/ui components, `@tanstack/react-query`, `react-hook-form` (all named in the plan or `apps/web/AGENTS.md`), and for tests `@testing-library/react`, `@testing-library/user-event` and `jsdom`. Default: add them, in the slice that first needs each.
+
+## Live procedure results
+
+- **AC-23:** passed, except that the 2-minute limit wasn't timed. Sam applied the manifests from `main` with `kubectl apply` and did the browser steps on 2026-12-25, after #140 merged at 21:50 UTC, with `job-alerts-web` public on GHCR.
+  - The new Ingress was live about two minutes before the image was published, so `/` answered `no available server` until the pods could pull it. Both web pods were then `1/1`, on two nodes, with 0 restarts.
+  - `/` opens `/sign-in` in a clean browser session (checked by the agent with Chromium at 23:47 UTC). Sam signed in through the emailed link and landed on `/`.
+  - Sam added `https://securitymetrics.bamboohr.com/careers` with `engineer`. Its first check finished within about 3 minutes of the sign-in email, a span that includes signing in and adding the watch, and its label became "Retrying": BambooHR pages have no schema.org data, so that check fails as expected.
+  - `/healthz` answers `{"status":"ok"}`, and `/watches` without a session answers the API's 401.
+  - The unsubscribe link of the alert email from 06:20 UTC opened the API's page, and its button showed "Alerts paused".
 
 ## Dependencies
 

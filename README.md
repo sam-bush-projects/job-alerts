@@ -133,7 +133,7 @@ These controls reduce blocking risk, hosting cost, duplicate requests, and legal
 
 ## Project structure
 
-A pnpm monorepo. The harness, `packages/shared`, `packages/db` and the worker runtime work; `apps/api` and `apps/web` are being built spec by spec.
+A pnpm monorepo. The harness, the packages, `apps/worker`, `apps/api` and `apps/web` work; features are added spec by spec.
 
 ```text
 apps/
