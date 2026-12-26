@@ -6,7 +6,7 @@ Range: <since> to <until>
 
 Paste the output of `pnpm retro:collect --since <date>`.
 
-Compare each measure the previous retro (the latest file in `docs/retros/`) named with its value in this week's data. If it named none, or there is no earlier retro, say "None".
+Compare each measure the previous retro (the latest file in `docs/retros/`) named with its value in this week's data. Give both values with their number of PRs, and compare per PR. Leave out a lesson with `no column measures this`. If nothing is left, or there is no earlier retro, say "None".
 
 | Lesson | Measure | Value then | Value now |
 | ------ | ------- | ---------- | --------- |

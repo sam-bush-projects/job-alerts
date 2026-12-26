@@ -42,7 +42,7 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
 | --- | --------- | ------------------------------ | --- |
 | 1   | merged    | `claude/project-thread-c21dse` | 202 |
 | 2   | merged    | `claude/project-thread-zzx85z` | 207 |
-| 3   | in review | `claude/project-thread-344g7f` |     |
+| 3   | in review | `claude/project-thread-344g7f` | 211 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
