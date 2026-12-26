@@ -1,5 +1,8 @@
 name: PR review
 
+# The job is red unless the reviewer posts a comment and its verdict is `pass`
+# (docs/specs/review-verdicts.md). Not a required check.
+
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
@@ -55,6 +58,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        id: review
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -69,10 +73,14 @@ jobs:
             - Pull request: #${{ github.event.pull_request.number }}
             - Base ref: origin/${{ github.base_ref }}
             - Spec: ${{ steps.spec.outputs.path }}
-            - If the Spec line above is empty, post one comment saying the PR description names no valid spec (`Spec: docs/specs/<name>.md`) and stop.
+            - If the Spec line above is empty, post one comment saying the PR description names no valid spec (`Spec: docs/specs/<name>.md`), return your verdict and stop.
             - Review `git diff origin/${{ github.base_ref }}...HEAD`.
-            - Do not run pnpm. The CI jobs `check`, `e2e` and `integration` run the checks; say so in the notes of the AC table.
+            - Do not run pnpm. The CI jobs `check`, `e2e` and `integration` run the checks; say so in the notes of the AC table. Not running it here does not make your review incomplete.
             - Post exactly ONE comment with `gh pr comment ${{ github.event.pull_request.number }} --body-file -` or `--body`. Put blocking findings first, then the AC to test table.
+            - Post the comment first, then return your verdict as the structured output:
+              - `pass`: the comment says `approve`.
+              - `blocked`: the comment says `changes requested`, for a blocking finding or a criterion with no test.
+              - `partial`: the review is incomplete with nothing blocking so far, or the PR description names no valid spec.
           # The project sandbox can't start on GitHub's runners (its seccomp step
           # needs a nested user namespace they block), so the CI reviewer runs
           # without it: a throwaway VM, a read-only tool allowlist and
@@ -85,6 +93,7 @@ jobs:
             --effort high
             --permission-mode default
             --max-turns 30
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","blocked","partial"]}},"required":["verdict"],"additionalProperties":false}'
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
       - name: Require the review comment
         env:
@@ -101,3 +110,18 @@ jobs:
             echo "::error::The reviewer posted no comment"
             exit 1
           fi
+      - name: Fail unless the verdict is pass
+        # The model wrote it after reading the PR: it reaches the script only through env,
+        # and is never printed as is.
+        env:
+          REVIEW_OUTPUT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          node -e '
+          let verdict;
+          try {
+            verdict = JSON.parse(process.env.REVIEW_OUTPUT)?.verdict;
+          } catch {}
+          const known = ["pass", "blocked", "partial"].includes(verdict);
+          console.log(`pr-review: verdict ${known ? verdict : "missing or invalid"}`);
+          process.exit(verdict === "pass" ? 0 : 1);
+          '
