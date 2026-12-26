@@ -5,8 +5,11 @@ import type { Validators } from '../fetch/types.ts';
 // `createWatchCheckStore` and in memory for job tests, so it names only what a check reads and
 // writes, never a table or query.
 
-/** `failing` after 3 consecutive failed checks, `empty` when a page that had postings shows 0. */
-export type WatchStatus = 'ok' | 'failing' | 'empty';
+/**
+ * `failing` after 3 consecutive failed checks, `empty` when a page that had postings shows 0,
+ * `unsupported` when a page that was never read is on a site we don't know.
+ */
+export type WatchStatus = 'ok' | 'failing' | 'empty' | 'unsupported';
 
 /** The watch's health fields, written by every check that isn't stopped by a pause. */
 export interface WatchHealth {
