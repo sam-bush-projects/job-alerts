@@ -344,6 +344,16 @@ describe('platform-feeds', () => {
   const extractFeed = (body: string, url = feed.meta.url) =>
     extract({ body, url, requestedUrl: feed.meta.url, contentType: 'application/json' });
 
+  const feedFixtures = allFixtures.filter(
+    (slug) => loadFixture(slug).meta.strategy === 'json-feed',
+  );
+
+  it.each(feedFixtures)('AC-7: %s extracts exactly expected.json, in order', (slug) => {
+    const fixture = loadFixture(slug);
+
+    expect(okPostings(run(fixture))).toEqual(fixture.expected);
+  });
+
   it('AC-2: a Greenhouse feed gives exactly its 3 titles and links, in order', () => {
     const result = run(feed);
 
