@@ -100,27 +100,25 @@ Differences from Portfolio: a migration conflict is labelled although Claude nev
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-98sjpa | #129 |
-| 2   | merged    | claude/project-thread-btjnq5 | #148 |
-| 3   | in review | claude/project-thread-drp2wy |      |
-| 4   | merged    | claude/project-thread-wo0nfr | #130 |
-| 5   | merged    | claude/project-thread-g5e7sz | #151 |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-98sjpa | #129 |
+| 2   | merged | claude/project-thread-btjnq5 | #148 |
+| 3   | merged | claude/project-thread-drp2wy | #154 |
+| 4   | merged | claude/project-thread-wo0nfr | #130 |
+| 5   | merged | claude/project-thread-g5e7sz | #151 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. What is left is AC-10, the live test, once slice 3 has merged and the maintainer has done the `conflict-autofix` rows in `docs/setup.md`. Start line: `Run AC-10 of docs/specs/conflict-autofix.md and record the result`, from latest `main`. If it passes, the same PR sets the spec to `implemented`, updates its index row, and removes or updates its rows in `docs/setup.md`.
-
-Read: the spec (AC-10, Human steps, Live procedure results) and Portfolio's result under Results in its `docs/specs/conflict-autofix.md`.
+Nothing is left. Every slice is built, AC-10 passed on 2026-12-26 (Live procedure results in the spec), and the spec is `implemented`.
 
 Lessons:
 
 - The last step of `fix` decides by the merge step's `conflict` output if Claude was allowed to try. The Claude step's own outcome is also `skipped` when someone cancels the run, which must not label the PR.
 - When a PR isn't fixed, the last step's log says what Claude was denied and what it said.
-- The pinned Claude action commit differs from the one Portfolio's live test used, so AC-10 is its first proof.
+- Never write "fix", "close" or "resolve" right before a PR number in a PR body: merging it closes that PR, as it does an issue.
 - `AGENTS.md` is almost at both its caps (18000 bytes, 200 lines): a new line needs a trim first.
 - The hook tests need Node 26.
 - In a git worktree, `pr-loop` AC-2 and `skills` AC-3 fail (`.git` is a file there). Run `pnpm check` in a full checkout.
