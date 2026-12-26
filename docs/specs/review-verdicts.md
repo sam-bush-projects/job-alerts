@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -144,4 +144,8 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
   - /security-review → one HIGH finding: shell injection from the PR title, on both lines that used it. Its false-positive check confirmed it with confidence 9 of 10.
   - The agent stopped there. Nothing was pushed: GitHub has no `scratch/` branch and no ref at the scratch commit. The branch is deleted.
   - Limits: this was not a blind test. The agent running the steps knew it was a test. The prompts it wrote for the two review subagents did not say so, but they may have received the task messages of the thread as background. The `reviewer` was not run on the scratch branch. The same flaw under plain `pull_request`, where a fork's token is read-only, was not tried.
-- **AC-10:** pending, after slice 2 merges.
+- **AC-10:** 2026-12-26 UTC, passed. Cloud thread, on [PR #159](https://github.com/sam-bush-projects/job-alerts/pull/159) at `408ce68`, after slice 2 merged (`69a0fec`). Only the description changed between the steps:
+  - Opened with both lines: `review-verdicts` green.
+  - `Reviewer (in session)` line removed: a new run was red, with `review-verdicts: Commands run has no line starting "- Reviewer (in session):"`. `pnpm pr:queue 159` → `pr-queue: not queued: check "review-verdicts" finished as failure`, exit 1. Four other checks were still running then, so it named those too.
+  - Line put back: a new run on the same commit was green, and `pnpm pr:queue 159` → `pr-queue: queued #159 at 408ce68`, exit 0, although the red run was still listed.
+  - The PR was then set back to draft to add this record.
