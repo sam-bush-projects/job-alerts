@@ -35,6 +35,8 @@ The dashboard accepts any link, but the worker can read only some sites. A watch
 
 A watch that **has** a baseline worked before, so `unsupported-page` there still means the page changed and stays a failed check. `layout-changed` is always a failed check.
 
+Today `extract` also answers `unsupported-page` when its own code throws. That is our bug, not an unknown site, so slice 1 gives it the reason `extraction-error`, which is always a failed check.
+
 **Data:** the `status` column's check constraint gains `unsupported`, in a new migration that changes no rows. `watchHealthSchema` in `packages/shared` gains the same value.
 
 **What the user sees:** `watchState` gains the state `unsupported`, placed after `waiting` and before `failing`.
@@ -46,6 +48,8 @@ A watch that **has** a baseline worked before, so `unsupported-page` there still
 The second sentence arrives with slice 2, which makes it true.
 
 **Schedule:** an `unsupported` watch is due 24 hours after its last check. Every other watch stays at 30 minutes. An `unsupported` watch counts as delayed ("Checks delayed") after 24 hours plus the usual 90 minutes.
+
+**BambooHR:** its terms forbid automated monitoring, so daily checks aren't acceptable there either. The existing BambooHR watch should stay paused until BambooHR gives permission.
 
 **Known limits:**
 
@@ -60,8 +64,8 @@ Test file: `apps/worker/src/jobs/watch-check.test.ts`, unless a criterion names 
 ### Say so
 
 - **AC-1:** Given a database with a watch in each existing status, when the migration runs, then all 3 rows are unchanged, a watch can be saved with `status` `unsupported`, and one with `status` `other` is refused. (Test file: `packages/db/src/watch-status.int.test.ts`.)
-- **AC-2:** Given a watch with no baseline, when extraction answers `unsupported-page`, then `status` is `unsupported`, `consecutiveFailures` is 0, `lastError` is the message, `lastCheckedAt` is the time of the check, `lastSucceededAt` and `baselinedAt` are null, and 0 postings, alerts or emails exist. A second such check gives the same result.
-- **AC-3:** Given a baselined watch and `unsupported-page`, or a watch with no baseline and `layout-changed`, when it is checked, then `consecutiveFailures` goes up by 1 and `status` isn't `unsupported`.
+- **AC-2:** Given a watch with no baseline, when extraction answers `unsupported-page`, then `status` is `unsupported`, `consecutiveFailures` is 0, `lastError` is the message, `lastCheckedAt` is the time of the check, `lastSucceededAt` and `baselinedAt` are null, and 0 postings, alerts or emails exist. A second such check gives the same result. A watch with no baseline that was `failing` with 3 failures ends the same way.
+- **AC-3:** Given a baselined watch and `unsupported-page`, or a watch with no baseline and `layout-changed` or `extraction-error`, when it is checked, then `consecutiveFailures` goes up by 1 and `status` isn't `unsupported`. Given extraction code that throws, `extract` answers `extraction-error`. (Test files: this one, and `apps/worker/src/extract/extract.test.ts`.)
 - **AC-4:** Given an `unsupported` watch, when a check extracts 3 postings, then `status` is `ok`, `lastError` is null, 3 postings are stored, `baselinedAt` is set and 0 emails are sent. Given instead 3 failed fetches in a row, then `status` is `unsupported` after the first and second, and `failing` after the third.
 - **AC-5:** Given an `unsupported` watch, when the dashboard opens, then it shows the label "Not supported yet" and "We don't support this site yet." The label stays the same with `consecutiveFailures` 1, and is "Paused" when the watch is paused. (Test files: `apps/web/src/dashboard/dashboard.test.tsx` and `packages/shared/src/watch-state.test.ts`.)
 
@@ -69,7 +73,7 @@ Test file: `apps/worker/src/jobs/watch-check.test.ts`, unless a criterion names 
 
 - **AC-6:** Given `unsupported` watches last checked 23 hours 59 minutes and 24 hours ago, and an `ok` watch last checked 30 minutes ago, when `schedule-checks` runs, then the second and third are queued and the first isn't. A new watch is still queued at once. (Test file: `apps/worker/src/jobs/schedule-checks.int.test.ts`.)
 - **AC-7:** Given an `unsupported` watch last checked exactly 25 hours 30 minutes ago, when `watchState` runs, then it is `unsupported`; 1 second later it is `overdue`. The help text now ends with "We'll try again once a day." (Test files: `packages/shared/src/watch-state.test.ts` and `apps/web/src/dashboard/dashboard.test.tsx`.)
-- **AC-8:** Manual, by a human after deploying: the existing BambooHR watch shows "Not supported yet" within 35 minutes. The next day, "Last checked" is less than 25 hours ago.
+- **AC-8:** Manual, by a human after deploying: add a career page on a site the worker doesn't know, whose terms and robots.txt allow automated reading. It shows "Not supported yet" within 2 minutes. The next day, "Last checked" is less than 25 hours ago.
 
 ## Slices
 
@@ -93,5 +97,5 @@ None open. Sam approved the spec on 2026-12-25 with every default below.
 - `watch-check` (implemented): slice 1 narrows AC-27. An `unsupported-page` on a watch with no baseline is no longer a failed check.
 - `watch-management` (approved): slice 2 adds the 24-hour rule to its schedule (AC-2 there keeps 30 minutes for every other watch).
 - `watch-dashboard` (approved): gains one row in its state table, and its delayed rule (AC-8 there) gets the exception.
-- `posting-extraction` (implemented): supplies `unsupported-page`. It doesn't change.
+- `posting-extraction` (implemented): supplies `unsupported-page`. Slice 1 adds the reason `extraction-error` to it.
 - `platform-feeds` (approved): independent. Either can be built first.

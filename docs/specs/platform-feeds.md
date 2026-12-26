@@ -51,7 +51,7 @@ The worker can read a career page only if the page holds schema.org `JobPosting`
 The watch keeps the link the user pasted. On each check, if `findJobBoard` returns a job list, the worker requests the feed and never the pasted page. Otherwise nothing changes from today.
 
 - `fetchPage` gains an option to ask for JSON. It then sends `Accept: application/json`, accepts only `application/json`, and allows 20 MB instead of 5 MB, because Lever and Ashby put every job description in the list. robots.txt is read from the feed's own host.
-- `extract` gains the `json-feed` strategy, chosen by the feed's address and tried before the others. It takes the title and the public link of each job:
+- `extract` gains the `json-feed` strategy, chosen by the address the worker requested and tried before the others. It takes the title and the public link of each job:
 
   | Platform   | Jobs            | Title   | Link           | Skipped                     |
   | ---------- | --------------- | ------- | -------------- | --------------------------- |
@@ -59,7 +59,7 @@ The watch keeps the link the user pasted. On each check, if `findJobBoard` retur
   | Lever      | the whole array | `text`  | `hostedUrl`    | none                        |
   | Ashby      | `jobs`          | `title` | `jobUrl`       | jobs with `isListed: false` |
 
-- A feed that isn't valid JSON, has no job list, or lists jobs of which none has a usable title and link, is `layout-changed`. An empty list is a success with 0 postings.
+- A feed that redirects to another address, isn't valid JSON, has no job list, or lists jobs of which none has a usable title and link, is `layout-changed`. An empty list is a success with 0 postings.
 - **A failed feed is a failed check.** The worker tries the feed again at the next check and never falls back to the web page, whose links could differ and send duplicate alerts.
 - All companies on one platform share a feed host, so the 10-second gap allows about 180 checks per platform in 30 minutes. That is far above what the MVP needs.
 
@@ -86,7 +86,7 @@ Test file: `apps/worker/src/extract/extract.test.ts`, unless a criterion names a
 ### Greenhouse
 
 - **AC-1:** Given each Greenhouse job-list link form in the table, with and without a trailing slash, when `findJobBoard` runs, then it returns Greenhouse and that feed address. Given `https://www.example.org/careers`, `https://boards.greenhouse.io/` or a link whose path can't be decoded, then it returns `null` and doesn't throw. (Test file: `packages/shared/src/job-board.test.ts`.)
-- **AC-2:** Given a Greenhouse feed with 3 jobs, when extracted, then the result is `ok: true` with strategy `json-feed` and exactly those 3 titles and links, in order. Given an empty `jobs` list, then `ok: true` with 0 postings. Given invalid JSON, JSON without `jobs`, or 2 jobs that both lack a title, then `ok: false` with reason `layout-changed`.
+- **AC-2:** Given a Greenhouse feed with 3 jobs, when extracted, then the result is `ok: true` with strategy `json-feed` and exactly those 3 titles and links, in order. Given an empty `jobs` list, then `ok: true` with 0 postings. Given invalid JSON, JSON without `jobs`, or 2 jobs that both lack a title, or an answer that came from another address after a redirect, then `ok: false` with reason `layout-changed`.
 - **AC-3:** Given a request for JSON, when the server answers `application/json`, then the result is `fetched` and the server saw `Accept: application/json`. When it answers `text/html`, then the result is `unsupported-content-type`. A 6 MB JSON body is `fetched`, and one over 20 MB is `too-large`. A request for a page still refuses JSON and still stops at 5 MB. (Test file: `apps/worker/src/fetch/fetch-page.test.ts`.)
 - **AC-4:** Given a new watch on a Greenhouse link, when its first check finds 2 jobs, then 2 postings are stored and 0 emails are sent. When the next check finds a third job that matches the keywords, then exactly 1 alert is recorded, with that job's link. Both checks request only the feed address. (Test file: `apps/worker/src/jobs/watch-check.test.ts`.)
 - **AC-5:** Given a baselined watch on a Greenhouse link, when its feed answers 404, answers 500, is blocked by robots.txt or is `layout-changed`, then the check makes exactly 1 fetch call, for the feed, `consecutiveFailures` goes up by 1, and no posting or alert changes. (Test file: `apps/worker/src/jobs/watch-check.test.ts`.)
@@ -126,6 +126,8 @@ Test file: `apps/worker/src/extract/extract.test.ts`, unless a criterion names a
 | 3   | AC-9, AC-10, AC-11           | Lever.                                                                                   | 150             |
 | 4   | AC-12, AC-13, AC-14, AC-15   | Ashby.                                                                                   | 130             |
 | 5   | AC-16, AC-17, AC-18, AC-19   | Tell the user what a pasted link will watch: refuse single jobs, explain filtered links. | 180             |
+
+Size signs: slice 1 changes more than 4 source files, because it is one behaviour's whole path (link, fetch, extract, check). Slice 5 joins two messages that are too small to ship alone, and both answer the same question: what will this link watch?
 
 Until slice 5, a single-job link is accepted and then fails its checks, as it does today.
 

@@ -33,6 +33,7 @@ The first check for a watch records existing postings as a baseline and does not
 - Create, edit, pause, and delete watches
 - Career-page URL, include keywords, and exclude keywords
 - Baseline existing postings on the first fetch
+- Auto-detect and read Greenhouse, Lever, and Ashby feeds
 - Posting deduplication and keyword matching
 - Alert emails containing the job title, link, and matched keyword
 - Dashboard status including last checked and last change
@@ -40,7 +41,7 @@ The first check for a watch records existing postings as a baseline and does not
 
 ### Planned for v1
 
-- Auto-detect and read Greenhouse, Lever, Ashby, and Workable feeds
+- Find hiring-platform job lists embedded in company pages, and read Workable feeds
 - Read schema.org `JobPosting` markup
 - Use Playwright as a JavaScript-rendered-page fallback
 - Daily digest and per-watch frequencies
@@ -401,13 +402,13 @@ Planned agent roles include a planner, implementer, reviewer, and test writer. A
 
 ## Roadmap
 
-| Phase                        | Scope                                                                             | Exit gate                                                           |
-| ---------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Foundations and harness      | Monorepo, CI, local Docker setup, database schema, saved career-page fixtures     | An agent opens passing CI without human edits                       |
-| MVP: core loop               | Magic-link sign-in, watch management, fetchers, extraction, diff, matching, email | First live alert, then five users watching twenty pages             |
-| v1: coverage and reliability | Platform feeds, Playwright fallback, health alerts, digest, filters               | Two clean weeks with at least 90% detection and under 1% duplicates |
-| Mobile and polish            | PWA, onboarding, accessibility, performance, privacy and unsubscribe audit        | Launch checklist complete                                           |
-| Later                        | LLM extraction, browser extension, resume scoring                                 | Prioritize from beta usage                                          |
+| Phase                        | Scope                                                                                             | Exit gate                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Foundations and harness      | Monorepo, CI, local Docker setup, database schema, saved career-page fixtures                     | An agent opens passing CI without human edits                       |
+| MVP: core loop               | Magic-link sign-in, watch management, fetchers, extraction, platform feeds, diff, matching, email | First live alert, then five users watching twenty pages             |
+| v1: coverage and reliability | Embedded platform lists, Playwright fallback, health alerts, digest, filters                      | Two clean weeks with at least 90% detection and under 1% duplicates |
+| Mobile and polish            | PWA, onboarding, accessibility, performance, privacy and unsubscribe audit                        | Launch checklist complete                                           |
+| Later                        | LLM extraction, browser extension, resume scoring                                                 | Prioritize from beta usage                                          |
 
 ## Risks
 
