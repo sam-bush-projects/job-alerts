@@ -81,6 +81,8 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 Start line: None. Every slice is merged, and AC-5, AC-10 and AC-13 are recorded in the spec.
 
+Parser fix, 2026-12-26 (ai-bootstrap #118, after #179): a comment that opens on a bullet or in a quote hides the lines after it, a struck-through second line counts, NAME and FINDING are placeholders only where the template puts them, and `<` never starts a name, finding or reason. Known gap: a comment in a quote inside a list item (`- > <!--`) does not hide the lines after it.
+
 Lessons:
 
 - A skill may name only paths that exist in backticks: write /security-review and origin/HEAD without backticks in `open-pr` (`skills` AC-3).

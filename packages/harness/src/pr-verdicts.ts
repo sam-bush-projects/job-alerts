@@ -5,13 +5,15 @@
 // A verdict word ends at the end of the line or at `,`, `.` or `;`: `passed` is not `pass`.
 const PASS = /^pass(?:$|[,.;])/;
 const NOT_NEEDED = /^not needed(?:$|[,.;])/;
-const NOT_RUN = /^not run:\s*\S/;
-const ACCEPTED = /^accepted by\s+[^:\s][^:]*:\s*\S/;
-// What the template leaves to fill in; no verdict passes with one left.
-const PLACEHOLDER = /<(?:n|reason|name|finding)>|\bNAME\b|\bFINDING\b/;
+const NOT_RUN = /^not run:\s*[^\s<]/;
+const ACCEPTED = /^accepted by\s+[^:\s<][^:]*:\s*[^\s<]/;
+// What the template and open-pr leave to fill in; no verdict passes with one left. Elsewhere in a
+// verdict, NAME and FINDING are ordinary words.
+const PLACEHOLDER = /<(?:n|reason|name|finding)>|\baccepted by\s+NAME\b|:\s*FINDING\b/;
 
-// What can sit between the words of a name: `**Security review**:`, `<b>Security review</b>:`.
-const GAP = '(?:[\\s*_`]|<[^<>]*>)*';
+// What can sit between the words of a name: `**Security review**:`, `~~Security review~~:`,
+// `<b>Security review</b>:`.
+const GAP = '(?:[\\s*_`~]|<[^<>]*>)*';
 
 const QUOTE = /^ {0,3}>/;
 const LIST_ITEM = /^ *(?:(?:[-*+]|\d+[.)]) +)+/;
@@ -63,6 +65,7 @@ function commandsRun(body: string): string[] {
   let items: { quotes: number; indent: number }[] = [];
   for (const raw of body.split(/\r?\n/)) {
     let line = expandTabs(raw);
+    let indent = 0; // Where the text of the list item around the line starts.
     if (comment) {
       // The rest of the line that ends a comment is not Markdown, so it opens no code block.
       const end = line.indexOf('-->');
@@ -91,7 +94,7 @@ function commandsRun(body: string): string[] {
       const marker = LIST_ITEM.exec(rest.text)?.[0];
       if (marker) items.push({ quotes: rest.quotes, indent: marker.length });
       const last = items.at(-1);
-      const indent = last?.quotes === rest.quotes ? last.indent : 0;
+      indent = last?.quotes === rest.quotes ? last.indent : 0;
       const fence = FENCE.exec(rest.text.slice(indent))?.groups?.fence;
       if (fence) {
         block = { fence, quotes: rest.quotes, indent };
@@ -99,8 +102,8 @@ function commandsRun(body: string): string[] {
       }
     }
     line = withoutComments(line);
-    // Only a comment that starts a line hides the lines after it.
-    comment = /^ {0,3}<!--/.test(line);
+    // Only a comment that starts a line, after any quote or list mark, hides the lines after it.
+    comment = /^ {0,3}<!--/.test(unquote(line).text.slice(indent));
     if (comment) continue;
     const heading = /^##? +(.*?)\s*$/.exec(line);
     if (heading) inside = heading[1] === 'Commands run';
