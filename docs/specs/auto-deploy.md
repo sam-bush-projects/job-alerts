@@ -120,7 +120,16 @@ Size signs: slice 2 joins two things and changes files in two areas, because the
 - [x] 2. Should migrations run automatically? **Yes** (Sam, 2026-12-25), because each one was already reviewed by a human before the merge. The alternative is to stop the deploy when a migration is pending, and wait for a human to run the Job.
 - [x] 3. Should CI also apply Postgres and Redis changes, as Portfolio does? **No** (Sam, 2026-12-25). Portfolio's database is rebuilt from git at each start, but this one holds users and watches that exist nowhere else.
 
-Changes after Sam's approval: one click instead of automatic deploys, the `changed` job that asks GitHub instead of the cluster, the guard on approvals (AC-11), and tighter wording in AC-1 to AC-7. PR 139 added the fixed `deploy` concurrency group, moved the check for a failed migration Job into the first slice, and added the first setup step (the "Network policies" section). With the plan Sam approved on 2026-12-25: the first slice became three, web is covered, and undoing a NetworkPolicy takes two steps. `patches` and `tsconfig.base.json` became counted paths, because the images copy them. Sam asked on 2026-12-26 for a login to Tailscale with OIDC, as Portfolio now has, instead of an OAuth client secret: it changed AC-1, AC-4 of `guardrails`, Reaching the cluster and Human setup. Slice 1's pull request, for Sam to confirm by merging it: a Deployment that doesn't exist yet doesn't stop the script (AC-3), and `*.test.tsx` files and three dev-only `package.json` files don't count (Skipping).
+Changes after Sam's approval: one click instead of automatic deploys, the `changed` job that asks GitHub instead of the cluster, the guard on approvals (AC-11), and tighter wording in AC-1 to AC-7. PR 139 added the fixed `deploy` concurrency group, moved the check for a failed migration Job into the first slice, and added the first setup step (the "Network policies" section). With the plan Sam approved on 2026-12-25: the first slice became three, web is covered, and undoing a NetworkPolicy takes two steps. `patches` and `tsconfig.base.json` became counted paths, because the images copy them. Sam asked on 2026-12-26 for a login to Tailscale with OIDC, as Portfolio now has, instead of an OAuth client secret: it changed AC-1, AC-4 of `guardrails`, Reaching the cluster and Human setup. The first approved deploy, on 2026-12-26, showed that CI can't look up `k8s.samuelbush.me`, so the CI kubeconfig now holds the node's address (Reaching the cluster). Slice 1's pull request, for Sam to confirm by merging it: a Deployment that doesn't exist yet doesn't stop the script (AC-3), and `*.test.tsx` files and three dev-only `package.json` files don't count (Skipping).
+
+## Results
+
+2026-12-26 UTC, from the logs of the `images` runs on GitHub. Both deploys waited until Sam approved them.
+
+- **AC-5:** partly seen, in two deploys.
+  - Run 51998765290 (`dc91b0b`) carried merges that change the API and worker. The migration and all three rollouts succeeded, but the job was red: Cloudflare's Bot Fight Mode challenged the runner's `/healthz` requests. Sam turned it off.
+  - Run 51999266260 (`b8a4c15`, a merge that changes only docs) was green in 1 minute 40 seconds. `deploy.sh` rolled out all three Deployments and ended with `deploy: b8a4c15… is live`, and `https://jobs.samuelbush.me/healthz` returned 200, also from outside GitHub.
+  - Left: the output of `kubectl -n job-alerts get deploy -o wide` after a deploy.
 
 ## Dependencies
 

@@ -384,6 +384,8 @@ To leave the cluster as it is, choose **Reject** instead. A deploy that isn't ap
 
 The job runs `deploy/k8s/deploy.sh`. It runs the migration Job and applies the Kustomization with the images of that commit, then waits for the rollouts and `/healthz`. It exits 1 at the first failure.
 
+Keep Cloudflare's **Bot Fight Mode** off for `samuelbush.me`. It challenges GitHub's runners, so the `/healthz` check fails and the job is red, although the new version runs.
+
 You can also run the script yourself, but not while a `deploy` job runs, because nothing keeps the two apart. On the control node, in a clean checkout with full history (not a shallow clone):
 
 1. Get the newest `main`, and wait until its images are published:
