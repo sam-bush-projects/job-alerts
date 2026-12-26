@@ -2,11 +2,11 @@
 
 Job-alerts: users add career-page URLs with include/exclude keywords; a worker polls the pages, extracts postings, and emails deduplicated alerts for new matching jobs. A dashboard shows watch status and health.
 
-Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Each package has its own `AGENTS.md`: read it before editing that package.
+Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Read a package's own `AGENTS.md` before you edit it.
 
 ## Status
 
-Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. State of each feature: `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. State of each feature: `docs/specs/README.md`. Commands marked _planned_ don't exist yet: if you need one, report it, never as passing.
 
 ## Commands
 
@@ -75,7 +75,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 - **One worktree per session:** each session works in its own git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
 - **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
 - **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
-- **Follow existing patterns.** Where none exists, choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
+- **Follow existing patterns.** Otherwise choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
@@ -83,14 +83,15 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 
 ## Subagents
 
-Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is approved once, then steps 2 to 5 run per slice, one slice per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
-1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
+1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves it.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
-3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
-4. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). Don't pass a summary, the plan or your reasoning; it reads the diff itself.
+3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes, never edits tests, fixtures or criteria, and reports a test it thinks is wrong.
+4. **`refactorer`**: give it the spec path, slice and base ref, no plan. It cleans up the slice's source, never tests. If it fails, undo and go on.
+5. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). No summary, plan or reasoning; it reads the diff itself.
 
-The plan is approved once. Steps 2 to 4 then run once per slice, one slice per session (see Sessions), through the `implement-spec` skill. Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. After 2 review rounds that still have blocking findings, stop and ask a human.
+Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. Blocking findings left after 2 review rounds: ask a human.
 
 ## Sessions
 
@@ -106,7 +107,7 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions.
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, reviewer 50.
+Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, refactorer 40, reviewer 50. At its cap, output is partial: stop, report and ask (`refactorer`: undo, go on).
 
 | Limit                          | Where                                    | Value               |
 | ------------------------------ | ---------------------------------------- | ------------------- |
@@ -121,11 +122,9 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
 | Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
 
-A subagent that hits `maxTurns` returns partial output. Treat that as a stop: report and ask before resuming.
-
 ## Guardrails
 
-Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before you change `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
+Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before changing `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
 
 - **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role` and `pnpm dev` run outside it.
 - **No production credentials** in the repo, a `.env` file or an agent's shell.
@@ -140,7 +139,7 @@ Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/sp
 Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/hooks.md`). They prevent accidents; they are not a security boundary. What each covers: `.claude/rules/hooks.md`. Read it before changing a hook, or when one blocks wrongly. If a hook can't find Node, the `.env` guard blocks every tool: a human unlocks with `! mv .claude/settings.json .claude/settings.json.off`.
 
 - `guard-env.ts`: denies `.env` and `.env.*` files, except `.env.example`.
-- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, adding the `migration-reviewed` label, deploy approvals and `production` changes.
+- `guard-merge.ts`: denies merge, auto-merge, approve, direct queue calls, force-push, push to `main`, adding the `migration-reviewed` label, and deploy approvals or `production` changes.
 - `after-edit.ts`: formats the edited file and typechecks its package.
 - `review-record.ts`: records a passing `reviewer` report for the working tree.
 - `review-gate.ts`: denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. New content needs a new review. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`.
@@ -163,7 +162,7 @@ Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: we
 
 MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts with them; don't guess. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
-- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, including `~/.bashrc`.
+- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, not even `~/.bashrc`.
 - `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
 - `playwright`: look at UI changes on `localhost`. Serve the page first.
 
@@ -196,4 +195,4 @@ The loop: the agent opens the PR with the `open-pr` skill; CI runs `check`, `e2e
 - Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).
 - Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up.
 - Every repository setting is a human step: give the exact command and keep its row in `docs/setup.md` current.
-- Read `.claude/rules/pr.md` before you change a workflow or a repository setting, add or remove a language, queue a stacked PR, or when a required check fails for an infrastructure reason.
+- Read `.claude/rules/pr.md` before changing a workflow or a repository setting, add or remove a language, queue a stacked PR, or when a required check fails for an infrastructure reason.
