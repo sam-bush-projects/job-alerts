@@ -56,20 +56,32 @@ Tests first, in `packages/harness/src/review-verdicts.test.ts`: AC-6 and AC-7 ru
 5. PR template and `open-pr`: both review lines, the red-check fix (edit the description), and the wait after "ready". No step is renumbered. Leave the own-limits line in step 6, `docs/specs/agent-queue.md` and `pr-queue-rules.test.ts` alone: another thread changes them and merges first.
 6. `.claude/rules/pr.md`, `packages/harness/AGENTS.md`, the AC-10 row in `docs/setup.md`, the spec index and the #94 row in `docs/template-sync.md`. `AGENTS.md` can't grow by a line.
 
+## Plan: slice 3
+
+Reviewed by the building agent (Sam approves specs only, 2026-12-25). Tests first: AC-11 and AC-12 in `packages/harness/src/review-verdicts.test.ts`, AC-14 in `packages/harness/src/pr-queue.test.ts`. AC-13 is live, after merge, and an agent can run all of it.
+
+1. `.github/workflows/pr-review.yml`: an `id` on the Claude step, `--json-schema` in `claude_args`, the verdict rules under CI context, and a last step after "Require the review comment" that reads the verdict from `env` with inline `node -e`. Start from the template's `ai-review.yml` (#96). Keep `--allowedTools` and the turn limit: other tests pin them.
+2. `packages/harness/src/pr-queue.ts`: for `review` and `review-verdicts` from GitHub Actions (app 15368), drop skipped runs before the newest one is picked, and want a `success`. An unfinished or red run gives one line, not two. Skip the missing-run rule when `user.login` is `dependabot[bot]`. The fixtures of a ready PR in the existing tests need both runs.
+3. `open-pr` steps 5 and 6, "Fixing an open PR" (it says that old, skipped runs count as passed) and `.claude/rules/pr.md`. No step is renumbered.
+4. The AC-13 row in `docs/setup.md`, the #96 row in `docs/template-sync.md`, the spec index. `AGENTS.md` can't grow by a line.
+
+`pr-review.yml` and `pr-queue.ts` are on the sensitive list, so /security-review runs before the push.
+
 ## Slices
 
-| #   | State  | Branch                         | PR   |
-| --- | ------ | ------------------------------ | ---- |
-| 1   | merged | `claude/project-thread-7fcicn` | #149 |
-| 2   | merged | `claude/project-thread-pvh916` | #153 |
+| #   | State     | Branch                         | PR   |
+| --- | --------- | ------------------------------ | ---- |
+| 1   | merged    | `claude/project-thread-7fcicn` | #149 |
+| 2   | merged    | `claude/project-thread-pvh916` | #153 |
+| 3   | in review | `claude/project-thread-tuh3ex` | #160 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `/port-template 96`, in a new session from latest `main`. No slice is left to build here.
+Every slice is built. What is left is AC-13, the live test. Start line: `Run AC-13 of docs/specs/review-verdicts.md and record the result`, from latest `main`, once slice 3's PR has merged. If it passes, the same PR sets the spec and its index row to `implemented`, sets slice 3 to `merged`, and removes the AC-13 row from `docs/setup.md`.
 
-Read: template #96 (its spec's slice 3: a red `review` check when the CI review blocks). It needs new criteria in `docs/specs/review-verdicts.md`, which Sam approves. The same change should make `pnpm pr:queue` want a passed `review-verdicts` run, not only a skipped one, except for Dependabot.
+For AC-13: branch from `main`, break a criterion of an implemented spec without failing `pnpm check`, give the PR both review lines, and don't tell the reviewer that it is a test. Close the PR unmerged.
 
 Lessons:
 

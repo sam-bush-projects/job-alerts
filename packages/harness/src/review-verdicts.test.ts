@@ -1,4 +1,4 @@
-/** Spec: docs/specs/review-verdicts.md (AC-5 and AC-10 are live procedures). */
+/** Spec: docs/specs/review-verdicts.md (AC-5, AC-10 and AC-13 are live procedures; AC-14 is in pr-queue). */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -255,6 +255,16 @@ describe('review-verdicts', () => {
   });
 });
 
+type Step = {
+  id?: string;
+  if?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, string>;
+  'continue-on-error'?: boolean;
+};
+
 const REVIEWER = '- Reviewer (in session): ';
 const SECURITY = '- Security review: ';
 const section = (...lines: string[]) =>
@@ -391,7 +401,6 @@ describe('review-verdicts', () => {
     expect(res.problems, res.stdout).toHaveLength(Number(status));
   });
 
-  type Step = { uses?: string; run?: string; env?: Record<string, string>; with?: object };
   type Job = { if?: string; permissions?: unknown; steps: Step[] };
   type Workflow = {
     on: { pull_request: { types: string[]; branches: string[] } };
@@ -460,5 +469,94 @@ describe('review-verdicts', () => {
     const others = 'pnpm-lock.yaml apps/api/src/auth/store.test.ts apps/web/app/api/route.spec.tsx';
     const paths = `${listed} ${others}`.split(' ');
     expect(sensitivePaths(paths, parsePatterns(read(LIST)))).toEqual(listed.split(' '));
+  });
+});
+
+describe('review-verdicts', () => {
+  /** The Claude step of pr-review.yml, and the later step that gets its structured output. */
+  function ciReview() {
+    const text = read('.github/workflows/pr-review.yml');
+    const { jobs } = parse(text) as { jobs: { review: { steps: Step[] } } };
+    const { steps } = jobs.review;
+    const at = steps.findIndex((s) => s.uses?.startsWith('anthropics/claude-code-action@'));
+    const review = steps[at];
+    const output = `\${{ steps.${review?.id}.outputs.structured_output }}`;
+    const verdict = steps.slice(at + 1).find((s) => Object.values(s.env ?? {}).includes(output));
+    const name = Object.entries(verdict?.env ?? {}).find(([, value]) => value === output)?.[0];
+    return { text, steps, review, verdict, name };
+  }
+
+  it('AC-11: claude_args has one --json-schema with only a required verdict', () => {
+    const args = ciReview().review?.with?.claude_args ?? '';
+    expect(args.match(/--json-schema/g)).toHaveLength(1);
+    const schema = JSON.parse(/--json-schema\s+'([^']*)'/.exec(args)?.[1] ?? 'null') as {
+      properties: { verdict: { enum: string[] } };
+    };
+    expect(schema).toMatchObject({ type: 'object', required: ['verdict'] });
+    expect(Object.keys(schema.properties)).toEqual(['verdict']);
+    expect([...schema.properties.verdict.enum].sort()).toEqual(['blocked', 'partial', 'pass']);
+  });
+
+  it.each<[string, RegExp]>([
+    ['pass', /\bapprove\b/i],
+    ['blocked', /changes requested/i],
+    ['partial', /\bincomplete\b/i],
+    ['partial', /valid spec/i],
+  ])('AC-11: the prompt says to return `%s` for %s', (verdict, when) => {
+    // A sentence, bullet or table row that names this verdict and no other.
+    const parts = (ciReview().review?.with?.prompt ?? '').split(
+      /(?<=[.;])\s+|\n(?=\s*[-*|] )|\n\s*\n/,
+    );
+    const rules = parts.filter(
+      (p) => p.match(/`(pass|blocked|partial)`/g)?.join() === `\`${verdict}\``,
+    );
+    expect(rules.join('\n')).toMatch(when);
+  });
+
+  it('AC-11: the last step gets the output only through env and cannot be skipped', () => {
+    const { text, steps, review, verdict } = ciReview();
+    expect(review?.id, 'the Claude step has an id').toBeDefined();
+    expect(verdict, 'a later step with the output in env').toBeDefined();
+    expect(verdict).toBe(steps.at(-1));
+    expect(text.match(/outputs\.structured_output/g)).toHaveLength(1);
+    expect(verdict?.run).not.toContain('${{');
+    expect(verdict?.if).toBeUndefined();
+    expect(verdict?.['continue-on-error']).toBeUndefined();
+  });
+
+  it.each<[string, number]>([
+    ['{"verdict":"pass"}', 0],
+    ['{"verdict":"blocked"}', 1],
+    ['{"verdict":"partial"}', 1],
+    ['{"verdict":"MARKER"}', 1],
+    ['', 1],
+    ['MARKER is not JSON', 1],
+    ['null', 1],
+  ])("AC-11: the verdict step's script, given '%s', exits %i", (value, status) => {
+    const { verdict, name = '' } = ciReview();
+    expect(verdict?.run, 'the verdict step has a script').toBeDefined();
+    const env = { ...cleanEnv(), [name]: value };
+    const res = spawnSync('bash', ['-e', '-c', verdict?.run ?? ''], { env, encoding: 'utf8' });
+    const output = res.stdout + res.stderr;
+    expect(res.status, output).toBe(status);
+    expect(output).toMatch(/^pr-review: [^\n]*\n$/);
+    expect(output, 'an unknown value is not quoted').not.toContain('MARKER');
+  });
+
+  it.each(['.claude/skills/open-pr/SKILL.md', '.claude/rules/pr.md'])(
+    'AC-12: %s says a blocked or partial CI review turns review red and pr:queue refuses',
+    (file) => {
+      const about = read(file)
+        .split('\n')
+        .filter((line) => /`blocked`/.test(line) && /`partial`/.test(line))
+        .join('\n');
+      expect(about).toMatch(/`review`[^.]*\bred\b/i);
+      expect(about).toMatch(/pnpm pr:queue[^.]*\brefuses\b/i);
+    },
+  );
+
+  it('AC-12: open-pr asks the human about a wrong finding and never re-rolls the review', () => {
+    expect(openPr()).toMatch(/\bwrong\b[^\n]*\bask(s)?\b[^.\n]*\bhuman\b/i);
+    expect(openPr()).toMatch(/\b(never|don't|do not)\b[^.\n]*\breviews?\b[^.\n]*until one passes/i);
   });
 });
