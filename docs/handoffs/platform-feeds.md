@@ -12,7 +12,7 @@ Approved 2026-12-26 by Sam. No migration, no new dependency. New tests go in a `
 2. Real feeds: at slice 2's pause Sam runs all three capture commands once, in his own checkout of that branch, and attaches the folders to the thread. Lever and Ashby wait outside the repository until slices 3 and 4, because AC-7 fails on a platform that isn't built. The cloud can't reach the feed hosts; don't ask for access.
 3. Which small company per platform (5 to 30 open jobs is best): ask Sam at slice 2's pause.
 
-Greenhouse's robots.txt was read by Sam on 2026-12-26: only `Disallow: /embed/`, so the feed is allowed.
+Greenhouse's robots.txt was read by Sam on 2026-12-26: only `Disallow: /embed/`, so the feed is allowed. Lever's EU robots.txt, read by Sam the same day, says `Allow: /` with `Crawl-delay: 1`: allowed too, and the 10-second gap is slower than it asks. `pnpm fixture:capture` checked `api.lever.co` itself on 2026-12-26.
 
 ### Invariants
 
@@ -72,23 +72,24 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-gwd0s4 | #171 |
-| 2   | in review   | claude/project-thread-4sidut |      |
-| 3   | not started |                              |      |
+| 2   | merged      | claude/project-thread-4sidut | #176 |
+| 3   | in review   | claude/project-thread-ohrzyo |      |
 | 4   | not started |                              |      |
 | 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/platform-feeds.md`, once slice 2 has merged.
+Start line: `Build slice 4 of docs/specs/platform-feeds.md`, once slice 3 has merged.
 
-Read: the plan above and the spec's "Lever" criteria.
+Read: the plan above and the spec's "Ashby" criteria.
 
-Before slice 3, Sam opens <https://api.eu.lever.co/robots.txt>. The real Lever and Ashby feeds were captured on 2026-12-26 and are only on Sam's Claude VM, in the worktree `/home/sam/repositories/job-alerts/.claude/worktrees/feed-capture`, under `test-fixtures/careers-pages/`: `system1-lever` (7 jobs) and `intro-ashby` (9 jobs). Don't remove that worktree before slice 4. Their `expected.json` files are still stubs, and they hold full job descriptions: check those for personal data.
+The real Ashby feed was captured on 2026-12-26 and is only on Sam's Claude VM, in the worktree `/home/sam/repositories/job-alerts/.claude/worktrees/feed-capture`, at `test-fixtures/careers-pages/intro-ashby`: 9 jobs, `page.json` 125,262 bytes, sha256 `9e90d7f5359c7e96d0afa6796bd91886d9eccc4e25bbd0f758474c5fc3add984`. Don't remove that worktree before slice 4 has it. Its `expected.json` is still a stub, and it holds full job descriptions: check those for personal data.
 
 Lessons:
 
 - In the cloud, `node` is version 22, and the hook tests fail on it. Install Node 26 from nodejs.org and put it first on `PATH` before `pnpm check`, commits and pushes.
 - `extract` picks `json-feed` by `requestedUrl` (default `url`), so `capture-fixture.ts` must save the feed address as the fixture's `url`.
-- To add a platform: its links and feed pattern in `job-board.ts`, its field names in `FIELDS` in `json-feed.ts`.
-- The real Greenhouse feed (`lithic-greenhouse`, 12 jobs) has the field names the spec assumed.
-- Without the captured feed the reviewer blocks, so the review gate refuses a push. Get the capture before the review: a Remote Control session on Sam's VM can run it.
+- To add a platform: an entry in `PLATFORMS` in `job-board.ts` (link hosts, feed addresses, feed pattern, name rule), and its field names in `FIELDS` in `json-feed.ts`.
+- The real Greenhouse and Lever feeds (`lithic-greenhouse`, 12 jobs; `system1-lever`, 7 jobs) have the field names the spec assumed.
+- Without the captured feed the reviewer blocks, so the review gate refuses a push. Get the capture before the review.
+- That VM has no project files folder and can't attach files to a thread. A Remote Control session there can send the feed as text: encode repeated text as back-references with a checksum per line, then compare the decoded file's sha256.

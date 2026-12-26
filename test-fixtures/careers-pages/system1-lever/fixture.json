@@ -1,0 +1,8 @@
+{
+  "source": "captured",
+  "url": "https://api.lever.co/v0/postings/system1?mode=json",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Captured with pnpm fixture:capture. 7 jobs, body as served: it held no personal data to remove. expected.json was written by reading the feed."
+}

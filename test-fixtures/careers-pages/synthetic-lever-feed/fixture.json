@@ -1,0 +1,8 @@
+{
+  "source": "synthetic",
+  "url": "https://api.lever.co/v0/postings/example?mode=json",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Lever Postings API shape: a top-level array. 3 jobs, each with an applyUrl that is not the job's public link."
+}
