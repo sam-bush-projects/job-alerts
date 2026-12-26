@@ -1,5 +1,5 @@
 /**
- * Spec: docs/specs/evidence-based-recommendations.md (slice 1: AC-1 to AC-4).
+ * Spec: docs/specs/evidence-based-recommendations.md (slices 1 and 2: AC-1 to AC-6).
  *
  * `src/specs.ts` exports `checkSpecEvidence(specsDir, agentsMd): string[]` and
  * `LEGACY_NO_EVIDENCE`.
@@ -56,6 +56,45 @@ const noTable = () => edit(good, /(?:^ +\|.*\n)+/m, '');
 
 const Q1A = 'good: open question 1 row "A. Twelve months"';
 const Q2 = 'good: open question 2';
+
+/** Whitespace runs as one space, so rewrapping and table padding don't matter. */
+const flat = (text: string) => text.replace(/\s+/g, ' ');
+
+/** The numbered items of a list, each starting with its number. */
+const items = (text: string) => text.split(/^(?=\d+\. )/m).filter((part) => /^\d+\. /.test(part));
+
+/** Item `n` of the numbered list under `## <name>`. */
+const item = (path: string, name: string, n: number) =>
+  flat(items(specs.section(read(path), name)).find((text) => text.startsWith(`${n}. `)) ?? '');
+
+/**
+ * The fenced block under an agent's `## Output`. It has headings of its own, where
+ * `specs.section()` would stop.
+ */
+const outputFormat = (path: string) =>
+  /^## Output$[\s\S]*?^```markdown\n([\s\S]*?)^```$/m.exec(read(path))?.[1] ?? '';
+
+const WRITE_SPEC = '.claude/skills/write-spec/SKILL.md';
+const IMPLEMENT_SPEC = '.claude/skills/implement-spec/SKILL.md';
+const PLANNER = '.claude/agents/planner.md';
+const REVIEWER = '.claude/agents/reviewer.md';
+
+/** `part` says to show options in the table of docs/evidence.md. */
+function expectTheTable(part: string, where: string): void {
+  expect(part, `${where} names docs/evidence.md`).toContain('docs/evidence.md');
+  expect(part, `${where} shows the options table`).toMatch(/\b(options|the) table\b/i);
+}
+
+/** `part` says to say so when the recommended option is judgment only. */
+function expectTheJudgment(part: string, where: string): void {
+  expect(part, `${where} says it is judgment`).toContain('it is judgment');
+  expect(part, `${where} says when`).toMatch(/`judgment`|\bjudgment[- ]only\b/);
+}
+
+function expectTheAsk(part: string, where: string): void {
+  expectTheTable(part, where);
+  expectTheJudgment(part, where);
+}
 
 describe('evidence-based-recommendations', () => {
   it('AC-1: a question with no options table, or another header, is an error', () => {
@@ -176,5 +215,64 @@ describe('evidence-based-recommendations', () => {
       '| Option | Basis | Evidence | Source |',
     );
     expect(specs.section(read('AGENTS.md'), 'Conventions')).toContain('docs/evidence.md');
+  });
+
+  it('AC-5: write-spec step 10 gives each open question the options table', () => {
+    expectTheTable(item(WRITE_SPEC, 'Checklist', 10), 'write-spec step 10');
+  });
+
+  it('AC-5: write-spec says it is judgment, at step 10 or where step 13 asks', () => {
+    const steps = item(WRITE_SPEC, 'Checklist', 10) + item(WRITE_SPEC, 'Checklist', 13);
+    expectTheJudgment(steps, 'write-spec step 10 or 13');
+  });
+
+  it('AC-5: the write-spec report shows the open questions the same way', () => {
+    const text = read(WRITE_SPEC);
+    // The report's template has `##` headings of its own, and it is the last section.
+    const report = text.slice(text.indexOf('\n## Report\n'));
+    expectTheAsk(flat(report), 'the write-spec Report');
+  });
+
+  it('AC-5: implement-spec step 3 puts the planner questions to the human in that table', () => {
+    expectTheAsk(item(IMPLEMENT_SPEC, 'Steps', 3), 'implement-spec step 3');
+  });
+
+  it('AC-5: the planner rules ask for the options table and name judgment', () => {
+    expectTheAsk(flat(specs.section(read(PLANNER), 'Planning rules')), 'planner Planning rules');
+  });
+
+  it("AC-5: the planner's output format has the table header under Questions", () => {
+    const questions = outputFormat(PLANNER)
+      .split(/^(?=### )/m)
+      .find((part) => part.startsWith('### Questions\n'));
+    expect(questions, 'the output format has ### Questions').toBeDefined();
+    expect(flat(questions ?? '')).toContain('| Option | Basis | Evidence | Source |');
+  });
+
+  it.each(['blocking', 'should-fix'])(
+    "AC-6: the reviewer's output format ends the %s finding with Basis:",
+    (severity) => {
+      const found = items(outputFormat(REVIEWER)).find((text) =>
+        new RegExp(`^\\d+\\. \\*\\*${severity}\\*\\*`).test(text),
+      );
+      expect(found, `the output format has a ${severity} item`).toBeDefined();
+      const finding = flat(found ?? '');
+      expect(finding).toContain('Basis:');
+      expect(finding.indexOf('Basis:'), 'after the fix').toBeGreaterThan(finding.indexOf('Fix:'));
+    },
+  );
+
+  it('AC-6: a reviewer check makes a bad source or default in a new option should-fix', () => {
+    const checks = items(specs.section(read(REVIEWER), 'What to look for, in order'));
+    const check = flat(checks.find((text) => text.includes('docs/evidence.md')) ?? '');
+    expect(check, 'a reviewer check names docs/evidence.md').not.toBe('');
+    expect(check).toContain('should-fix');
+    expect(check, 'only new options').toMatch(/\bnew\b[^.]*\boption|\boption[^.]*\bnew\b/i);
+    expect(check, 'a missing source').toMatch(
+      /\b(missing|no|without)( a| its)? source\b|\bsource( is)? missing\b/i,
+    );
+    expect(check, 'a trend past the Limits value').toContain('Trend source max age');
+    expect(check, 'the default against the recommended row').toMatch(/\bdefault\b/i);
+    expect(check).toContain('(recommended)');
   });
 });
