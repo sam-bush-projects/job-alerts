@@ -1,0 +1,8 @@
+{
+  "source": "captured",
+  "url": "https://boards-api.greenhouse.io/v1/boards/lithic/jobs",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Captured with pnpm fixture:capture. 12 jobs, body as served: it held no personal data to remove. expected.json was written by reading the feed."
+}

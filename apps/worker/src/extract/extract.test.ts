@@ -354,6 +354,18 @@ describe('platform-feeds', () => {
     expect(okPostings(run(fixture))).toEqual(fixture.expected);
   });
 
+  it('AC-7: at least 1 json-feed fixture is a captured Greenhouse feed with postings', () => {
+    const capturedGreenhouse = feedFixtures.filter((slug) => {
+      const { meta, expected } = loadFixture(slug);
+      const { hostname } = new URL(meta.url);
+      return (
+        meta.source === 'captured' && hostname === 'boards-api.greenhouse.io' && expected.length > 0
+      );
+    });
+
+    expect(capturedGreenhouse).not.toEqual([]);
+  });
+
   it('AC-2: a Greenhouse feed gives exactly its 3 titles and links, in order', () => {
     const result = run(feed);
 
