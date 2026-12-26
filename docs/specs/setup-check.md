@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -86,6 +86,10 @@ Slice 2 ships the remaining checks with the docs, because a `fail` line is only 
 - [x] 4. Should a check the token can't see make the run fail? Default: no. It prints `skip`, and the summary counts it.
 
 Sam approved the spec with every default on 2026-12-26.
+
+## Live procedure results
+
+- **AC-9, 2026-12-26: passed.** After slice 2 merged (#186), Sam ran `pnpm setup:check` locally, where `gh` is signed in. It printed `ok` for all nine checks, `production` and `secrets` included, and `setup-check: 9 ok, 0 fail, 0 skip, 16 info`, which means exit 0. With no `fail` line, the ledger's `production` and `KUBECONFIG` rows were out of date, and are corrected with this record.
 
 ## Dependencies
 

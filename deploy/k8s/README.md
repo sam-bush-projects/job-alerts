@@ -420,7 +420,7 @@ kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts
 
 Spec: [`docs/specs/auto-deploy.md`](../../docs/specs/auto-deploy.md). This gives the deploy job limited access to the cluster. The `deploy` job in `.github/workflows/images.yml` uses it (see [Deploy a version](#deploy-a-version)).
 
-Do all steps before the pull request that adds the Tailscale OIDC login merges. The deploy job from slice 3 already ran once without them, so GitHub created the environment `production` without a reviewer. Until step 5 is done, a merge deploys without approval as soon as the secret exists. Do [Web](#web) and [Network policies](#network-policies) first, because CI may change those objects but not create them.
+The state of each step is in [`docs/setup.md`](../../docs/setup.md). To set up again, finish the reviewer and the branch limit in step 5 before you add the secret: once the secret exists, a merge deploys without approval unless `production` has a required reviewer. Do [Web](#web) and [Network policies](#network-policies) first, because CI may change those objects but not create them.
 
 1. On the control node, in a clean checkout of `main`, check that the running pods meet the new Pod Security level:
 

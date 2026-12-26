@@ -31,18 +31,16 @@ Reviewed 2026-12-26 by the main session. Every automated test goes in `packages/
 
 ## Slices
 
-| #   | State     | Branch                         | PR  |
-| --- | --------- | ------------------------------ | --- |
-| 1   | merged    | `claude/project-thread-t601ta` | 181 |
-| 2   | in review | `claude/project-thread-k3fpxl` |     |
+| #   | State  | Branch                         | PR  |
+| --- | ------ | ------------------------------ | --- |
+| 1   | merged | `claude/project-thread-t601ta` | 181 |
+| 2   | merged | `claude/project-thread-k3fpxl` | 186 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. What is left is AC-9, a live procedure: once slice 2's PR has merged, Sam runs `pnpm setup:check` where `gh` is signed in. Record the date and result in the spec, remove its row in `docs/setup.md` and set the spec to `implemented`.
-
-Read: the spec and `docs/setup.md` (Repository settings).
+None: every slice is built, and AC-9 passed on 2026-12-26.
 
 Lessons:
 
