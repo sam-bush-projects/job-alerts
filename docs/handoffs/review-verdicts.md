@@ -58,18 +58,18 @@ Tests first, in `packages/harness/src/review-verdicts.test.ts`: AC-6 and AC-7 ru
 
 ## Slices
 
-| #   | State     | Branch                         | PR   |
-| --- | --------- | ------------------------------ | ---- |
-| 1   | merged    | `claude/project-thread-7fcicn` | #149 |
-| 2   | in review | `claude/project-thread-pvh916` | #153 |
+| #   | State  | Branch                         | PR   |
+| --- | ------ | ------------------------------ | ---- |
+| 1   | merged | `claude/project-thread-7fcicn` | #149 |
+| 2   | merged | `claude/project-thread-pvh916` | #153 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Record AC-10 of docs/specs/review-verdicts.md`, in a new session from latest `main`, after slice 2 merges. No slice is left to build here.
+Start line: `/port-template 96`, in a new session from latest `main`. No slice is left to build here.
 
-Read: AC-10 in the spec, and its row in `docs/setup.md`. Slice 3 of the template's spec (a red `review` check when the CI review blocks) is a new port with its own criteria.
+Read: template #96 (its spec's slice 3: a red `review` check when the CI review blocks). It needs new criteria in `docs/specs/review-verdicts.md`, which Sam approves. The same change should make `pnpm pr:queue` want a passed `review-verdicts` run, not only a skipped one, except for Dependabot.
 
 Lessons:
 
