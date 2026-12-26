@@ -99,21 +99,20 @@ Files, in order (red, green, docs):
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-fv3o7d |     |
-| 2   | not started |                              |     |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-fv3o7d | #168 |
+| 2   | in review | claude/project-thread-nr2ixq |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/unsupported-sites.md`, in a new session, once slice 1's PR has merged.
+Start line: none. Every slice is built.
 
-Read: slice 2 in the plan above, and the spec's Schedule paragraph.
+Once slice 2 is deployed, a human runs AC-8 (`docs/setup.md`, Pending live procedures) and records it in the spec, which then becomes `implemented`.
 
 Lessons:
 
-- Slice 1 left the help text at "We don't support this site yet." Slice 2 adds the second sentence, in `watch-status.tsx`, the `STATES` list in `dashboard.test.tsx` and the state table in `watch-dashboard.md`.
-- `platform-feeds` is being built at the same time and also changes `watch-check.ts` and `extract/index.ts`. Merge `main` before you start.
+- `platform-feeds` is being built at the same time. It changes `watch-check.ts` and `extract/index.ts`, which slice 2 doesn't touch.
 - In a cloud container, use Node 26 (two hook tests fail with another version). Docker doesn't run there: a local Postgres 16 on port 5433 works for `pnpm test:int` once `template1` has a stand-in `uuidv7()` function.

@@ -10,7 +10,10 @@ const STATES: Record<WatchState, { label: string; help?: string }> = {
     label: 'First check due',
     help: 'The first check runs within a few minutes. Jobs already listed won’t trigger an alert.',
   },
-  unsupported: { label: 'Not supported yet', help: 'We don’t support this site yet.' },
+  unsupported: {
+    label: 'Not supported yet',
+    help: 'We don’t support this site yet. We’ll try again once a day.',
+  },
   failing: {
     label: 'Not working',
     help: 'We can’t read jobs from this page. Check that the link opens a list of jobs.',

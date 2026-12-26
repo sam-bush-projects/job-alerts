@@ -36,7 +36,7 @@ The worker can check a watch and email its alerts, but nothing creates a watch o
 The database is the only record of what to check, so pausing or deleting a watch needs no Redis cleanup and the API never touches Redis.
 
 - At start, the worker upserts one BullMQ job scheduler, `schedule-checks`, with `every: 60_000`. Upserting the same id again (a restart, or a second worker) leaves one scheduler.
-- The `schedule-checks` processor selects watches where `pausedAt` is null and `lastCheckedAt` is null or at least 30 minutes old, and queues `watch-check` for each, deduplicated by watch id. A watch whose check is still waiting or running isn't queued twice. This uses BullMQ's `deduplication` option, which releases the watch when its job completes or fails, not a fixed `jobId`, which would block the watch for as long as the finished job is kept.
+- The `schedule-checks` processor selects watches where `pausedAt` is null and `lastCheckedAt` is null or at least 30 minutes old (24 hours for an `unsupported` watch, see `unsupported-sites`), and queues `watch-check` for each, deduplicated by watch id. A watch whose check is still waiting or running isn't queued twice. This uses BullMQ's `deduplication` option, which releases the watch when its job completes or fails, not a fixed `jobId`, which would block the watch for as long as the finished job is kept.
 - `watch-check` jobs get 1 attempt. If one crashes before it records `lastCheckedAt`, the watch is still due and the next run queues it again.
 
 A new watch is therefore checked within about a minute, with no separate trigger.
@@ -136,7 +136,7 @@ Three pull requests, each useful alone: (1) scheduling and `watch:add`, which is
 
 Decisions 1 to 7 were resolved with the product owner on 2026-12-13 (the drafted defaults were accepted).
 
-1. **Every page is checked every 30 minutes.** It's one constant; v1 makes it a per-watch setting (AC-2).
+1. **Every page is checked every 30 minutes.** It's one constant; v1 makes it a per-watch setting (AC-2). `unsupported-sites` adds one exception: an `unsupported` watch is checked every 24 hours.
 2. **A watch's URL can't be edited.** A new URL needs a new baseline, so the user deletes the watch and adds another (AC-17).
 3. **A user can have 20 watches** (AC-13).
 4. **A user can watch the same URL twice**, for example with different keywords. Blocking it needs a unique index and a migration.
