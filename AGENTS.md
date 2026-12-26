@@ -6,7 +6,7 @@ Product and technical source of truth: `job-notification-app-project-plan.md`. B
 
 ## Status
 
-Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker` and `apps/api` work. `apps/web` is being built (`docs/specs/watch-dashboard.md`). `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. For the state of each feature, see the index in `docs/specs/README.md`. Commands marked _planned_ don't exist yet. If you need one, say so in your report and don't treat it as passing.
 
 ## Commands
 
