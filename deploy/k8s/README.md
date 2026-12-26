@@ -241,7 +241,7 @@ Do these steps before your next [deploy](#deploy-a-version), which includes the 
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
    ```
 
-   Then remove it from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policy back.
+   Then remove it from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policy back. That pull request must also take the policy's name out of `deployer.yaml` and change the tests that expect it.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
@@ -306,7 +306,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
-   Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policies back.
+   Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, and a run of `deploy.sh` by hand brings the policies back. That pull request must also take the policies' names out of `deployer.yaml` and change the tests that expect them.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 

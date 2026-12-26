@@ -85,4 +85,4 @@ Lessons:
 - The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
 - The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
 - `k8s.samuelbush.me` has no public DNS record, so the runner needs the tailnet's DNS to resolve it.
-- `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, so a pull request that undoes a policy must change its test too.
+- `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, and the Role must match it, so a pull request that undoes a policy must change its test and `deployer.yaml` too.
