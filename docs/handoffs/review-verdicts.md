@@ -69,19 +69,17 @@ Reviewed by the building agent (Sam approves specs only, 2026-12-25). Tests firs
 
 ## Slices
 
-| #   | State     | Branch                         | PR   |
-| --- | --------- | ------------------------------ | ---- |
-| 1   | merged    | `claude/project-thread-7fcicn` | #149 |
-| 2   | merged    | `claude/project-thread-pvh916` | #153 |
-| 3   | in review | `claude/project-thread-tuh3ex` |      |
+| #   | State  | Branch                         | PR   |
+| --- | ------ | ------------------------------ | ---- |
+| 1   | merged | `claude/project-thread-7fcicn` | #149 |
+| 2   | merged | `claude/project-thread-pvh916` | #153 |
+| 3   | merged | `claude/project-thread-tuh3ex` | #165 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. What is left is AC-13, the live test. Start line: `Run AC-13 of docs/specs/review-verdicts.md and record the result`, from latest `main`, once slice 3's PR has merged. If it passes, the same PR sets the spec and its index row to `implemented`, sets slice 3 to `merged` with its PR, adds the template's #96 row to `docs/template-sync.md`, and removes the AC-13 row from `docs/setup.md`.
-
-For AC-13: branch from `main`, break a criterion of an implemented spec without failing `pnpm check`, give the PR both review lines, and don't tell the reviewer that it is a test. Close the PR unmerged.
+Start line: None. Every slice is merged, and AC-5, AC-10 and AC-13 are recorded in the spec.
 
 Lessons:
 
