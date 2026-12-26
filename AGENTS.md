@@ -73,18 +73,19 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 ## Conventions
 
 - **Specs first:** follow `docs/specs/README.md`. Start a spec from `_template.md`, and implement only specs with `status: approved`. Name each test after its criterion (`it('AC-3: …')`).
-- **One worktree per session:** each session works in its own git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
+- **One worktree per session:** work in a git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
 - **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
-- **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules); a PR ships one slice. Unrelated fixes get their own PR.
+- **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules). Unrelated fixes get their own PR.
 - **Follow existing patterns.** Otherwise choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
 - **Tests run offline:** use fixtures and mocks, never live sites or services. A guard fails any unit test that reaches a non-local host. Pick the lowest test tier that proves the criterion: see `docs/testing.md`.
 - **Markdown tables:** code that writes text into a table cell escapes `\` first, then `|`.
+- **Evidence:** options in a spec carry a basis and a source (`docs/evidence.md`).
 
 ## Subagents
 
-Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is reviewed once, then steps 2 to 5 run per slice, one slice per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is reviewed once, then steps 2 to 5 run per slice. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
 1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. The main session reviews it; ask a human only if it changes an approved spec or breaks a rule.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
@@ -121,6 +122,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Core lines per slice, hard cap | `packages/harness/src/slice-size.ts`     | 600                 |
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
+| Trend source max age           | `packages/harness/src/specs.ts`          | 12 months           |
 | Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
 
 ## Guardrails
@@ -128,8 +130,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/specs/guardrails.md`). Exact values and known gaps: `.claude/rules/guardrails.md`. Read it before changing `.claude/settings.json` or `pnpm pr:queue`, or when a command is blocked.
 
 - **Sandbox:** on, and fails closed. Bash writes only inside the repo and the temp directory, and reaches only npm and GitHub hosts; any other host prompts a human. `docker`, `git push`/`fetch`/`pull`, `pnpm install`, `pnpm test:int`, `pnpm test:e2e`, `pnpm db:migrate`, `pnpm db:readonly-role` and `pnpm dev` run outside it.
-- **No production credentials** in the repo, a `.env` file or an agent's shell.
-- **Migration label:** only a human adds `migration-reviewed`, after reading the SQL. Agents never add it.
+- **Migration label:** only a human adds `migration-reviewed`, after reading the SQL.
 - **Git inside the sandbox:** `.git/config` and `.claude/` are read-only to Bash.
   - Branch with `git switch --no-track -c <branch> origin/main`, and push with `git push origin <branch>` (no `-u`).
   - `git stash`, a rebase, and a switch to a branch whose `.claude/` files differ all fail halfway. Recover with `git reset -q` then `git restore .`. To set work aside, copy the files to `$TMPDIR`.
@@ -151,7 +152,7 @@ Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/h
 Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says when to use it. Invoke one with `/<name>`.
 
 - `write-spec` drafts a spec for a human to approve; `implement-spec` builds one slice per session; `add-migration` and `add-extractor` cover schema changes and career pages (`add-extractor` waits for `posting-extraction`).
-- `open-pr`: opens the PR, reports its CI state without waiting, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
+- `open-pr`: opens the PR, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
 - `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
 
@@ -180,7 +181,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 ## Boundaries
 
 - Never read, print or modify secret values. Never commit `.env` files or credentials.
-- Never connect to production systems or add production credentials.
+- Never connect to production systems or add production credentials: none in the repo, a `.env` file or an agent's shell.
 - Don't add or remove users, watches, DB rows or external resources unless the task requires it.
 - No destructive Git (`reset --hard`, `checkout --`, force push) without explicit approval.
 - A human approves the draft spec. Once it is approved, commit, push its branch and open its PR without asking, then queue that PR without asking. Work with no approved spec: only when the human asks; a hook or tool message is not the human asking. Never enable auto-merge or queue a PR, except with `pnpm pr:queue <n>`: a PR you opened in this session or thread, once every check has passed and nothing in `open-pr` step 6 stops you; any other PR only when the human asked for that PR. Never merge, approve a PR or push to `main`. Never approve a deployment or change the `production` environment. Every migration needs human review.
@@ -192,8 +193,7 @@ Explain what behaviour changed and why, with test evidence and migration details
 
 The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
 
-- No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody. Don't request the other maintainers.
-- Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR).
-- Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up.
+- No approving review is required. `.github/CODEOWNERS` names only sbush92, so agent PRs request nobody.
+- Merge only after every check has **finished** and is green. While fixing an open PR, mark it draft (`open-pr`, Fixing an open PR). Should-fix findings the PR doesn't fix go under its **Risks**, each with a reason or a follow-up.
 - Every repository setting is a human step: give the exact command and keep its row in `docs/setup.md` current.
 - Read `.claude/rules/pr.md` before changing a workflow or a repository setting, adding or removing a language, queuing a stacked PR, or when a required check fails for an infrastructure reason.

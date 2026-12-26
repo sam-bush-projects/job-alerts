@@ -89,4 +89,5 @@ Since: 2026-12-13
 | #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |
 | #106        | skipped |      | Not needed: merges, cancelled runs and `\` were handled; no other bot commits.    |
 | #107        | skipped |      | Template-only record: the `retro-collect-accuracy` AC-5 result.                   |
+| #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
