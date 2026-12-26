@@ -330,7 +330,7 @@ You talk to Claude in plain English at the `>` prompt. It reads files, runs comm
 How this repository expects work to flow (details in [AGENTS.md](AGENTS.md)):
 
 1. **Spec first.** Every feature needs an approved spec in `docs/specs/`. Ask Claude to `/write-spec` for a new one; a human (you) reviews it and sets `status: approved`. For a rough idea, run `/grill-me` first.
-2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, and reviews its own diff. You approve the plan before it builds.
+2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer, refactorer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, cleans it up, and reviews its own diff. You approve the plan before it builds.
 3. **Open a pull request** with `/open-pr`. CI runs the checks, an AI reviewer posts a comment, and Claude adds its own PR to the merge queue once its checks pass. Changes to its own limits wait for you. Claude never merges directly.
 
 Other skills: `/add-migration` (database schema changes), `/add-extractor` (career-page parsers), `/retro` (the weekly retro).
@@ -398,7 +398,7 @@ The repository follows a specs-first workflow:
 6. CI and reviewer agents verify the change.
 7. A human approves every spec, reads every migration, and queues changes to the agents' own limits.
 
-Planned agent roles include a planner, implementer, reviewer, and test writer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
+Planned agent roles include a planner, test writer, implementer, refactorer, and reviewer. An agent should be able to plan, build, test, and verify within the repository with a single check command.
 
 ## Roadmap
 

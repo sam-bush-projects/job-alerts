@@ -123,7 +123,7 @@ Make the repository the agent's whole world: everything it needs to plan, build,
 | Specs first | One markdown spec per feature in docs/specs, with acceptance criteria that become tests | Agents work best from spec to tests to code |
 | Fast feedback | One `pnpm check` command (typecheck, lint, unit tests) that runs in about a minute locally, in a pre-commit hook and in CI | The loop only works if checking is cheap |
 | Test pyramid | Vitest unit tests; extractor tests against saved HTML fixtures; Playwright end-to-end tests | Fixtures let an agent fix a parser without touching live sites |
-| Subagents | Planner, implementer, reviewer and test-writer defined in .claude/agents | The reviewer judges the diff without the author's reasoning, which catches more |
+| Subagents | Planner, test-writer, implementer, refactorer and reviewer defined in .claude/agents | The reviewer judges the diff without the author's reasoning, which catches more |
 | Skills | Repeatable procedures in .claude/skills: add-extractor, add-migration, write-spec | Turns recurring work into one reliable step |
 | Hooks | Format and typecheck after every edit; block edits to .env files; run tests before a session ends | Enforces rules the agent might forget |
 | Connected tools (MCP) | GitHub for issues and pull requests, read-only Postgres on the dev database, Playwright for checking the UI, Sentry for errors | The agent verifies its own work instead of guessing |

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadAgents, parseAgent, type AgentDefinition } from './agents.ts';
 
-const EXPECTED = ['implementer', 'planner', 'reviewer', 'test-writer'];
+const EXPECTED = ['implementer', 'planner', 'refactorer', 'reviewer', 'test-writer'];
 const EDIT_TOOLS = ['Edit', 'Write', 'NotebookEdit'];
 
 describe('subagents', () => {
@@ -13,7 +13,7 @@ describe('subagents', () => {
     return found;
   };
 
-  it('AC-1: defines exactly planner, test-writer, implementer and reviewer', () => {
+  it('AC-1: defines exactly planner, test-writer, implementer, refactorer and reviewer', () => {
     expect(agents.map((a) => a.file)).toEqual(EXPECTED);
   });
 
@@ -31,13 +31,14 @@ describe('subagents', () => {
     expect(agent('reviewer').frontmatter['model']).toBe('opus');
     expect(agent('test-writer').frontmatter['model']).toBe('sonnet');
     expect(agent('implementer').frontmatter['model']).toBe('sonnet');
+    expect(agent('refactorer').frontmatter['model']).toBe('sonnet');
   });
 
   it.each(['planner', 'reviewer'])('AC-2: %s cannot edit files', (name) => {
     for (const tool of [...EDIT_TOOLS, 'Agent']) expect(agent(name).tools).not.toContain(tool);
   });
 
-  it.each(['test-writer', 'implementer'])('AC-2: %s can edit files', (name) => {
+  it.each(['test-writer', 'implementer', 'refactorer'])('AC-2: %s can edit files', (name) => {
     expect(agent(name).tools).toEqual(expect.arrayContaining(['Edit', 'Write']));
   });
 

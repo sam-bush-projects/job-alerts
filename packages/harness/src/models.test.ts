@@ -51,7 +51,14 @@ describe('model-selection', () => {
     expect(models).toMatch(/^Checked: \d{4}-\d{2}-\d{2}$/m);
     expect(models).toMatch(/\|\s*Runs\s*\|\s*Model\s*\|\s*Effort\s*\|\s*Why\s*\|/);
     expect(models).toMatch(/\|\s*Session\s*\|\s*Model\s*\|\s*Why\s*\|/);
-    for (const runs of ['planner', 'test-writer', 'implementer', 'reviewer', WORKFLOW]) {
+    for (const runs of [
+      'planner',
+      'test-writer',
+      'implementer',
+      'refactorer',
+      'reviewer',
+      WORKFLOW,
+    ]) {
       expect(models, runs).toMatch(new RegExp(`^\\|\\s*\`?${runs}\`?\\s*\\|`, 'm'));
     }
   });

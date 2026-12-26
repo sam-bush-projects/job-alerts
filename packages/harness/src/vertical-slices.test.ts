@@ -118,17 +118,17 @@ describe('vertical-slices', () => {
     }
   });
 
-  it('AC-6: implement-spec loops over slices, runs the four agents in order, gives the reviewer only the spec path and base ref, and stops before the next slice', () => {
+  it('AC-6: implement-spec loops over slices, runs the five agents in order, gives the reviewer only the spec path and base ref, and stops before the next slice', () => {
     const steps = section(read('.claude/skills/implement-spec/SKILL.md'), 'Steps');
     const items = numbered(steps);
     expect(items.length, 'implement-spec has numbered Steps').toBeGreaterThan(0);
     expect(items.some((s) => /for each slice/i.test(s))).toBe(true);
-    const positions = ['planner', 'test-writer', 'implementer', 'reviewer'].map((a) =>
+    const positions = ['planner', 'test-writer', 'implementer', 'refactorer', 'reviewer'].map((a) =>
       steps.indexOf(`\`${a}\``),
     );
     expect(
       positions.every((p) => p >= 0),
-      'all four agents named',
+      'all five agents named',
     ).toBe(true);
     expect(positions, 'agents in order').toEqual([...positions].sort((a, b) => a - b));
     expect(steps).toMatch(/only the spec path and the base ref/i);

@@ -83,14 +83,15 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 
 ## Subagents
 
-Spec-driven work uses four subagents in `.claude/agents/` (spec: `docs/specs/subagents.md`). The main session runs them in order. Subagents never start other subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is approved once, then steps 2 to 5 run per slice, one slice per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
-1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves the plan.
+1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves it.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
-3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes. It never edits tests, fixtures or acceptance criteria, and stops to report a test it thinks is wrong.
-4. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). Don't pass a summary, the plan or your reasoning; it reads the diff itself.
+3. **`implementer`**: give it the spec path, the slice, the plan and the test files. It writes source until `pnpm check` passes, never edits tests, fixtures or criteria, and reports a test it thinks is wrong.
+4. **`refactorer`**: give it the spec path, slice and base ref, no plan. It cleans up the slice's source, never tests. If it fails, undo and go on.
+5. **`reviewer`** (read-only): give it **only** the spec path and the base ref (e.g. `main`). No summary, plan or reasoning; it reads the diff itself.
 
-The plan is approved once. Steps 2 to 4 then run once per slice, one slice per session (see Sessions), through the `implement-spec` skill. Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. After 2 review rounds that still have blocking findings, stop and ask a human.
+Send blocking findings back to `implementer` (or `test-writer` for test gaps) and review again. Blocking findings left after 2 review rounds: ask a human.
 
 ## Sessions
 
@@ -106,7 +107,7 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions.
 
 Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
 
-Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, reviewer 50.
+Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, refactorer 40, reviewer 50. At its cap, output is partial: stop, report and ask (`refactorer`: undo, go on).
 
 | Limit                          | Where                                    | Value               |
 | ------------------------------ | ---------------------------------------- | ------------------- |
@@ -120,8 +121,6 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
 | Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
-
-When a subagent hits `maxTurns`, its output is marked partial. Treat that as a stop: report and ask before resuming.
 
 ## Guardrails
 
