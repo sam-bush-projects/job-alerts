@@ -43,7 +43,7 @@ The worker can read a career page only if the page holds schema.org `JobPosting`
 | Ashby      | `jobs.ashbyhq.com/<name>`                                                                                           | `https://api.ashbyhq.com/posting-api/job-board/<name>`   |
 
 - A trailing slash and `http:` are accepted. The feed is always `https:`. `<name>` is one path segment and is URL-encoded in the feed address.
-- **Single job:** a job-list link followed by a job (`/jobs/<id>` on Greenhouse, `/<id>` on Lever and Ashby, with anything after it), or a Greenhouse link with `gh_jid`.
+- **Single job:** a job-list link followed by a job (`/jobs/<id>` on Greenhouse, `/<id>` on Lever and Ashby, with anything after it), or a Greenhouse link with `gh_jid`. Other link forms, such as Greenhouse's embedded application form, aren't recognised and are handled as any other page.
 - **Filtered:** a job-list link with any query parameter except `for`, `utm_*`, `gh_src`, `lever-source`, `lever-origin`, `source` and `ref`.
 
 ### Checking a watch
@@ -157,6 +157,6 @@ None open. Sam approved the spec on 2026-12-25 with every default below. The rev
 - `posting-extraction` (implemented): gains the `json-feed` strategy, first in its order. Slice 1 updates that text.
 - `watch-check` (implemented): its rules don't change. Only the address it fetches does.
 - `watch-management` (approved): slice 5 adds the single-job refusal to its URL rules.
-- `watch-dashboard` (approved): slice 5 extends the add form and the watch item.
+- `watch-dashboard` (implemented): slice 5 extends the add form and the watch item.
 - `unsupported-sites` (approved): independent. Either can be built first.
 - The project plan: this spec's PR moves the hiring-platform row from v1 to MVP.
