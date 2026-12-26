@@ -23,12 +23,12 @@ pnpm db:generate  # create a migration from schema changes (no database needed);
 pnpm db:readonly-role  # create/update the SELECT-only role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
 pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
-pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` logged in)
+pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` login)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
-pnpm refactor:check --start | <tree>  # did a refactor touch tests?
-pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
+pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (protects tests, specs, migrations, etc.)
+pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; --open opens issues, else read-only)
 pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:api
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
 ```
@@ -96,7 +96,7 @@ Send blocking findings back to `implementer` (or `test-writer` for test gaps) an
 
 ## Sessions
 
-Spec: `docs/specs/session-per-slice.md`. Short sessions.
+Spec: `docs/specs/session-per-slice.md`.
 
 - One session per task or slice: write a spec, build one slice, run one retro.
 - A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the approved plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main` (a stacked slice: the previous slice's branch), reads it and builds. The plan is not approved again.
@@ -106,7 +106,7 @@ Spec: `docs/specs/session-per-slice.md`. Short sessions.
 
 ## Limits
 
-Every cap on an agent run, in one place (spec: `docs/specs/guardrails.md`).
+Every cap on an agent run (spec: `docs/specs/guardrails.md`).
 
 Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60, implementer 80, refactorer 40, reviewer 50. At its cap, output is partial: stop, report and ask (`refactorer`: undo, go on).
 

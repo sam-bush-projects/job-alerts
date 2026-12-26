@@ -20,6 +20,7 @@ Slice: <n> of <m>
 <!-- Exact commands and their results, including `pnpm check` and its exit code. -->
 
 - `pnpm check` → <result>
+- Refactor: <!-- <n> changes, nothing to change, undone (<reason>) or skipped (no source changed). Leave this line out if the PR didn't use implement-spec -->
 - Reviewer (in session): <!-- pass, round <n> of 2. Only if every changed file is Markdown under docs/: not run: <reason> -->
 - Security review: <!-- pass, not needed, or accepted by NAME: FINDING -->
 
