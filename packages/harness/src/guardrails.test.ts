@@ -354,6 +354,7 @@ describe('guardrails', () => {
       planner: '40',
       'test-writer': '60',
       implementer: '80',
+      refactorer: '40',
       reviewer: '50',
     };
 

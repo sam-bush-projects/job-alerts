@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`.
 
 ## Commands
 
@@ -15,11 +15,12 @@ pnpm --filter @job-alerts/harness typecheck
 
 - `agents.ts`: `loadAgents` and `parseAgent` for `.claude/agents/*.md`.
 - `agents.test.ts`: the `subagents` spec's AC-1 to AC-6.
+- `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3: the `refactorer` agent, its `docs/models.md` row and turn cap, and its step in `implement-spec` and `AGENTS.md` (AC-4 is a live procedure).
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
 - `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.
 - `grill-me.test.ts`: the `grill-me` spec's AC-1 to AC-4: the `grill-me` and `write-spec` skills, `docs/briefs/_template.md`, `AGENTS.md` and `README.md` (AC-5 is a live procedure).
-- `hooks.test.ts`: the `hooks` spec's AC-1 to AC-7 and AC-10 to AC-19 (AC-8 is a live-session procedure, AC-9 is the `pnpm check` run); runs the hook commands against a throwaway project under the system temp dir and the scripts in `.claude/hooks/` as child processes.
+- `hooks.test.ts`: the `hooks` spec's AC-1 to AC-7 and AC-10 to AC-19 (AC-8 is a live-session procedure, AC-9 is the `pnpm check` run); runs the hook commands against a throwaway project under the system temp dir and the scripts in `.claude/hooks/` as child processes; and the `auto-deploy` spec's AC-11 (the `guard-merge` deploy rules and the `AGENTS.md` Boundaries).
 - `pr-loop.test.ts`: the `pr-loop` spec's harness criteria (AC-1 to AC-8): PR template, `open-pr` skill, `ci.yml`, `pr-review.yml`, `AGENTS.md`, and the `guard-merge` hook run as a child process.
 - `guardrails.test.ts`: the `guardrails` spec's AC-1 to AC-8, AC-10 and AC-13 to AC-16: sandbox and permission rules in `.claude/settings.json`, the credential scan of `git ls-files`, `maxTurns` caps, the `migration-review` workflow and `.github/scripts/migration-review.sh` (run against temp git repos), and the `guard-merge` label rule (what it allows and denies, and the deny reason). AC-9 lives in `hooks.test.ts`.
 - `learning-loop.test.ts`: the `learning-loop` spec's harness criteria (AC-6 to AC-8, AC-11): the `retro` skill, `docs/retros/`, the `AGENTS.md` section and commands, and `.github/workflows/retro.yml`. The `collect` logic is tested in `packages/retro`.
@@ -33,8 +34,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
 - `security-paths.ts`: the sensitive-path list (`.github/security-paths.txt`): `parsePatterns` and `sensitivePaths`. A new module that a `src/bin/` script imports needs its own line in the list.
-- `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path?
-- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4: the script against temp git repos, the repo's list, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 is a live procedure).
+- `review-verdicts.ts`: `reviewVerdicts()`, run by `src/bin/review-verdicts.ts` (`pnpm review:verdicts`): does the branch change a sensitive path? With `--check` (`.github/workflows/review-verdicts.yml`), do the PR description's review lines pass?
+- `pr-verdicts.ts`: `verdictProblems`, the pure rules for those two lines.
+- `review-verdicts.test.ts`: the `review-verdicts` spec's AC-1 to AC-4 and AC-6 to AC-9: the script against temp git repos, the repo's list, the workflow, and the `open-pr` skill, PR template, `reviewer` and `AGENTS.md` (AC-5 and AC-10 are live procedures).
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
@@ -50,7 +52,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
 - `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).
 - `conflict-autofix.ts`: `conflictAutofix()`, run by `src/bin/conflict-autofix.ts --list`: which open PRs conflict with `origin/main` and may be fixed (`.github/workflows/conflict-autofix.yml`). Node built-ins only.
-- `conflict-autofix.test.ts`, `conflict-autofix-workflow.test.ts`: the `conflict-autofix` spec's AC-1 to AC-3, and in the workflow test also AC-6 and AC-7 (job `fix` and `pr-review.yml`), with the temp dirs, git repo and PR objects in `conflict-autofix-fixture.ts`.
+- `conflict-autofix.test.ts`, `conflict-autofix-workflow.test.ts`: the `conflict-autofix` spec's AC-1 to AC-3, and in the workflow test also AC-6 to AC-9 (job `fix`, `pr-review.yml` and the docs; AC-10 is a live procedure), with the temp dirs, git repo and PR objects in `conflict-autofix-fixture.ts` and, for the last step of `fix`, a stub `gh` (`test-fixtures/conflict-autofix/gh-report.js`).
 - `push-merge.test.ts`: the `conflict-autofix` spec's AC-4 and AC-5: `.github/scripts/push-merge.sh`, which checks a resolved merge and pushes it as a signed commit, run with real git, a bare origin and a stub `gh` (`test-fixtures/conflict-autofix/gh.js`).
 - `spec-index.ts`: `checkSpecIndex`: the index table in `docs/specs/README.md` is in slug order, not padded and under `<!-- prettier-ignore -->`, with no duplicate rows.
 - `spec-index.test.ts`: the `conflict-autofix` spec's AC-11 and AC-12; it runs `checkSpecIndex` over the real index.
@@ -59,11 +61,11 @@ pnpm --filter @job-alerts/harness typecheck
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands), and the `watch-dashboard` spec's AC-20 to AC-22 with a text check for AC-23: reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the API's and worker's `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 - `worker-egress.test.ts`: the `worker-egress` spec's AC-1 to AC-3: `deploy/k8s/worker-egress.yaml`, with its blocked ranges compared to `apps/worker/src/fetch/url-guard.ts` read as text (AC-4 is a live procedure).
 - `network-policies.test.ts`: the `network-policies` spec's AC-1 to AC-3: `deploy/k8s/network-policies.yaml` against the pod labels in the manifests (AC-4 and AC-5 are live procedures; text checks that the README holds their commands, and that the README and spec create the migration Job from the worker's current image).
-- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-3: `deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`.
+- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-2 (`deploy/k8s/deployer.yaml`, `namespace.yaml` and `worker.yaml`, parsed) and AC-3 (`deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`).
 
 ## Conventions
 
 - Keep agent frontmatter flat (`key: value`, `tools` comma-separated). The parser doesn't read nested YAML.
-- Changing an agent's role, tools or model is a behaviour change: update `docs/specs/subagents.md` and these tests in the same change. For a model, also update its row in `docs/models.md`, the agent file, and Decision 1 of `subagents` with its test.
+- Changing an agent's role, tools or model is a behaviour change: update `docs/specs/subagents.md` (for the `refactorer`, `docs/specs/refactor-step.md`) and these tests in the same change. For a model, also update its row in `docs/models.md`, the agent file, and Decision 1 of `subagents` with its test.
 - Skill frontmatter is flat too (`name`, `description`). Skill bodies may name only `pnpm` scripts and repo paths that exist.
 - A test that runs a repo script as a child process starts it from a clean env. Drop `GIT_*`, plus the GitHub Actions variables `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` and `GITHUB_OUTPUT`: in CI they describe the real PR event. Set them explicitly in the cases that need one (see `cleanEnv` in `guardrails.test.ts`).

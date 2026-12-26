@@ -1,0 +1,133 @@
+/** Spec: docs/specs/refactor-step.md (slice 1: AC-1 to AC-3; AC-4 is a live procedure). */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadAgents, REPO_ROOT } from './agents.ts';
+import { checkModels } from './models.ts';
+import { section, table } from './specs.ts';
+
+const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
+const ORDER = ['planner', 'test-writer', 'implementer', 'refactorer', 'reviewer'];
+
+const refactorer = () => {
+  const found = loadAgents().find((a) => a.file === 'refactorer');
+  if (!found) throw new Error('.claude/agents/refactorer.md is missing');
+  return found;
+};
+const part = (name: string) => section(refactorer().body, name).toLowerCase();
+/** The numbered steps of implement-spec, lower-cased, each on one line. */
+const skillSteps = () =>
+  section(read('.claude/skills/implement-spec/SKILL.md'), 'Steps')
+    .split(/^(?=\d+\. )/m)
+    .filter((step) => /^\d+\. /.test(step))
+    .map((step) => step.replace(/\s+/g, ' ').toLowerCase());
+const RUNS = (name: string) => new RegExp(`\\brun(s|ning)? (the )?\`${name}\``);
+/** The triggers of the undo, from "If the check fails" to "undo". */
+const undoSentence = (step: string) => /\bif the check fails\b[^:]*\bundo\b/.exec(step)?.[0] ?? '';
+const refactorStep = () => skillSteps().find((s) => RUNS('refactorer').test(s)) ?? '';
+
+describe('refactor-step', () => {
+  it('AC-1: five agents, and refactorer has its tools, model, effort, turns, model row and limit', () => {
+    expect(loadAgents().map((a) => a.file)).toEqual([...ORDER].sort());
+    const { tools, frontmatter } = refactorer();
+    expect([...tools].sort()).toEqual(['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write']);
+    expect(frontmatter).toMatchObject({ model: 'sonnet', effort: 'medium', maxTurns: '40' });
+    expect(checkModels(REPO_ROOT)).toEqual([]);
+    const row = table(section(read('docs/models.md'), 'Agents')).find(
+      (r) => r['Runs']?.replaceAll('`', '') === 'refactorer',
+    );
+    expect([row?.['Model'], row?.['Effort']]).toEqual(['sonnet', 'medium']);
+    const turns = /^Subagent turns\b.*$/m.exec(section(read('AGENTS.md'), 'Limits'))?.[0] ?? '';
+    expect(turns).toMatch(/\brefactorer 40\b/);
+  });
+
+  it('AC-2: Inputs name the spec path, the slice and the base ref, and say there is no plan', () => {
+    const inputs = part('Inputs');
+    for (const input of ['spec path', 'slice', 'base ref']) expect(inputs).toContain(input);
+    expect(inputs).toMatch(/\b(no|not|never|without)\b[^.\n]*\bplan\b/);
+  });
+
+  it('AC-2: Steps start from a passing check, name the four lenses and undo a red change', () => {
+    const steps = part('Steps');
+    const first = /^1\. .*$/m.exec(steps)?.[0] ?? '';
+    expect(first).toContain('pnpm check');
+    expect(first).toMatch(/\b(pass|fail|green)/);
+    for (const lens of [/\breuse/, /\bsimplif/, /\befficien/, /\blevel\b/]) {
+      expect(steps).toMatch(lens);
+    }
+    expect(steps).toMatch(/\b(undo|revert)[^\n]*\b(red|fail)|\b(red|fail)[^\n]*\b(undo|revert)/);
+  });
+
+  it('AC-2: Never forbids protected files, behaviour, dependency and out-of-diff changes', () => {
+    const never = part('Never');
+    for (const forbidden of [
+      /\btests?\b/,
+      /\bfixtures?\b/,
+      /\bspecs?\b/,
+      /acceptance criteria/,
+      /\bmigrations?\b/,
+      /behaviou?r/,
+      /dependenc/,
+      /(outside|not (already )?in)\b[^\n]*\bdiff\b/,
+    ]) {
+      expect(never).toMatch(forbidden);
+    }
+  });
+
+  it('AC-3: implement-spec and the AGENTS.md Subagents list name the five agents in order', () => {
+    const steps = skillSteps();
+    const positions = ORDER.map((name) => steps.findIndex((s) => RUNS(name).test(s)));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    const listed = section(read('AGENTS.md'), 'Subagents')
+      .split('\n')
+      .flatMap((line) => /^\d+\. \**`([a-z-]+)`/.exec(line)?.[1] ?? []);
+    expect(listed).toEqual(ORDER);
+  });
+
+  it('AC-3: the refactorer runs once per slice and is skipped when no source file changed', () => {
+    const step = refactorStep();
+    expect(step).toMatch(/\bonce\b[^.]*\bslice\b/);
+    expect(step).toMatch(/\bskip.{0,80}\bno source\b|\bno source\b.{0,80}\bskip/);
+  });
+
+  it("AC-3: the slice's files and the file list are saved before the refactorer runs", () => {
+    const step = refactorStep();
+    const before = step.slice(0, step.search(RUNS('refactorer')) + 1);
+    const after = step.slice(before.length);
+    // The copy may be described after the run, but then it must say it happens before.
+    expect(/\bcop(y|ies)\b/.test(before) || /\bbefore\b.{0,80}\bcop(y|ies)\b/.test(after)).toBe(
+      true,
+    );
+    expect(step).toContain('$tmpdir');
+    expect(step).toContain('git status --short -uall');
+  });
+
+  it('AC-3: afterwards the protected files are compared, and a changed one undoes the refactor', () => {
+    const step = refactorStep();
+    const protectedFiles = [/\btests?\b/, /\bfixtures?\b/, /\bspecs?\b/, /\bmigrations?\b/];
+    const after = /\bafter it\b.*?(?=\bif the check fails\b|$)/.exec(step)?.[0] ?? '';
+    expect(after).toMatch(/\bcompare\b[^.]*\bcopy\b/);
+    const undo = undoSentence(step);
+    expect(undo).toMatch(/\bchanged\b/);
+    for (const file of protectedFiles) {
+      expect(after, 'compared').toMatch(file);
+      expect(undo, 'undo trigger').toMatch(file);
+    }
+  });
+
+  it('AC-3: each undo trigger restores the copy, and the review still happens', () => {
+    const step = refactorStep();
+    const undo = undoSentence(step);
+    for (const trigger of [
+      /\bthe check fails\b/,
+      /\boutside\b.{0,40}\bslice\b.*\bchanged\b/,
+      /turn (cap|limit)|maxturns/,
+    ]) {
+      expect(undo).toMatch(trigger);
+    }
+    expect(step, 'the session runs the check itself').toMatch(/\bafter it\b.*pnpm check/);
+    expect(step).toMatch(/\bundo|\brestore|\bput\b.{0,60}\bback\b/);
+    expect(step).toMatch(/\b(go on|goes on|continue|proceed)\b.{0,80}\breview/);
+  });
+});
