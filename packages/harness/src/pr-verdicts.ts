@@ -13,9 +13,10 @@ const PLACEHOLDER = /<(?:n|reason|name|finding)>|\bNAME\b|\bFINDING\b/;
 // What can sit between the words of a name: `**Security review**:`, `<b>Security review</b>:`.
 const GAP = '(?:[\\s*_`]|<[^<>]*>)*';
 
-const QUOTE = /^(?: {0,3}>)*/;
-// The start of a code block, also on a list item. Later backticks make it inline code.
-const FENCE = /^(?<item> *(?:(?:[-*+]|\d+[.)]) +)+)? *(?<fence>`{3,}(?!.*`)|~{3,})/;
+const QUOTE = /^ {0,3}>/;
+const LIST_ITEM = /^ *(?:(?:[-*+]|\d+[.)]) +)+/;
+// The start of a code block. Later backticks make it inline code.
+const FENCE = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})/;
 const INLINE_CODE_OR_COMMENT = /(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/g;
 
 /** The line with each tab as the spaces up to the next tab stop. */
@@ -31,13 +32,25 @@ function withoutComments(line: string): string {
   let from = 0;
   for (const { 0: mark, index } of line.matchAll(INLINE_CODE_OR_COMMENT)) {
     if (mark !== '<!--' || index < from) continue;
-    const end = line.indexOf('-->', index + mark.length);
+    // From the first `-`: `<!-->` is a whole comment.
+    const end = line.indexOf('-->', index + 2);
     if (end < 0) break;
     shown += line.slice(from, index);
     from = end + 3;
   }
   return shown + line.slice(from);
 }
+
+/** The line without the quote marks it starts with, at most `max`, and how many there were. */
+function unquote(line: string, max = Infinity): { text: string; quotes: number } {
+  let quotes = 0;
+  let text = line;
+  for (; quotes < max && QUOTE.test(text); quotes++) text = text.replace(QUOTE, '');
+  return { text, quotes };
+}
+
+/** A blank line is in whatever is open, so its indent has no limit. */
+const indentOf = (text: string) => (text.trim() === '' ? Infinity : text.search(/\S/));
 
 /** The lines of the Commands run section that GitHub shows as text: no comments, no code blocks. */
 function commandsRun(body: string): string[] {
@@ -46,30 +59,40 @@ function commandsRun(body: string): string[] {
   let comment = false;
   // The open code block: its fence, the quotes around it and the indent of its list item's text.
   let block: { fence: string; quotes: number; indent: number } | undefined;
+  // The list items around the line: the quotes each is in and the indent of its text.
+  let items: { quotes: number; indent: number }[] = [];
   for (const raw of body.split(/\r?\n/)) {
     let line = expandTabs(raw);
     if (comment) {
+      // The rest of the line that ends a comment is not Markdown, so it opens no code block.
       const end = line.indexOf('-->');
       if (end < 0) continue;
-      comment = false;
       line = line.slice(end + 3);
-    }
-    const quote = QUOTE.exec(line)?.[0] ?? '';
-    const quotes = quote.split('>').length - 1;
-    const text = line.slice(quote.length);
-    // A block also ends where its quote or list item does.
-    const outdented = text.trim() !== '' && text.search(/\S/) < (block?.indent ?? 0);
-    if (block && (quotes < block.quotes || outdented)) block = undefined;
-    if (block) {
-      const mark = text.trim();
-      const closes = mark.startsWith(block.fence) && !mark.replaceAll(block.fence.charAt(0), '');
-      if (closes && quotes === block.quotes) block = undefined;
-      continue;
-    }
-    const { fence, item = '' } = FENCE.exec(text)?.groups ?? {};
-    if (fence) {
-      block = { fence, quotes, indent: item.length };
-      continue;
+    } else {
+      // In a code block, a `>` beyond its own quotes is code.
+      const { text, quotes } = unquote(line, block?.quotes);
+      // A block also ends where its quote or list item does.
+      if (block && quotes === block.quotes && indentOf(text) >= block.indent) {
+        const mark = text.trim();
+        const closes = mark.startsWith(block.fence) && !mark.replaceAll(block.fence.charAt(0), '');
+        if (closes) block = undefined;
+        continue;
+      }
+      block = undefined;
+      const rest = unquote(line);
+      const holds = (item: (typeof items)[0]) =>
+        item.quotes < rest.quotes ||
+        (item.quotes === rest.quotes && item.indent <= indentOf(rest.text));
+      items = items.filter(holds);
+      const marker = LIST_ITEM.exec(rest.text)?.[0];
+      if (marker) items.push({ quotes: rest.quotes, indent: marker.length });
+      const last = items.at(-1);
+      const indent = last?.quotes === rest.quotes ? last.indent : 0;
+      const fence = FENCE.exec(rest.text.slice(indent))?.groups?.fence;
+      if (fence) {
+        block = { fence, quotes: rest.quotes, indent };
+        continue;
+      }
     }
     line = withoutComments(line);
     // Only a comment that starts a line hides the lines after it.

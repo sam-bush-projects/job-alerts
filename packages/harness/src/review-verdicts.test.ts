@@ -311,6 +311,10 @@ describe('review-verdicts', () => {
     ['inline code holds a comment start', section("- `grep '<!--' x` → ok", ...both)],
     ['a code block holds a comment start', section('```', '<!--', '```', ...both)],
     ['an unclosed code block ends with its list item', section('- ```', '  x', ...both)],
+    [
+      'a code block on a list item holds a line that starts with >',
+      section('- ```', '  > job-alerts@ check', '  ```', ...both),
+    ],
     ['a code block in a quote ends with the quote', section('> ```', '> x', ...both)],
     ['a verdict has an HTML tag', body('pass, round 1 of 2. Fixed <details> parsing')],
     ['a comment follows each verdict', section(...both.map((line) => `${line} <!-- <n> -->`))],
@@ -368,6 +372,20 @@ describe('review-verdicts', () => {
     ['with HTML tags', ['- <b>Security review</b>: MARKER']],
     ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
     ['after an unclosed code block on a list item', ['- ```', '  x', '- Security review: MARKER']],
+    [
+      'after an unclosed code block under a list item',
+      ['- out:', '', '  ```', '  x', '- Security review: MARKER'],
+    ],
+    [
+      'after a line that starts with > in a code block',
+      ['- ```', '  > x', '  ```', '- Security review: MARKER'],
+    ],
+    [
+      'after a fence on the line that ends a comment',
+      ['<!-- a', '--> ```', '- Security review: x'],
+    ],
+    ['after a fence indented like code', ['x', '    ```', '- Security review: MARKER']],
+    ['after an empty comment', ['<!-->', '- Security review: MARKER']],
     ['after an unclosed code block in a quote', ['> ```', '> x', '- Security review: MARKER']],
     ['after a bullet with no space before ```', ['-```', '- Security review: MARKER', '-```']],
     [
