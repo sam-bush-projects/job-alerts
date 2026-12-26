@@ -127,7 +127,7 @@ Changes after Sam's approval: one click instead of automatic deploys, the `chang
 2026-12-26 UTC, from the logs of the `images` runs on GitHub. Both deploys waited until Sam approved them.
 
 - **AC-5:** partly seen, in two deploys.
-  - Run 51998765290 (`dc91b0b`) carried merges that change the API and worker. The migration and all three rollouts succeeded, but the job was red: Cloudflare's Bot Fight Mode challenged the runner's `/healthz` requests. Sam turned it off.
+  - Run 51998765290 (`dc91b0b`) carried merges that change web and the worker. The migration and all three rollouts succeeded, but the job was red: Cloudflare's Bot Fight Mode challenged the runner's `/healthz` requests. Sam turned it off.
   - Run 51999266260 (`b8a4c15`, a merge that changes only docs) was green in 1 minute 40 seconds. `deploy.sh` rolled out all three Deployments and ended with `deploy: b8a4c15… is live`, and `https://jobs.samuelbush.me/healthz` returned 200, also from outside GitHub.
   - Left: the output of `kubectl -n job-alerts get deploy -o wide` after a deploy.
 
