@@ -75,7 +75,7 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 | 2   | merged    | claude/project-thread-4sidut | #176 |
 | 3   | merged    | claude/project-thread-ohrzyo | #178 |
 | 4   | merged    | claude/project-thread-douwnz | #183 |
-| 5   | in review | claude/project-thread-ujc5ju |      |
+| 5   | in review | claude/project-thread-ujc5ju | #185 |
 
 ## Next session
 
