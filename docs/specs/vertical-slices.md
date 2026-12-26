@@ -82,6 +82,7 @@ Test file: `packages/harness/src/vertical-slices.test.ts` (override per criterio
 - 2026-12-17 (slice 4, approved by Sam on 2026-12-22): AC-13 is read against the 600 hard cap (400 is the target): every PR for this spec shows `Core lines` ≤ 600. GitHub's per-file stats count whitespace-only changes, so the retro column can read higher than `pnpm slice:size`.
 - 2026-12-17 (slice 4, approved by Sam on 2026-12-22): the golden slice's handler is `apps/worker/src/processors.ts`, not `watch-check.ts`, because `watch-check.ts` gets `matchPosting` injected and doesn't import the domain. `processors.ts` imports it from `@job-alerts/shared` and passes it in.
 - 2026-12-22 (Sam): approving the draft spec and then the PR is enough human approval. Agents commit, push the slice's branch and open its PR without asking. Merging, force-push, migration review, the plan approval and the stop before the next slice don't change.
+- 2026-12-26 (Sam, `approval-rules`): this replaces the plan approval and the stop before the next slice that the 2026-12-22 note kept.
 
 ## Dependencies
 

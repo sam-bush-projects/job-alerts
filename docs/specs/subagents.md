@@ -71,6 +71,8 @@ Resolved with the product owner on 2026-12-06.
 3. **`packages/harness`** holds checks on repo configuration (agents now, skills and hooks later).
 4. **Review rounds:** after 2 rounds that still have blocking findings, stop and ask a human.
 
+- 2026-12-26 (Sam, `approval-rules`): the main session reviews the plan. A human no longer approves it, unless it changes an approved spec or breaks a rule.
+
 ## Dependencies
 
 - `test-pyramid`: the test-writer works within its tiers and fixture format.

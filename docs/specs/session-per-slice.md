@@ -88,6 +88,8 @@ None.
 3. **Where the handoff lives:** `docs/handoffs/<slug>.md`, committed with the slice, so local and cloud sessions both see it.
 4. **Plan approval:** once per spec. A new session asks again only when the slice needs something the plan doesn't cover.
 
+- 2026-12-26 (Sam, `approval-rules`): this replaces the plan approval in Decision 4. The main session reviews the plan once, and the end of a slice no longer asks how to go on.
+
 ## Dependencies
 
 - `vertical-slices`: the Slices table and the `implement-spec` loop. Its AC-6 test must still pass.

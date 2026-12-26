@@ -127,14 +127,14 @@ Make the repository the agent's whole world: everything it needs to plan, build,
 | Skills | Repeatable procedures in .claude/skills: add-extractor, add-migration, write-spec | Turns recurring work into one reliable step |
 | Hooks | Format and typecheck after every edit; block edits to .env files; run tests before a session ends | Enforces rules the agent might forget |
 | Connected tools (MCP) | GitHub for issues and pull requests, read-only Postgres on the dev database, Playwright for checking the UI, Sentry for errors | The agent verifies its own work instead of guessing |
-| Pull-request loop | Agent opens a PR; CI runs check and end-to-end tests; a reviewer agent comments; the agent queues its PR once its checks pass | A person approves the spec and plan, reads every migration, and queues changes to the agents' limits |
+| Pull-request loop | Agent opens a PR; CI runs check and end-to-end tests; a reviewer agent comments; the agent queues its PR once its checks pass | A person approves the spec, reads every migration, and queues changes to the agents' limits |
 | Guardrails | Sandboxed environment, permission allowlist, no production credentials, an iteration cap per task, human review of every database migration | Limits the cost of a bad run |
 | Learning loop | Weekly retro: which tasks needed human fixes, then update AGENTS.md, skills and tests | The harness improves as the project grows |
 
 **Autonomy ladder**
 
 1. **Pair (Foundations):** you approve each step while the harness is built.
-2. **Plan, then build (MVP):** the agent writes a plan, you approve it, the agent implements with tests.
+2. **Plan, then build (MVP):** you approve the spec; the agent writes a plan, reviews it and implements with tests.
 3. **Issue to pull request (v1):** the agent takes labelled issues and opens PRs; you review and merge.
 4. **Scheduled agents (Polish):** nightly dependency updates, flaky-test triage, and self-healing extractors, where a failing watch triggers an agent to propose a new selector verified against a fresh page snapshot. You still approve the PR.
 
@@ -149,7 +149,7 @@ The biggest risk is extraction: every career page is different, and layouts chan
 | Duplicate or flood alerts | Users unsubscribe | Baseline on first fetch, stable dedupe key per posting, digest mode |
 | Emails land in spam | Core promise fails | SPF, DKIM and DMARC on a dedicated sending domain; one-click unsubscribe; start with a low volume |
 | Headless browsers are slow and costly | Hosting bill grows | Plain HTTP first, Playwright only on demand, cap concurrency |
-| Agents produce plausible but wrong code | Hidden bugs | Spec-first tests, reviewer subagent, human approval of specs and plans |
+| Agents produce plausible but wrong code | Hidden bugs | Spec-first tests, reviewer subagent, human approval of specs |
 
 **Open questions**
 

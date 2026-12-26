@@ -2,7 +2,7 @@
 
 Dev-only tests that check the repository's agent configuration, so a broken agent definition fails `pnpm check` like broken code does. Not imported by any app.
 
-Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`.
+Package: `@job-alerts/harness`. Root rules in `/AGENTS.md` still apply. Specs: `docs/specs/subagents.md`, `docs/specs/skills.md`, `docs/specs/hooks.md`, `docs/specs/connected-tools.md`, `docs/specs/pr-loop.md`, `docs/specs/guardrails.md`, `docs/specs/review-assignment.md`, `docs/specs/pre-push-review.md`, `docs/specs/vertical-slices.md`, `docs/specs/slice-sizing.md`, `docs/specs/kubernetes-deploy.md`, `docs/specs/template-sync.md`, `docs/specs/agent-queue.md`, `docs/specs/model-selection.md`, `docs/specs/session-per-slice.md`, `docs/specs/merge-main-before-push.md`, `docs/specs/context-budget.md`, `docs/specs/worker-egress.md`, `docs/specs/cross-pr-conflicts.md`, `docs/specs/conflict-autofix.md`, `docs/specs/network-policies.md`, `docs/specs/grill-me.md`, `docs/specs/review-verdicts.md`, `docs/specs/auto-deploy.md`, `docs/specs/refactor-step.md`, `docs/specs/approval-rules.md`.
 
 ## Commands
 
@@ -29,6 +29,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `merge-main-before-push.test.ts`: the `merge-main-before-push` spec's AC-4: the `open-pr` skill and the `AGENTS.md` `review-gate` line (AC-5 is a live procedure).
 - `specs.ts`: `checkSpecSlices`, `checkGoldenSlice` (the `AGENTS.md` Golden slice lines: paths exist, spec has a walking skeleton, handler imports the domain), `LEGACY_UNSLICED` and `readLimit` (the `AGENTS.md` Limits reader).
 - `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/` and `test-fixtures/golden-slice/` (one project root per case; its README lists them).
+- `approval-rules.test.ts`: the `approval-rules` spec's AC-1 to AC-4: the rule texts that say who reviews a plan and when to commit, push and open a PR (AC-5 is a live procedure).
 - `handoffs.ts`: `checkHandoffs`, the check of `docs/handoffs/*.md` (`spec:`, the three sections and the slice table; `_template.md` is skipped).
 - `session-per-slice.test.ts`: the `session-per-slice` spec's AC-1 to AC-5: the handoff check, the `implement-spec` and `open-pr` skills and the `AGENTS.md` Sessions section (AC-6 is a live procedure).
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).

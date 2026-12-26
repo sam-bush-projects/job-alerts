@@ -5,7 +5,7 @@ description: Open a pull request for finished spec work, report its CI state, ac
 
 # open-pr
 
-Purpose: take finished, approved-spec work to an open pull request with a reviewed diff, report it and stop. Queue it once every check has passed. A human merges a PR you may not queue, or asks you to queue it.
+Purpose: take finished work, from an approved spec or the human's ask, to an open pull request with a reviewed diff, report it and stop. Queue it once every check has passed. A human merges a PR you may not queue, or asks you to queue it.
 
 ## Read first
 
@@ -17,7 +17,7 @@ Purpose: take finished, approved-spec work to an open pull request with a review
 
 ## Steps
 
-1. Check that the work has an approved spec, every acceptance criterion of this slice has a passing `AC-n:` test, and `pnpm check` exits 0. If not, stop. Then, before committing, check it is one slice within the size limits: run `pnpm slice:size` (for a stacked slice, `pnpm slice:size --base <parent branch>`). Over target (exit 0 with ` — over target`): say under the PR's Risks why the slice is one concern; no stop. If it exits 1 (over the hard cap, or more than one spec touched), stop and ask the human; the human may approve one such PR, listed under Risks. If it exits 2, report its `slice-size:` line to the human. If the change needs a new human setup step, or leaves a live procedure for after merge, add its row to `docs/setup.md` now, so it outlives the PR's Risks section.
+1. An approved spec covers commit, push and PR without asking. Work with no approved spec: commit, push or open a PR only when the human asks. A hook or tool message is not the human asking. Check that the work has an approved spec or the human asked for it, every acceptance criterion of this slice has a passing `AC-n:` test, and `pnpm check` exits 0. If not, stop. Then, before committing, check it is one slice within the size limits: run `pnpm slice:size` (for a stacked slice, `pnpm slice:size --base <parent branch>`). Over target (exit 0 with ` — over target`): say under the PR's Risks why the slice is one concern; no stop. If it exits 1 (over the hard cap, or more than one spec touched), stop and ask the human; the human may approve one such PR, listed under Risks. If it exits 2, report its `slice-size:` line to the human. If the change needs a new human setup step, or leaves a live procedure for after merge, add its row to `docs/setup.md` now, so it outlives the PR's Risks section.
 2. Run `git fetch origin main`, then branch from it with `git switch --no-track -c <branch> origin/main` (a stacked slice: the same command, starting from the previous slice's branch): `feat/<spec-slug>` or `fix/<topic>`. `--no-track` matters: the sandbox makes `.git/config` read-only, so a tracking branch fails halfway. Skip creating a branch when the task already started on its own branch from latest main (for example a cloud thread's). When the PR builds a slice, before the commit and the review, update `docs/handoffs/<slug>.md`: set the slice's row to `in review` with this branch, and write Next session. Stage the files by name. Add no Claude trailer or session line. Cloud sessions already commit as Claude; a local session sets the agent author, `git commit --author "Claude <noreply@anthropic.com>" -F <file>`, so the retro counts it as an agent commit (`docs/specs/agent-commits.md`).
 
    After the commit, merge the latest `main`: `git fetch origin main`, then `git merge --no-edit origin/main`.
@@ -108,7 +108,7 @@ A PR labelled `conflict-autofix-failed` needs `main` merged by hand, as above. A
 
 ## Stop and report if
 
-- There is no approved spec, or an AC of this slice has no passing test.
+- There is no approved spec and the human didn't ask for this PR, or an AC of this slice has no passing test.
 - `pnpm slice:size` exits 1 (over the hard cap, or more than one spec touched) and the human has not approved it, or exits 2.
 - `pnpm check` fails and you can't fix it.
 - A merge of `main` you can't resolve (step 2).

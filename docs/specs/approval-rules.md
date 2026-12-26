@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -23,7 +23,7 @@ For one change, the rules here still ask the human to approve the spec, then the
 **Out (and where it goes instead):**
 
 - Commit, push, PR and queueing its own green PR without asking: already the rule here (`agent-queue`, `vertical-slices`).
-- Which PRs an agent may not queue: unchanged, unless the first open question is answered with its option.
+- Which PRs an agent may not queue: unchanged (Decisions).
 - What `pnpm pr:queue` checks, what `guard-merge` denies, and the permission rules: unchanged. A local session still prompts before `pnpm pr:queue`.
 - Starting the next slice by itself: not planned. Each slice still gets its own session (`session-per-slice`).
 - The template's note about its CI reviewer's red check: `review-verdicts` slice 2.
@@ -68,18 +68,17 @@ Test file: `packages/harness/src/approval-rules.test.ts`.
 
 Size sign: wide context, because the same rule is repeated in many files. It stays one slice: split, `main` would hold two rules that contradict each other between the PRs. The estimate includes this spec and its handoff.
 
-## Open questions
+## Decisions
 
-- [ ] Do PRs that change the agents' own limits, and retro PRs, still wait for the human to queue them? Default: yes, `open-pr` step 6 stays as it is. Option: no, as in the template. Then an agent queues them once every check is green, and stops only if the PR weakens a guardrail the human hasn't agreed to; step 6, `agent-queue` (Behaviour, AC-5), `learning-loop`, `retro` and `pr-queue-rules.test.ts` change in the same PR.
-- [ ] This PR touches four specs (six with that option), and `pnpm slice:size` allows one. Default: the human allows it for this PR, because the others only get the text this spec replaces.
+- 2026-12-26 (Sam): approved. PRs that change the agents' own limits, and retro PRs, still wait for the human to queue them: `open-pr` step 6 stays as it is. The option was the template's rule, where agents queue those too. This PR may touch four specs, because the other three only get a note.
 
 ## Dependencies
 
 - `subagents`, `session-per-slice` and `vertical-slices`: this replaces their lines that a human approves the plan once.
 - `agent-queue`: the queueing rules this spec relies on.
-- `context-budget`: `AGENTS.md` has 83 bytes left under its cap of 18,000. New text replaces the old in place, and the cap stays.
+- `context-budget`: `AGENTS.md` has 5 bytes left under its cap of 18,000. New text replaces the old in place, and the cap stays.
 - `session-per-slice.test.ts` pins "not approved again" and changes on purpose. The PR lists it under Risks.
-- Open work on the same files: `review-verdicts` slice 2 (#153), `conflict-autofix` slice 3 (#154) and the `refactor-step` port. Whichever merges second merges `main` again.
+- `refactor-step`: its `refactorer` step in `implement-spec` stays as it is.
 
 ## Live procedure results
 

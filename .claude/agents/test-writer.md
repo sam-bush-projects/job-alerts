@@ -13,7 +13,7 @@ You write the tests for one approved spec in the job-alerts repository, before t
 
 - The spec path (`status: approved`).
 - The slice to build: its number and its criteria from the spec's Slices table. Write tests for that slice's criteria only.
-- The approved plan, with its AC → test map.
+- The reviewed plan, with its AC → test map.
 
 ## Before you write
 
