@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   newWatchSchema,
   watchIdParamsSchema,
@@ -134,5 +135,59 @@ describe('watch-dashboard', () => {
     expect(watchSchema.safeParse(watch).success).toBe(true);
     const broken = { ...watch, health: { ...health, status: 'broken' } };
     expect(watchSchema.safeParse(broken).success).toBe(false);
+  });
+});
+
+describe('platform-feeds', () => {
+  const MESSAGE = "This link is for one job. Paste the link to the company's job list.";
+  const LEVER_JOB = 'https://jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001';
+  const parse = (url: string) => newWatchSchema.safeParse({ url, include: [], exclude: [] });
+  const singleJobIssue = expect.objectContaining({
+    path: ['url'],
+    message: MESSAGE,
+    params: { reason: 'single-job' },
+  });
+
+  it.each([
+    ['Greenhouse', 'https://boards.greenhouse.io/acme/jobs/4001001'],
+    ['Greenhouse gh_jid', 'https://job-boards.greenhouse.io/acme?gh_jid=4001001'],
+    ['Lever', LEVER_JOB],
+    ['Lever (EU)', 'https://jobs.eu.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001/apply'],
+    ['Ashby', 'https://jobs.ashbyhq.com/acme/9f8e7d6c-0001-4b1a-9c2d-000000000001'],
+  ])('AC-16: refuses a single-job %s link on url', (_platform, url) => {
+    const result = parse(url);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([singleJobIssue]);
+  });
+
+  it('AC-16: a company named jobs on Lever passes, and one of its jobs does not', () => {
+    expect(parse('https://jobs.lever.co/jobs').success).toBe(true);
+    expect(parse('https://jobs.lever.co/jobs/1a2b3c4d-0001').error?.issues).toEqual([
+      singleJobIssue,
+    ]);
+  });
+
+  it('AC-16: a schema extended from it, as `watch:add` does, refuses with the same message', () => {
+    const extended = newWatchSchema.extend({ email: z.email() });
+
+    const result = extended.safeParse({
+      url: LEVER_JOB,
+      include: [],
+      exclude: [],
+      email: 'someone@example.com',
+    });
+
+    expect(result.error?.issues).toEqual([singleJobIssue]);
+  });
+
+  it('AC-16: an invalid URL raises no single-job issue and does not throw', () => {
+    // The refusal must be there, or the assertions below prove nothing.
+    expect(parse(LEVER_JOB).error?.issues).toEqual([singleJobIssue]);
+    for (const url of ['not a url', '', 'https://', 'jobs.lever.co/acme/1a2b3c4d']) {
+      const result = parse(url);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues).not.toContainEqual(singleJobIssue);
+    }
   });
 });

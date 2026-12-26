@@ -423,3 +423,24 @@ describe('watch-management', () => {
     expect(other.statusCode).toBe(200);
   });
 });
+
+describe('platform-feeds', () => {
+  it.each([
+    ['Greenhouse', 'https://boards.greenhouse.io/acme/jobs/4001001'],
+    ['Greenhouse gh_jid', 'https://boards.greenhouse.io/acme?gh_jid=4001001'],
+    ['Lever', 'https://jobs.lever.co/acme/1a2b3c4d-0001-4a5b-8c9d-000000000001'],
+    ['Ashby', 'https://jobs.ashbyhq.com/acme/9f8e7d6c-0001-4b1a-9c2d-000000000001'],
+  ])(
+    'AC-17: POST /watches with a single-job %s link answers 400 bad_request and creates nothing',
+    async (_platform, url) => {
+      const { create, rows, storeCalls } = setup();
+
+      const response = await create(asAlice, { ...VALID, url });
+
+      expect(response.statusCode).toBe(400);
+      expectErrorShape(response.body, 'bad_request');
+      expect(storeCalls).not.toContain('create');
+      expect(rows).toEqual([]);
+    },
+  );
+});

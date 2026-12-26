@@ -1,6 +1,6 @@
 'use client';
 
-import type { Watch, WatchPatch } from '@job-alerts/shared';
+import { findJobBoard, type Watch, type WatchPatch } from '@job-alerts/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, changeWatch, deleteWatch, isSignedOut, listWatches } from '../api-client.ts';
@@ -159,6 +159,11 @@ function WatchItem({ watch, loadedAt, onResult }: WatchItemProps) {
       <a id={id} href={watch.url} rel="noopener noreferrer" className="break-all underline">
         {watch.url}
       </a>
+      {findJobBoard(watch.url)?.filtered && (
+        <p className="mt-1 text-sm">
+          This watches the company’s whole job list. Use keywords to narrow it.
+        </p>
+      )}
       <dl className="mt-2 text-sm">
         <dt className="font-medium">Include</dt>
         <dd>{watch.include.join(', ') || 'Any job'}</dd>
