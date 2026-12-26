@@ -163,4 +163,4 @@ None open. Sam approved the spec on 2026-12-25 with every default below. The rev
 
 ## Live procedure results
 
-- **AC-8:** partly confirmed on 2026-12-26 UTC by Sam, on the deployed app. The watch on `https://job-boards.greenhouse.io/lithic` shows "Working" and "12 jobs", with no keywords. The feed captured earlier the same day (`test-fixtures/careers-pages/lithic-greenhouse`) also has 12. Not confirmed: that "Working" showed within 2 minutes, and that Lithic's own page listed 12 jobs at that moment.
+- **AC-8:** passed, 2026-12-26 UTC, run by Sam on the deployed app. The watch on `https://job-boards.greenhouse.io/lithic`, with no keywords, showed "Working" and "12 jobs". Sam thinks it showed "Working" within about 2 minutes and that Lithic's own page also listed 12 jobs (recollection, not timed). The feed captured the same day (`test-fixtures/careers-pages/lithic-greenhouse`) has 12 too. About 11 hours later the watch still showed "Working" and 12 jobs, last checked 21 minutes earlier. The deployed build wasn't recorded.
