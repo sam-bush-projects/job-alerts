@@ -55,23 +55,21 @@ Spec change approved 2026-12-26 by Sam; the building thread reviewed this plan i
 
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | merged      | claude/project-thread-ty9um9 | #156 |
-| 2   | in review   | claude/project-thread-8l7odd |      |
-| 3   | not started |                              |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-ty9um9 | #156 |
+| 2   | merged    | claude/project-thread-8l7odd | #163 |
+| 3   | in review | claude/project-thread-ewbzwi |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/refactor-step.md`, in a new session, after slice 2 merges.
-
-Read: the plan for slice 3 above, AC-8 and AC-9 in the spec, and the template's `scripts/refactor-check.mjs` and its test (sam-bush-projects/ai-bootstrap #95), which already have `--undo`.
+Every slice is built. Nothing is left for this spec once slice 3 merges.
 
 Lessons:
 
 - `AGENTS.md` is a few bytes under its 18,000-byte cap and at 199 lines: trim it before you add to it.
-- The undo sentence in `implement-spec` step 8 can't hold a colon before "undo", because of the AC-3 test's pattern. That test changes in slice 3 anyway.
-- `docs/specs/agent-queue.md` also lists the agents' own limits, without `refactor:check`: a PR touches one spec, so it needs its own docs PR. The test in `pr-queue-rules.test.ts` allows both lists until then.
+- In `implement-spec` step 8, no colon may stand between "If the check fails" and the word "undo": the AC-3 test's pattern stops at one.
+- `--undo` refuses to put a file back when an ignored file is in the way (for example, in a folder that took the file's name). It names the path, exits 2 and removes nothing.
 - In a cloud thread with several repos checked out, agents with the same name collide. Name this repo's agent file in the prompt.

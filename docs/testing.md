@@ -50,6 +50,7 @@ Saved pages live in `test-fixtures/careers-pages/<slug>/`:
 
 - `source`: `synthetic` (hand-written, `example.com` URLs) or `captured` (saved from a real page, real URL kept).
 - `strategy`: the extraction strategy that should handle the page first: `json-feed`, `schema-org` or `css-selectors`.
+- A `json-feed` fixture's `url` is the feed address, because `extract` picks that strategy by address.
 - Slugs are kebab-case. Captured pages are named after the site, for example `acme-greenhouse`.
 
 Load them in tests through `@job-alerts/test-utils`:

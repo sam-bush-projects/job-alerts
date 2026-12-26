@@ -338,3 +338,31 @@ describe('unsupported-sites', () => {
     expect(result).toMatchObject({ ok: false, reason: 'extraction-error' });
   });
 });
+
+describe('platform-feeds', () => {
+  const feed = loadFixture('synthetic-greenhouse-feed');
+  const extractFeed = (body: string, url = feed.meta.url) =>
+    extract({ body, url, requestedUrl: feed.meta.url, contentType: 'application/json' });
+
+  it('AC-2: a Greenhouse feed gives exactly its 3 titles and links, in order', () => {
+    const result = run(feed);
+
+    expect(result).toMatchObject({ ok: true, strategy: 'json-feed' });
+    expect(okPostings(result)).toEqual(feed.expected);
+  });
+
+  it('AC-2: an empty jobs list is a success with 0 postings', () => {
+    expect(extractFeed('{"jobs":[]}')).toEqual({ ok: true, strategy: 'json-feed', postings: [] });
+  });
+
+  const untitled = [1, 2].map((id) => ({ absolute_url: `https://boards.example.com/jobs/${id}` }));
+
+  it.each([
+    ['invalid JSON', '{"jobs": [', feed.meta.url],
+    ['JSON without jobs', '{}', feed.meta.url],
+    ['2 jobs without a title', JSON.stringify({ jobs: untitled }), feed.meta.url],
+    ['a redirect to another address', feed.body, feed.meta.url.replace('/example/', '/other/')],
+  ])('AC-2: %s is layout-changed', (_, body, url) => {
+    expect(extractFeed(body, url)).toMatchObject({ ok: false, reason: 'layout-changed' });
+  });
+});

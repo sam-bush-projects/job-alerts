@@ -7,6 +7,14 @@ export interface RawPosting {
   href: string | undefined;
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+export function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 /** Collapses runs of whitespace (including line breaks) to one space and trims. */
 export function cleanTitle(title: string): string {
   return title.replace(/\s+/g, ' ').trim();
