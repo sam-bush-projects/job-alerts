@@ -81,7 +81,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-    # Holds the job and its secrets until a required reviewer approves it.
+      id-token: write # GitHub signs the token that Tailscale checks
+    # Holds the job and its secret until a required reviewer approves it.
     environment: production
     concurrency:
       group: images-deploy
@@ -95,8 +96,9 @@ jobs:
       # Pinned to a commit, because it runs next to the cluster credentials.
       - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          # Not secrets: a login also needs the token that GitHub signs for this job.
+          oauth-client-id: Th6ijHCct221CNTRL-kBUPrhDEJW11CNTRL
+          audience: api.tailscale.com/Th6ijHCct221CNTRL-kBUPrhDEJW11CNTRL
           tags: tag:ci
       - name: Write the kubeconfig
         env:

@@ -231,11 +231,12 @@ type Job = {
 type Workflow = {
   on: { push: { branches: string[] } };
   concurrency?: Concurrency;
+  permissions?: unknown;
   jobs: Record<string, Job>;
 };
 const workflow = () =>
   parse(fs.readFileSync(join(REPO_ROOT, '.github/workflows/images.yml'), 'utf8')) as Workflow;
-const DEPLOY_SECRETS = ['TS_OAUTH_CLIENT_ID', 'TS_OAUTH_SECRET', 'KUBECONFIG'];
+const DEPLOY_SECRETS = ['KUBECONFIG'];
 
 type Context = Record<string, Record<string, string>>;
 /** Enough of GitHub's expression syntax for `if:` and `concurrency:` in this workflow. */
@@ -494,7 +495,7 @@ describe('auto-deploy', () => {
     const environment = job.environment;
     expect(typeof environment === 'string' ? environment : environment?.name).toBe('production');
     expect(job['timeout-minutes']).toBe(15);
-    expect(job.permissions).toEqual({ contents: 'read' });
+    expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
   });
 
   it('AC-1: deploy joins the tailnet with a pinned action, runs deploy.sh and cleans up', () => {
@@ -504,10 +505,12 @@ describe('auto-deploy', () => {
     const tailscale = steps.filter((s) => s.uses?.startsWith('tailscale/github-action@'));
     expect(tailscale).toHaveLength(1);
     expect(tailscale[0]!.uses).toMatch(/@[0-9a-f]{40}$/);
-    const inputs = JSON.stringify(tailscale[0]!.with).replace(/\s/g, '');
-    expect(JSON.parse(inputs)).toMatchObject({
-      'oauth-client-id': '${{secrets.TS_OAUTH_CLIENT_ID}}',
-      'oauth-secret': '${{secrets.TS_OAUTH_SECRET}}',
+    const id = String(tailscale[0]!.with?.['oauth-client-id']);
+    expect(id, 'a literal client ID').toMatch(/^[A-Za-z0-9]+-[A-Za-z0-9]+$/);
+    // Equal, not a subset: a stored secret such as `oauth-secret` or `authkey` fails here.
+    expect(tailscale[0]!.with).toEqual({
+      'oauth-client-id': id,
+      audience: `api.tailscale.com/${id}`,
       tags: 'tag:ci',
     });
     expect(JSON.stringify(steps)).toMatch(/secrets\.KUBECONFIG\b/);
@@ -520,6 +523,32 @@ describe('auto-deploy', () => {
         /\balways\(\)/.test(s.if ?? '') && /\brm\b/.test(s.run ?? '') && s.run!.includes(written!),
     );
     expect(cleanUp, 'an always() step removes the kubeconfig').toBeGreaterThan(deployAt);
+  });
+
+  it('AC-1: only deploy may ask GitHub for a signed token', () => {
+    const { jobs, permissions: top } = workflow();
+    const others = Object.entries(jobs).filter(([name]) => name !== 'deploy');
+    // A string such as `write-all` would grant id-token without naming it.
+    expect(top, 'top level').toBeTypeOf('object');
+    for (const [name, granted] of [
+      ['top level', top],
+      ...others.map(([n, j]) => [n, j.permissions]),
+    ]) {
+      expect(typeof (granted ?? {}), String(name)).toBe('object');
+      expect(granted ?? {}, String(name)).not.toHaveProperty('id-token');
+    }
+  });
+
+  it('AC-1: the runbook names the exact identity that Tailscale trusts', () => {
+    const access = fs
+      .readFileSync(join(REPO_ROOT, 'deploy/k8s/README.md'), 'utf8')
+      .split('\n## CI access')[1]!
+      .split('\n## ')[0]!;
+    expect(access).toContain(
+      '`repo:sam-bush-projects@368335401/job-alerts@1483018989:environment:production`',
+    );
+    expect(access).toContain('`ref` = `refs/heads/main`');
+    expect(access).not.toContain('TS_OAUTH_');
   });
 
   it('AC-1: each push has its own concurrency group and cancels nothing', () => {
