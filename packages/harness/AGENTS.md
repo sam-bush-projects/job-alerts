@@ -43,8 +43,8 @@ pnpm --filter @job-alerts/harness typecheck
 - `slice-sizing.test.ts`: the `slice-sizing` spec's AC-1 to AC-5: the size signs and the target and cap wording in `docs/specs/README.md`, the agents, the skills and the PR template.
 - `template-sync.ts`: `parseLedger` (`docs/template-sync.md`), `pendingPulls` and `run` (`--open` opens the issues), with `gh` injected; run by `src/bin/template-sync.ts` (`pnpm template:sync`) and daily by `.github/workflows/template-sync.yml`.
 - `template-sync.test.ts`: the `template-sync` spec's AC-1 to AC-5, AC-7 and AC-9, with a fake `gh`; fixture in `test-fixtures/template-sync/`.
-- `setup-check.ts`: `run`, with `gh` injected: GitHub's ruleset (against `.github/rulesets/main.json`), secret scanning, push protection and auto-merge. Run by `src/bin/setup-check.ts` (`pnpm setup:check`).
-- `setup-check.test.ts`: the `setup-check` spec's AC-1 to AC-4, with a fake `gh`; fixture in `test-fixtures/setup-check/`.
+- `setup-check.ts`: `run`, with `gh` injected: GitHub's ruleset (against `.github/rulesets/main.json`), secret scanning, push protection, auto-merge, CodeQL, the labels, the workflows, the `production` environment and the secret names, plus the ledger's pending live procedures. Only the CodeQL, `production` and secrets calls turn HTTP 403 or 404 into a `skip`. Run by `src/bin/setup-check.ts` (`pnpm setup:check`).
+- `setup-check.test.ts`: the `setup-check` spec's AC-1 to AC-8, with a fake `gh` (AC-9 is a live procedure); fixture in `test-fixtures/setup-check/`.
 - `context-budget.ts`: `checkContextBudget`: the `AGENTS.md size` row in `AGENTS.md` Limits, no skill or agent line that tells the model to read root `AGENTS.md`, and each `.claude/rules/*.md` has `paths:` globs that match tracked files and is named in `AGENTS.md`.
 - `context-budget.test.ts`: the `context-budget` spec's AC-1 to AC-4 and AC-6 (size cap, re-reads, short Status, rule files, the 18,000-byte and 200-line limits and `.claude/rules/pr.md`; AC-5 is a live procedure).
 - `models.ts`: `checkModels`: the Agents table in `docs/models.md` against the agent files' `model` and `effort`, and `--model` and `--effort` in Claude workflows.
