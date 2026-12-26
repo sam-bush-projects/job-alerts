@@ -76,4 +76,6 @@ Since: 2026-12-13
 | #91         | adapted | #149 | `review-verdicts` slice 1. TypeScript here, and this repo's own path list.        |
 | #93         | adapted | #156 | `refactor-step` slice 1. 40 turns here; migrations, stored data and emails too.   |
 | #94         | adapted | #153 | `review-verdicts` slice 2. `pr:queue` unchanged; stacked PRs wait.                |
-| #99         | pending |      | `approval-rules` slice 1. The own-limits stop stays; queueing was already here.   |
+| #95         | pending |      | `refactor-step` slices 2 and 3; slice 3 is left.                                  |
+| #99         | adapted | #164 | `approval-rules` slice 1. The own-limits stop stays; queueing was already here.   |
+| #100        | adapted | #156 | The `refactorer` here already read uncommitted work from the merge base.          |

@@ -35,9 +35,9 @@ Left as records: `model-selection`, `learning-loop`, older handoffs and dated De
 
 ## Slices
 
-| #   | State     | Branch                         | PR  |
-| --- | --------- | ------------------------------ | --- |
-| 1   | in review | `claude/project-thread-yyp5jk` |     |
+| #   | State     | Branch                         | PR   |
+| --- | --------- | ------------------------------ | ---- |
+| 1   | in review | `claude/project-thread-yyp5jk` | #164 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

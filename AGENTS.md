@@ -13,20 +13,21 @@ Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker
 Node 26 (from `.nvmrc`) and pnpm (pinned in `packageManager`).
 
 ```bash
-pnpm install  # install workspace, set up the pre-commit hook
+pnpm install  # install, set up the pre-commit hook
 pnpm check  # format, lint, typecheck, unit tests; each also runs alone, e.g. pnpm lint; pnpm format fixes formatting
-pnpm test  # Vitest unit + fixture tiers, all packages (no network)
+pnpm test  # unit + fixture tiers (no network)
 pnpm test:int  # Vitest *.int.test.ts against local Postgres + Redis
 pnpm exec vitest run <path>  # one test file; one package's script: pnpm --filter @job-alerts/<pkg> <script>
 docker compose up -d --wait  # local Postgres (host port 5433) + Redis (6379)
 pnpm db:generate  # create a migration from schema changes (no database needed); pnpm db:migrate applies them (local only)
-pnpm db:readonly-role  # create/update the SELECT-only Postgres role for the postgres MCP server (local only)
+pnpm db:readonly-role  # create/update the SELECT-only role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
-pnpm watch:add <email> <url> --include a,b  # create a watch in the local database (--exclude too); a running `pnpm dev` checks it
-pnpm retro:collect --since YYYY-MM-DD  # summarize merged PRs for the weekly retro (read-only, needs `gh` logged in)
+pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
+pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` logged in)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
+pnpm refactor:check --start | <tree>  # did a refactor touch tests?
 pnpm template:sync [--open]  # list template PRs not ported here yet (ledger: docs/template-sync.md; needs `gh` logged in; read-only unless --open, which opens an issue for each)
 pnpm dev  # worker, API (port 3001) and web (port 3000); only the API: pnpm dev:api
 pnpm test:e2e  # Playwright, focused flows only (first: pnpm exec playwright install chromium)
