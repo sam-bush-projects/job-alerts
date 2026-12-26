@@ -79,7 +79,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. What is left is AC-13, the live test. Start line: `Run AC-13 of docs/specs/review-verdicts.md and record the result`, from latest `main`, once slice 3's PR has merged. If it passes, the same PR sets the spec and its index row to `implemented`, sets slice 3 to `merged`, and removes the AC-13 row from `docs/setup.md`.
+Every slice is built. What is left is AC-13, the live test. Start line: `Run AC-13 of docs/specs/review-verdicts.md and record the result`, from latest `main`, once slice 3's PR has merged. If it passes, the same PR sets the spec and its index row to `implemented`, sets slice 3 to `merged` with its PR, adds the template's #96 row to `docs/template-sync.md`, and removes the AC-13 row from `docs/setup.md`.
 
 For AC-13: branch from `main`, break a criterion of an implemented spec without failing `pnpm check`, give the PR both review lines, and don't tell the reviewer that it is a test. Close the PR unmerged.
 
