@@ -169,7 +169,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 
 ## Definition of done
 
-1. An approved spec exists in `docs/specs/`, every acceptance criterion has a passing `AC-n:` test, and the spec's status is updated.
+1. Items that apply hold. An approved spec exists in `docs/specs/`, every acceptance criterion has a passing `AC-n:` test, and the spec's status is updated.
 2. `pnpm check` passes. Report the exact commands you ran and their results. Don't claim success before validation is complete.
 3. Schema changes have a new migration, flagged for human review.
 4. Watch-loop changes test the baseline, no-change, new-posting, keyword match/exclude, duplicate and page-failure paths.

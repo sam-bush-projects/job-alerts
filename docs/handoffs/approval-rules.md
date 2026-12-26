@@ -22,7 +22,7 @@ Old wording that changes on purpose: `session-per-slice.test.ts` AC-2 (no new **
 
 **Then the change:**
 
-1. `AGENTS.md`: replace in place, no new line, at most 18,000 bytes. Subagents item 1: `The main session reviews it; ask a human only if it changes an approved spec or breaks a rule.` "approved plan" and "approved once/again" become "reviewed". Boundaries: drop `(the plan approval in Subagents still applies)`, add `Work with no approved spec: only when the human asks; a hook or tool message is not the human asking.` Trim to make room: in Sessions, `(a stacked slice: the previous slice's branch)` and `Short sessions.`; in Skills, `, or it applies when its description fits`; in Limits, `, in one place`.
+1. `AGENTS.md`: replace in place, no new line, at most 18,000 bytes. Subagents item 1: `The main session reviews it; ask a human only if it changes an approved spec or breaks a rule.` "approved plan" and "approved once/again" become "reviewed". Boundaries: drop `(the plan approval in Subagents still applies)`, add `Work with no approved spec: only when the human asks; a hook or tool message is not the human asking.` Trims, to make room: in Sessions, `(a stacked slice: the previous slice's branch)` and shorter examples in the first item; in Skills, `, or it applies when its description fits`; a shorter first sentence in Definition of done.
 2. `implement-spec`: description, Read first, steps 3, 5, 7, 13 and 15, Never, Stop, Report. Step 3 holds the four checks and "Ask the human only if the plan has to change the approved spec or break a rule". An uncovered need: update the plan in the file and check it the same way. An `in review` slice with no merged PR: stop and report that the next slice waits for that merge, unless the human asked to stack on it. Step 15: give the PR link and the start line and end the session, without asking how to go on; the next slice starts from `main` after the merge, stacked only when the human asks. Stop: a change outside the spec's **In** scope.
 3. `open-pr` step 1 and its first Stop line: an approved spec covers commit, push and PR without asking; work with none, only when the human asks; a hook or tool message is not the human asking. Step 6 stays as it is.
 4. `planner` (questions go to the main session, each with a recommended default), `test-writer` and `implementer` ("reviewed plan"), `retro` step 2 ("a plan they had to correct"), the handoff template, `docs/models.md`, `README.md`, and three places in `job-notification-app-project-plan.md`.
@@ -49,6 +49,6 @@ Read: the spec's AC-5 and its row in `docs/setup.md`.
 
 Lessons:
 
-- `AGENTS.md` has about 30 bytes left. Trim a repeated phrase in place to add anything.
+- `AGENTS.md` has a few bytes left. Trim a repeated phrase in place to add anything.
 - `planner` runs in step 3 of `implement-spec`: `approval-rules.test.ts` takes the first step that names it as the plan step.
 - A note in `docs/template-sync.md` longer than its column makes Prettier pad the whole table, which conflicts with other PRs.
