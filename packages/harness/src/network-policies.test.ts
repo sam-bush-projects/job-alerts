@@ -166,6 +166,21 @@ describe('network-policies', () => {
     }
   });
 
+  it('AC-4: README.md undoes on the cluster, then on main before a deploy (text check only)', () => {
+    const sections = read('deploy/k8s/README.md').split(/^## /m);
+    for (const [title, command] of [
+      ['Network policies', 'kubectl delete -f deploy/k8s/network-policies.yaml'],
+      ['Worker egress', 'kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress'],
+    ] as const) {
+      const section = sections.find((s) => s.startsWith(`${title}\n`)) ?? '';
+      expect(section, title).toContain(command);
+      const after = section.slice(section.indexOf(command) + command.length).replace(/\s+/g, ' ');
+      expect(after, title).toMatch(/(remov|delet|drop|tak)[^.]*kustomization\.yaml/i);
+      expect(after, title).toMatch(/`main`/);
+      expect(after, title).toMatch(/before[^.]*approv/i);
+    }
+  });
+
   it('AC-5: the migration Job runs the image of the worker Deployment (text check only)', () => {
     const texts = {
       'deploy/k8s/README.md': read('deploy/k8s/README.md')

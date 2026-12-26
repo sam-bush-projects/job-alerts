@@ -154,4 +154,33 @@ describe('watch-management', () => {
 
       expect(await pending(watchId)).toHaveLength(1);
     }));
+
+  describe('unsupported-sites', () => {
+    it('AC-6: an unsupported watch is due 24 hours after its last check, others after 30 minutes', () =>
+      inTransaction(async (tx) => {
+        const unsupported = (minutes: number) =>
+          ({ status: 'unsupported', lastCheckedAt: minutesAgo(minutes) }) as const;
+        const early = await addWatch(tx, unsupported(24 * 60 - 1));
+        const due = await addWatch(tx, unsupported(24 * 60));
+        const paused = await addWatch(tx, { ...unsupported(48 * 60), pausedAt: minutesAgo(5) });
+        const ok = await addWatch(tx, { status: 'ok', lastCheckedAt: minutesAgo(30) });
+        const failing = await addWatch(tx, { status: 'failing', lastCheckedAt: minutesAgo(30) });
+        const empty = await addWatch(tx, { status: 'empty', lastCheckedAt: minutesAgo(30) });
+        const added = await addWatch(tx);
+        const { run, pending } = setup(tx);
+
+        await run();
+
+        const queued = async (id: string) => (await pending(id)).length;
+        expect({
+          early: await queued(early),
+          due: await queued(due),
+          paused: await queued(paused),
+          ok: await queued(ok),
+          failing: await queued(failing),
+          empty: await queued(empty),
+          added: await queued(added),
+        }).toEqual({ early: 0, due: 1, paused: 0, ok: 1, failing: 1, empty: 1, added: 1 });
+      }));
+  });
 });

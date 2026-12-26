@@ -72,4 +72,11 @@ describe('unsupported-sites', () => {
   ])('AC-5: an unsupported watch %s is "%s"', (_case, state, changes) => {
     expect(stateOf(changes)).toBe(state);
   });
+
+  it('AC-7: an unsupported watch is overdue only after more than 25 hours 30 minutes', () => {
+    const limit = (24 * 60 + 90) * MINUTE;
+
+    expect(stateOf({ ...unsupported, lastCheckedAt: ago(limit) })).toBe('unsupported');
+    expect(stateOf({ ...unsupported, lastCheckedAt: ago(limit + 1000) })).toBe('overdue');
+  });
 });

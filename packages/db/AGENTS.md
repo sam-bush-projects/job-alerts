@@ -18,7 +18,7 @@ pnpm test:int                              # integration tests on a separate <de
 ## Map
 
 - `src/schema.ts`: Drizzle tables (`user`, `watch` with health columns, `posting`, `alert` outbox, `sign_in_token`, `session`), snake_case columns. `migrations/`: generated SQL.
-- `src/client.ts`: `createDb(url)` returns `{ db, close }`. `DbExecutor` is the client or a transaction on it. `index.ts` re-exports the query operators `and`, `eq`, `inArray`, `lte`, `or`, `sql`, so apps don't depend on `drizzle-orm` directly. `src/migrate.ts`: `runMigrations({ databaseUrl })`.
+- `src/client.ts`: `createDb(url)` returns `{ db, close }`. `DbExecutor` is the client or a transaction on it. `index.ts` re-exports the query operators `and`, `eq`, `inArray`, `lte`, `ne`, `or`, `sql`, so apps don't depend on `drizzle-orm` directly. `src/migrate.ts`: `runMigrations({ databaseUrl })`.
 - `src/bin/migrate.ts`: the `pnpm db:migrate` CLI. Only `src/bin/` may read `process.env` in a package.
 - `src/admin.ts`: `prepareTestDatabase` (refuses a non-local `DATABASE_URL` with `assertLocalDatabaseUrl`, then drops, recreates and migrates `<db>_test`) and `recreateDatabase`. Used by the integration-test global setup only; never call them against a shared or remote server.
 - `src/readonly-role.ts`: `ensureReadonlyRole({ databaseUrl })` creates or updates the SELECT-only role for the Postgres MCP server (local URLs only, idempotent). CLI: `src/bin/readonly-role.ts`. Roles are cluster-wide, grants are per database; it is not a migration.
@@ -32,6 +32,9 @@ pnpm test:int                              # integration tests on a separate <de
 - **Never edit or delete an existing migration.** Fix mistakes with a new migration.
 - Migrations need **human review**. Flag every migration in your report and PR.
 - Run migrations against the local or test database only. Never against shared or production databases.
+- A migration must work with the release running on the cluster: the old pods run against the new schema during a rollout, and after a failed one.
+- A migration that removes something merges only after the release that stopped using it has deployed, because one deploy can carry several merges.
+- Only the deploy job runs migrations on the cluster (`docs/specs/auto-deploy.md`).
 - Prefer additive changes. Destructive changes (drops, type narrowing) need an explicit plan in the spec.
 - Enforce posting uniqueness with a DB constraint on (watch, posting key), not only in app code.
 

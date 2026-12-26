@@ -87,7 +87,7 @@ kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --tim
 kubectl -n job-alerts logs job/job-alerts-migrate
 ```
 
-To undo, leaving the worker's policy in place: `kubectl delete -f deploy/k8s/network-policies.yaml`.
+To undo, leaving the worker's policy in place: `kubectl delete -f deploy/k8s/network-policies.yaml`. Then remove `network-policies.yaml` from `kustomization.yaml` on `main` before anyone approves another deploy: the deploy job can't create a deleted policy, so until then its deploys fail.
 
 ## Slices
 
