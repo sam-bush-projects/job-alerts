@@ -72,7 +72,7 @@ for pod in $(kubectl -n job-alerts get pods -l app.kubernetes.io/component=worke
 done
 ```
 
-To undo the policy: `kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress`.
+To undo the policy: `kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress`. Then remove `worker-egress.yaml` from `kustomization.yaml` on `main` before anyone approves another deploy: the deploy job can't create a deleted policy, so until then its deploys fail.
 
 ## Slices
 

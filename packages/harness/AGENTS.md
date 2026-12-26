@@ -61,7 +61,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `deploy.test.ts`: the `kubernetes-deploy` spec's harness criteria (AC-2 to AC-8, the manifest half of AC-11, and a text check that the README holds the manual AC-9 and AC-10 commands), and the `watch-dashboard` spec's AC-20 to AC-22 with a text check for AC-23: reads the `Dockerfile`, `.dockerignore`, `images.yml` and `deploy/k8s/`, and the API's and worker's `env.ts` as text. It runs no Docker or `kubectl`; `yaml` is a dev dependency for it and for the checks that read YAML (`models.ts`, `context-budget.ts`).
 - `worker-egress.test.ts`: the `worker-egress` spec's AC-1 to AC-3: `deploy/k8s/worker-egress.yaml`, with its blocked ranges compared to `apps/worker/src/fetch/url-guard.ts` read as text (AC-4 is a live procedure).
 - `network-policies.test.ts`: the `network-policies` spec's AC-1 to AC-3: `deploy/k8s/network-policies.yaml` against the pod labels in the manifests (AC-4 and AC-5 are live procedures; text checks that the README holds their commands, and that the README and spec create the migration Job from the worker's current image).
-- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-2 (`deploy/k8s/deployer.yaml`, `namespace.yaml` and `worker.yaml`, parsed) and AC-3 (`deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`).
+- `auto-deploy.test.ts`: the `auto-deploy` spec's AC-1 (the `deploy` job and the concurrency groups in `images.yml`, parsed), AC-2 (`deploy/k8s/deployer.yaml`, `namespace.yaml` and `worker.yaml`, parsed) and AC-3 (`deploy/k8s/deploy.sh` run in a temp SHA-256 repo with stand-ins for `kubectl`, `curl` and `sleep`).
 
 ## Conventions
 

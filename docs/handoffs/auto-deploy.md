@@ -59,8 +59,8 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | #   | State       | Branch                       | PR  |
 | --- | ----------- | ---------------------------- | --- |
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
-| 2   | in review   | claude/project-thread-fs8v1u |     |
-| 3   | not started |                              |     |
+| 2   | merged      | claude/project-thread-fs8v1u | 158 |
+| 3   | in review   | claude/project-thread-n1tboe |     |
 | 4   | not started |                              |     |
 | 5   | not started |                              |     |
 
@@ -68,9 +68,9 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/auto-deploy.md`, in a new session, once slice 2's PR has merged. Slice 3's PR may merge only after Sam has done "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
+Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session, once slice 3's PR has merged. That PR may merge only after Sam has done "CI access" in `deploy/k8s/README.md` (rows in `docs/setup.md`).
 
-Read: the spec, this file, `.github/workflows/images.yml`, `packages/harness/src/auto-deploy.test.ts` and `packages/harness/src/guardrails.test.ts`.
+Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 
 Lessons:
 
@@ -78,7 +78,11 @@ Lessons:
 - The real `kubectl kustomize` v1.38 builds the overlay that `deploy.sh` writes. `dl.k8s.io` is reachable from the cloud environment.
 - Tests run with Node 26 only: with another version, two hook tests fail because `run.sh` finds no Node.
 - Every slice runs near the size cap once docs count. Slice 1's tests are two thirds of it.
-- `AGENTS.md` has 6 bytes free under its limit after slice 2.
+- `AGENTS.md` has almost no bytes free under its limit.
 - When `guard-merge` is loaded, a `gh api` call whose text names one of the three GraphQL mutations is denied, also in a PR body: write the body to a file and pass it with `--input`.
 - The Role and steps 1 to 3 of "CI access" were tried on a throwaway v1.38 API server with etcd and the controller manager (binaries from `dl.k8s.io` and etcd's GitHub releases, no nodes). Every kind of `kubectl` call in `deploy.sh` was allowed with the CI kubeconfig.
-- Slice 2 was built and reviewed before `refactorer` was added to `implement-spec`, so that step did not run. Slice 3 is the first here to use it.
+- Slice 3 is the first here that ran `refactorer` (2026-12-26). It found nothing to change.
+- The AC-1 tests evaluate the `if:` and `concurrency:` expressions with a small evaluator in `auto-deploy.test.ts`. It knows no `always()` and reads only the first key after `needs`, so slice 4 must extend it for `needs.changed.outputs`.
+- The Tailscale action already passes `--accept-routes`. Repeating it in `args` fails (Portfolio's first deploy).
+- `k8s.samuelbush.me` has no public DNS record, so the runner needs the tailnet's DNS to resolve it.
+- `worker-egress.test.ts` and `network-policies.test.ts` require both policy files in the Kustomization, so a pull request that undoes a policy must change its test too.

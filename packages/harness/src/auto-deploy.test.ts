@@ -1,4 +1,4 @@
-/** docs/specs/auto-deploy.md: deploy/k8s/deploy.sh run in a temp repo, with stand-ins on PATH. */
+/** docs/specs/auto-deploy.md: deploy/k8s/deploy.sh run in a temp repo, with stand-ins on PATH; images.yml parsed. */
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -217,6 +217,67 @@ const one = (kind: string) => {
   return found[0]!;
 };
 
+type Step = { uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
+type Concurrency = string | { group: string; 'cancel-in-progress'?: boolean | string };
+type Job = {
+  if?: string;
+  needs?: string | string[];
+  environment?: string | { name: string };
+  permissions?: unknown;
+  'timeout-minutes'?: number;
+  concurrency?: Concurrency;
+  steps: Step[];
+};
+type Workflow = {
+  on: { push: { branches: string[] } };
+  concurrency?: Concurrency;
+  jobs: Record<string, Job>;
+};
+const workflow = () =>
+  parse(fs.readFileSync(join(REPO_ROOT, '.github/workflows/images.yml'), 'utf8')) as Workflow;
+const DEPLOY_SECRETS = ['TS_OAUTH_CLIENT_ID', 'TS_OAUTH_SECRET', 'KUBECONFIG'];
+
+type Context = Record<string, Record<string, string>>;
+/** Enough of GitHub's expression syntax for `if:` and `concurrency:` in this workflow. */
+function evaluate(expression: string, context: Context): unknown {
+  const js = expression.replace(
+    /'(?:[^']|'')*'|==|!=|\b(?:github|matrix|needs)(?:\.[\w-]+)+/g,
+    (token) => {
+      if (token === '==' || token === '!=') return `${token}=`;
+      if (token.startsWith("'")) return JSON.stringify(token.slice(1, -1).replaceAll("''", "'"));
+      const [root = '', key = ''] = token.split('.');
+      return JSON.stringify(context[root]?.[key] ?? '');
+    },
+  );
+  const format = (text: string, ...values: unknown[]) =>
+    text.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)]));
+  const startsWith = (text: string, start: string) => text.startsWith(start);
+  return new Function('format', 'startsWith', 'success', `return (${js});`)(
+    format,
+    startsWith,
+    () => true,
+  );
+}
+const render = (template: unknown, context: Context) =>
+  String(template ?? '').replace(/\$\{\{(.*?)\}\}/g, (_, e: string) =>
+    String(evaluate(e, context)),
+  );
+const event = (event_name: string, ref: string, id = '1'): Context => ({
+  github: { event_name, ref, sha: id.repeat(64), run_id: id, workflow: 'Images' },
+});
+const pushes = [event('push', 'refs/heads/main', '1'), event('push', 'refs/heads/main', '2')];
+function concurrency(value: Concurrency | undefined, context: Context) {
+  expect(value, 'concurrency').toBeDefined();
+  const { group, 'cancel-in-progress': cancel = false } =
+    typeof value === 'string' ? { group: value } : value!;
+  return { group: render(group, context), cancel: render(cancel, context) };
+}
+const deployJob = () => {
+  const job = workflow().jobs.deploy;
+  expect(job, 'images.yml has a deploy job').toBeDefined();
+  return job!;
+};
+
 function expectArgs(call: { args: string[] }, ...patterns: RegExp[]) {
   for (const pattern of patterns) expect(call.args.join(' ')).toMatch(pattern);
 }
@@ -419,5 +480,80 @@ describe('auto-deploy', () => {
 
   it('AC-2: the worker must stay up for 15 seconds to count as ready', () => {
     expect(docs('worker.yaml')[0]).toMatchObject({ spec: { minReadySeconds: 15 } });
+  });
+
+  it('AC-1: deploy runs only on a push to main, after publish, in production', () => {
+    const job = deployJob();
+    expect(workflow().on.push.branches).toEqual(['main']);
+    const condition = String(job.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/s, '$1');
+    const runs = (context: Context) => Boolean(evaluate(condition, context));
+    expect(runs(pushes[0]!), 'push to main').toBe(true);
+    expect(runs(event('pull_request', 'refs/pull/1/merge'))).toBe(false);
+    expect(runs(event('merge_group', 'refs/heads/gh-readonly-queue/main/pr-1'))).toBe(false);
+    expect([job.needs].flat()).toContain('publish');
+    const environment = job.environment;
+    expect(typeof environment === 'string' ? environment : environment?.name).toBe('production');
+    expect(job['timeout-minutes']).toBe(15);
+    expect(job.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('AC-1: deploy joins the tailnet with a pinned action, runs deploy.sh and cleans up', () => {
+    const { steps } = deployJob();
+    const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with).toMatchObject({ 'fetch-depth': 0 });
+    const tailscale = steps.filter((s) => s.uses?.startsWith('tailscale/github-action@'));
+    expect(tailscale).toHaveLength(1);
+    expect(tailscale[0]!.uses).toMatch(/@[0-9a-f]{40}$/);
+    const inputs = JSON.stringify(tailscale[0]!.with).replace(/\s/g, '');
+    expect(JSON.parse(inputs)).toMatchObject({
+      'oauth-client-id': '${{secrets.TS_OAUTH_CLIENT_ID}}',
+      'oauth-secret': '${{secrets.TS_OAUTH_SECRET}}',
+      tags: 'tag:ci',
+    });
+    expect(JSON.stringify(steps)).toMatch(/secrets\.KUBECONFIG\b/);
+    const deployAt = steps.findIndex((s) => s.run?.includes('deploy/k8s/deploy.sh'));
+    expect(deployAt, 'a step runs deploy.sh').toBeGreaterThan(steps.indexOf(tailscale[0]!));
+    const written = />\s*("\$RUNNER_TEMP\/[\w.-]+")/.exec(steps.map((s) => s.run).join('\n'))?.[1];
+    expect(written, 'a step writes the kubeconfig').toBeDefined();
+    const cleanUp = steps.findIndex(
+      (s) =>
+        /\balways\(\)/.test(s.if ?? '') && /\brm\b/.test(s.run ?? '') && s.run!.includes(written!),
+    );
+    expect(cleanUp, 'an always() step removes the kubeconfig').toBeGreaterThan(deployAt);
+  });
+
+  it('AC-1: each push has its own concurrency group and cancels nothing', () => {
+    const [a, b] = pushes.map((push) => concurrency(workflow().concurrency, push));
+    expect(a!.group).not.toBe(b!.group);
+    expect([a!.cancel, b!.cancel]).toEqual(['false', 'false']);
+  });
+
+  it('AC-1: publish has one group per image and deploy one group, shared by every push', () => {
+    const { jobs, concurrency: top } = workflow();
+    const groups = (job: Job, matrix: Record<string, string> = {}) =>
+      pushes.map((push) => {
+        const { group, cancel } = concurrency(job.concurrency, { ...push, matrix });
+        expect(cancel, group).toBe('false');
+        expect(group).not.toBe(concurrency(top, push).group);
+        return group;
+      });
+    const images = ['api', 'web', 'worker'].map((target) => groups(jobs.publish!, { target }));
+    const deploys = groups(deployJob());
+    for (const [first, second] of [...images, deploys]) expect(first).toBe(second);
+    const all = [...images, deploys].map(([first]) => first);
+    expect(new Set(all).size, all.join()).toBe(4);
+  });
+
+  it('AC-1: only deploy uses production and its secrets, and no run: line holds a secret', () => {
+    const { jobs, ...rest } = workflow();
+    deployJob();
+    const secret = new RegExp(`secrets\\W+(${DEPLOY_SECRETS.join('|')})\\b|"secrets":"inherit"`);
+    expect(JSON.stringify(rest)).not.toMatch(secret);
+    for (const [name, job] of Object.entries(jobs)) {
+      for (const { run = '' } of job.steps) expect(run, name).not.toMatch(/\$\{\{\s*secrets\b/);
+      if (name === 'deploy') continue;
+      expect(JSON.stringify(job), name).not.toMatch(secret);
+      expect(JSON.stringify(job.environment ?? ''), name).not.toContain('production');
+    }
   });
 });
