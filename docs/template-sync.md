@@ -86,3 +86,4 @@ Since: 2026-12-13
 | #102        | adapted | #179 | `review-verdicts` slice 2: what #153 left open. Quotes and tabs too.              |
 | #103        | skipped |      | `review-verdicts` slice 3 (#165) already has it, for `review` too.                |
 | #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |
+| #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |

@@ -322,6 +322,12 @@ describe('review-verdicts', () => {
       'a tab-indented code block on a list item repeats a line',
       section('-\t```', `\t${REVIEWER}blocked`, '\t```', ...both),
     ],
+    [
+      'a comment on a list item repeats a line',
+      section('- <!--', `  ${REVIEWER}blocked`, '  -->', ...both),
+    ],
+    ['a verdict has the word NAME or FINDING', body('pass, round 1 of 2. NAME is now FINDING_ID')],
+    ['a verdict ends in the word FINDING', body('pass. Renamed NAME to FINDING')],
     ['another section has a verdict line', `${body()}\n${REVIEWER}blocked`],
     ['only docs Markdown changed and the review did not run', notRun, docs],
   ])('AC-6: exits 0 when %s', (_name, text, files) => {
@@ -340,6 +346,13 @@ describe('review-verdicts', () => {
     ['lines only in a ~~~ block', section('~~~', ...both, '~~~'), [REV, SEC]],
     ['lines only in a nested code block', section('````', '```', ...both, '````'), [REV, SEC]],
     ['lines after an unclosed comment', section('<!--', ...both), [REV, SEC]],
+    ['lines in a comment on a bullet', section('- <!--', ...both, '-->'), [REV, SEC]],
+    ['lines in a comment in a list item', section('1. x', '   <!--', ...both), [REV, SEC]],
+    [
+      'lines in a comment in a quote',
+      section('> <!--', ...both.map((line) => `> ${line}`)),
+      [REV, SEC],
+    ],
     ['lines outside Commands run', `## Risks\n\n${both.join('\n')}`, [REV, SEC]],
     ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
     ['passed and approve', body('passed', 'approve'), [REV, SEC]],
@@ -351,6 +364,7 @@ describe('review-verdicts', () => {
     ],
     ['not run with no reason', body('not run:'), [REV], docs],
     ['not run with the placeholder reason', body('not run: <reason>'), [REV], docs],
+    ['not run with a reworded placeholder', body('not run: <why>'), [REV], docs],
     ['not run with code changed', notRun, [REV], ['docs/a.md', 'src/a.ts']],
     ['not run with Markdown outside docs/', notRun, [REV], ['README.md']],
     ['not run with a non-Markdown file in docs/', notRun, [REV], ['docs/a.json']],
@@ -370,6 +384,9 @@ describe('review-verdicts', () => {
   it.each<[string, string[]]>([
     ['with a space before the colon', ['- Security  review : MARKER']],
     ['with HTML tags', ['- <b>Security review</b>: MARKER']],
+    ['with its name struck through', ['- ~~Security review~~: MARKER']],
+    ['struck through as a whole', ['- ~~Security review: MARKER~~']],
+    ['after a comment indented like code', ['x', '', '    <!--', '- Security review: MARKER']],
     ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
     ['after an unclosed code block on a list item', ['- ```', '  x', '- Security review: MARKER']],
     [
@@ -433,6 +450,11 @@ describe('review-verdicts', () => {
     ['accepted by Sam: ok, or <finding>', 1],
     ['accepted by NAME: FINDING', 1],
     ['accepted by Sam: FINDING', 1],
+    ['accepted by NAME: the token is read-only', 1],
+    ['accepted by  NAME: the token is read-only', 1],
+    ['accepted by <human>: the token is read-only', 1],
+    ['accepted by Sam: <why>', 1],
+    ['accepted by Sam: the NAME constant is public', 0],
     ['pass, not needed, or accepted by NAME: FINDING', 1],
     ['pass, not needed, or accepted by <name>: <finding>', 1],
   ])('AC-7: on a sensitive change, "%s" exits %i', (verdict, status) => {
