@@ -51,8 +51,9 @@ export const watch = pgTable(
     lastModified: text(),
     contentHash: text(),
     // Health (watch-check): `failing` after 3 consecutive failed checks, `empty` when a check
-    // finds 0 postings on a page that had some (a suspected broken extractor).
-    status: text({ enum: ['ok', 'failing', 'empty'] })
+    // finds 0 postings on a page that had some (a suspected broken extractor), `unsupported` when
+    // a page that was never read is on a site we don't know (unsupported-sites).
+    status: text({ enum: ['ok', 'failing', 'empty', 'unsupported'] })
       .notNull()
       .default('ok'),
     baselinedAt: timestamp({ withTimezone: true }),
@@ -70,7 +71,7 @@ export const watch = pgTable(
   },
   (table) => [
     index('watch_user_id_idx').on(table.userId),
-    check('watch_status_check', sql`${table.status} in ('ok', 'failing', 'empty')`),
+    check('watch_status_check', sql`${table.status} in ('ok', 'failing', 'empty', 'unsupported')`),
   ],
 );
 

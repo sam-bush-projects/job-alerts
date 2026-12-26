@@ -76,6 +76,7 @@ const everyState = () => [
   checked(1, {}, { paused: true }),
   checked(2, { lastCheckedAt: ago(2 * HOUR) }),
   checked(3, { lastCheckedAt: null }, { createdAt: ago(MINUTE) }),
+  checked(8, { status: 'unsupported' }),
   checked(4, { status: 'failing', consecutiveFailures: 5 }),
   checked(5, { consecutiveFailures: 1 }),
   checked(6, { status: 'empty' }),
@@ -89,6 +90,7 @@ const STATES = [
     'First check due',
     "The first check runs within a few minutes. Jobs already listed won't trigger an alert.",
   ],
+  ['Not supported yet', "We don't support this site yet."],
   ['Not working', "We can't read jobs from this page. Check that the link opens a list of jobs."],
   ['Retrying', "The last check failed. We'll try again at the next check."],
   ['No jobs found', 'This page used to list jobs and now shows none. It may have changed.'],
@@ -311,7 +313,7 @@ describe('watch-dashboard', () => {
     const { items } = await openAtNow(everyState());
 
     expect(items.map((item) => valueOf(item, 'Jobs'))).toEqual([
-      ...Array<string>(6).fill('14 jobs when last read'),
+      ...Array<string>(7).fill('14 jobs when last read'),
       '14 jobs',
     ]);
   });
@@ -874,5 +876,35 @@ describe('watch-dashboard', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.queryByRole('link')).toBeNull();
     expect(gets(fetchMock)).toBe(2);
+  });
+
+  describe('unsupported-sites', () => {
+    const unsupported = (health: Partial<Watch['health']> = {}, changes: Partial<Watch> = {}) =>
+      checked(
+        1,
+        { status: 'unsupported', lastSucceededAt: null, lastPostingCount: null, ...health },
+        changes,
+      );
+    const textOf = (item: HTMLElement) => item.textContent.replaceAll('’', "'");
+
+    it.each([0, 1])(
+      'AC-5: an unsupported watch with %i failures shows "Not supported yet" and its help text',
+      async (consecutiveFailures) => {
+        const { items } = await openAtNow([unsupported({ consecutiveFailures })]);
+
+        expect(items).toHaveLength(1);
+        expect(textOf(items[0]!)).toContain('Not supported yet');
+        expect(textOf(items[0]!)).toContain("We don't support this site yet.");
+        expect(textOf(items[0]!)).not.toContain('Retrying');
+      },
+    );
+
+    it('AC-5: a paused unsupported watch shows "Paused"', async () => {
+      const { items } = await openAtNow([unsupported({}, { paused: true })]);
+
+      expect(items).toHaveLength(1);
+      expect(within(items[0]!).getByText('Paused')).toBeDefined();
+      expect(textOf(items[0]!)).not.toContain('Not supported yet');
+    });
   });
 });
