@@ -309,6 +309,15 @@ describe('review-verdicts', () => {
     ['a line starts with inline code', section('```pnpm check``` ok', ...both)],
     ['a code block opens on a list item', section('- ```sh', '  pnpm check', '  ```', ...both)],
     ['inline code holds a comment start', section("- `grep '<!--' x` → ok", ...both)],
+    ['a code block holds a comment start', section('```', '<!--', '```', ...both)],
+    ['an unclosed code block ends with its list item', section('- ```', '  x', ...both)],
+    ['a code block in a quote ends with the quote', section('> ```', '> x', ...both)],
+    ['a verdict has an HTML tag', body('pass, round 1 of 2. Fixed <details> parsing')],
+    ['a comment follows each verdict', section(...both.map((line) => `${line} <!-- <n> -->`))],
+    [
+      'a tab-indented code block on a list item repeats a line',
+      section('-\t```', `\t${REVIEWER}blocked`, '\t```', ...both),
+    ],
     ['another section has a verdict line', `${body()}\n${REVIEWER}blocked`],
     ['only docs Markdown changed and the review did not run', notRun, docs],
   ])('AC-6: exits 0 when %s', (_name, text, files) => {
@@ -326,6 +335,7 @@ describe('review-verdicts', () => {
     ['lines only in a code block', section('```', ...both, '```'), [REV, SEC]],
     ['lines only in a ~~~ block', section('~~~', ...both, '~~~'), [REV, SEC]],
     ['lines only in a nested code block', section('````', '```', ...both, '````'), [REV, SEC]],
+    ['lines after an unclosed comment', section('<!--', ...both), [REV, SEC]],
     ['lines outside Commands run', `## Risks\n\n${both.join('\n')}`, [REV, SEC]],
     ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
     ['passed and approve', body('passed', 'approve'), [REV, SEC]],
@@ -357,6 +367,13 @@ describe('review-verdicts', () => {
     ['with a space before the colon', ['- Security  review : MARKER']],
     ['with HTML tags', ['- <b>Security review</b>: MARKER']],
     ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
+    ['after an unclosed code block on a list item', ['- ```', '  x', '- Security review: MARKER']],
+    ['after an unclosed code block in a quote', ['> ```', '> x', '- Security review: MARKER']],
+    ['after a bullet with no space before ```', ['-```', '- Security review: MARKER', '-```']],
+    [
+      'after a comment start inside a line',
+      ['- Strips <!-- x', '- Security review: MARKER', '-->'],
+    ],
     ['between comment marks in inline code', ['`<!--`', '- Security review: MARKER', '`-->`']],
   ])('AC-6: a second line %s counts too', (_name, lines) => {
     expectProblems(check(section(...both, ...lines)), SEC);
@@ -391,6 +408,7 @@ describe('review-verdicts', () => {
     ['accepted by : the token is read-only', 1],
     ['accepted by <name>: the token is read-only', 1],
     ['accepted by Sam: <finding>', 1],
+    ['accepted by Sam: ok, or <finding>', 1],
     ['accepted by NAME: FINDING', 1],
     ['accepted by Sam: FINDING', 1],
     ['pass, not needed, or accepted by NAME: FINDING', 1],
