@@ -257,7 +257,8 @@ describe('refactor-step', () => {
     expect(read('src/b.ts')).toBe('base of src/b.ts\n');
     expect(has('src/gone.ts')).toBe(false);
     expect(has('src/helper.ts')).toBe(false);
-    expect(has('src/brand new/in er/a helper.ts')).toBe(false);
+    // The folders that the added file leaves empty go too.
+    expect(has('src/brand new')).toBe(false);
     expect(read('ignored/kept.txt')).toBe('kept\n');
     expect(read('ignored/later.txt')).toBe('later\n');
     expect(state()).toEqual(before);
