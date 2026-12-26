@@ -1,10 +1,14 @@
 import type { JobPlatform, Posting } from '@job-alerts/shared';
 import { asString, isRecord, toPostings } from './normalise.ts';
 
-/** Where each platform's feed keeps its jobs, and each job's title and public link. */
+/**
+ * Where each platform's feed keeps its jobs (`null`: the feed is the list itself), and each
+ * job's title and public link.
+ */
 const FIELDS = {
   greenhouse: { list: 'jobs', title: 'title', link: 'absolute_url' },
-} satisfies Record<JobPlatform, { list: string; title: string; link: string }>;
+  lever: { list: null, title: 'text', link: 'hostedUrl' },
+} satisfies Record<JobPlatform, { list: string | null; title: string; link: string }>;
 
 export type FeedResult = { ok: true; postings: Posting[] } | { ok: false; message: string };
 
@@ -17,7 +21,7 @@ export function extractJsonFeed(body: string, feedUrl: string, platform: JobPlat
   } catch {
     return { ok: false, message: `the ${platform} feed is not valid JSON` };
   }
-  const jobs = isRecord(data) ? data[fields.list] : undefined;
+  const jobs = fields.list === null ? data : isRecord(data) ? data[fields.list] : undefined;
   if (!Array.isArray(jobs)) return { ok: false, message: `the ${platform} feed has no job list` };
 
   const raw = jobs.filter(isRecord).map((job) => ({

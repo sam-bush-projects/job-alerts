@@ -110,6 +110,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
+| [`setup-check`](setup-check.md) | Foundations | harness | approved |
 | [`skills`](skills.md) | Foundations | harness | implemented |
 | [`slice-sizing`](slice-sizing.md) | Foundations | harness | implemented |
 | [`subagents`](subagents.md) | Foundations | harness | implemented |

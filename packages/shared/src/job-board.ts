@@ -1,46 +1,85 @@
 // Which links are a hiring platform's job list, and where its JSON feed is
 // (docs/specs/platform-feeds.md).
 
-export type JobPlatform = 'greenhouse';
+export type JobPlatform = 'greenhouse' | 'lever';
 
 export interface JobBoard {
   platform: JobPlatform;
   feedUrl: string;
 }
 
-const GREENHOUSE_HOSTS = new Set(['boards.greenhouse.io', 'job-boards.greenhouse.io']);
-const GREENHOUSE_FEED = /^https:\/\/boards-api\.greenhouse\.io\/v1\/boards\/[^/?#]+\/jobs$/;
-
-/** The company's name from a Greenhouse job-list link, still percent-encoded as in a path. */
-function greenhouseName({ host, pathname, searchParams }: URL): string | undefined {
-  // A single job (`gh_jid`) is not a job list.
-  if (!GREENHOUSE_HOSTS.has(host) || searchParams.has('gh_jid')) return undefined;
-  const path = pathname.replace(/\/$/, '');
-  if (host === 'boards.greenhouse.io' && path === '/embed/job_board') {
-    return encodeURIComponent(searchParams.get('for') ?? '');
-  }
-  return /^\/([^/]+)$/.exec(path)?.[1];
+interface Platform {
+  platform: JobPlatform;
+  /** Each job-list host, and the feed address of a company on it. `name` is URL-encoded. */
+  feeds: ReadonlyMap<string, (name: string) => string>;
+  /** Matches the feed addresses above. */
+  feedPattern: RegExp;
+  /** The company's name in a link, still percent-encoded. `undefined`: not a job list. */
+  linkName: (link: URL) => string | undefined;
+  /** Names that are a path of the platform itself, not a company. */
+  reservedNames: readonly string[];
 }
+
+/** The path's only segment, a trailing slash aside. */
+function onlySegment({ pathname }: URL): string | undefined {
+  return /^\/([^/]+)\/?$/.exec(pathname)?.[1];
+}
+
+function greenhouseName(link: URL): string | undefined {
+  // A single job (`gh_jid`) is not a job list.
+  if (link.searchParams.has('gh_jid')) return undefined;
+  if (link.host === 'boards.greenhouse.io' && /^\/embed\/job_board\/?$/.test(link.pathname)) {
+    return encodeURIComponent(link.searchParams.get('for') ?? '');
+  }
+  return onlySegment(link);
+}
+
+const greenhouseFeed = (name: string) => `https://boards-api.greenhouse.io/v1/boards/${name}/jobs`;
+
+const PLATFORMS: readonly Platform[] = [
+  {
+    platform: 'greenhouse',
+    feeds: new Map([
+      ['boards.greenhouse.io', greenhouseFeed],
+      ['job-boards.greenhouse.io', greenhouseFeed],
+    ]),
+    feedPattern: /^https:\/\/boards-api\.greenhouse\.io\/v1\/boards\/[^/?#]+\/jobs$/,
+    linkName: greenhouseName,
+    reservedNames: ['embed'],
+  },
+  {
+    platform: 'lever',
+    feeds: new Map([
+      ['jobs.lever.co', (name) => `https://api.lever.co/v0/postings/${name}?mode=json`],
+      ['jobs.eu.lever.co', (name) => `https://api.eu.lever.co/v0/postings/${name}?mode=json`],
+    ]),
+    feedPattern: /^https:\/\/api(\.eu)?\.lever\.co\/v0\/postings\/[^/?#]+\?mode=json$/,
+    linkName: onlySegment,
+    reservedNames: [],
+  },
+];
 
 /** The job list a link points to, or `null` for any other link. Never throws. */
 export function findJobBoard(url: string): JobBoard | null {
   if (!URL.canParse(url)) return null;
   const link = new URL(url);
   if (link.protocol !== 'https:' && link.protocol !== 'http:') return null;
-  let name: string;
-  try {
-    name = decodeURIComponent(greenhouseName(link) ?? '');
-  } catch {
-    return null;
+  for (const { platform, feeds, linkName, reservedNames } of PLATFORMS) {
+    const feed = feeds.get(link.host);
+    if (!feed) continue;
+    let name: string;
+    try {
+      name = decodeURIComponent(linkName(link) ?? '');
+    } catch {
+      return null;
+    }
+    if (['', '.', '..', ...reservedNames].includes(name)) return null;
+    return { platform, feedUrl: feed(encodeURIComponent(name)) };
   }
-  if (['', '.', '..', 'embed'].includes(name)) return null;
-  return {
-    platform: 'greenhouse',
-    feedUrl: `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(name)}/jobs`,
-  };
+  return null;
 }
 
 /** The platform whose feed address this is, or `null`. */
 export function jobFeedPlatform(url: string): JobPlatform | null {
-  return GREENHOUSE_FEED.test(url) ? 'greenhouse' : null;
+  return PLATFORMS.find(({ feedPattern }) => feedPattern.test(url))?.platform ?? null;
 }
