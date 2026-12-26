@@ -407,6 +407,112 @@ After changing the Secret (step 3 of the first deploy), restart the Deployments,
 kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api deploy/job-alerts-web
 ```
 
+## CI access
+
+Spec: [`docs/specs/auto-deploy.md`](../../docs/specs/auto-deploy.md). This gives the deploy job limited access to the cluster. Nothing uses this access yet.
+
+Do this after slice 2 of the spec merges and before slice 3 does. Otherwise the first deploy job fails, and GitHub creates the environment `production` without a reviewer. Do [Web](#web) and [Network policies](#network-policies) first, because CI may change those objects but not create them.
+
+1. On the control node, in a clean checkout of `main`, check that the running pods meet the new Pod Security level:
+
+   ```bash
+   kubectl label --dry-run=server --overwrite namespace job-alerts pod-security.kubernetes.io/enforce=baseline
+   ```
+
+   A warning names each pod that doesn't meet the level: stop and fix these first. Then apply the label and the access:
+
+   ```bash
+   kubectl apply -f deploy/k8s/namespace.yaml -f deploy/k8s/deployer.yaml
+   ```
+
+2. Build a kubeconfig from the token Secret. The heredoc keeps the token off every command line. Don't use `kubectl create token`, because that token expires.
+
+   ```bash
+   (
+     umask 077
+     ca=$(kubectl -n job-alerts get secret job-alerts-deployer-token -o jsonpath='{.data.ca\.crt}')
+     token=$(kubectl -n job-alerts get secret job-alerts-deployer-token -o jsonpath='{.data.token}' | base64 -d)
+     cat > ~/job-alerts-ci.kubeconfig <<EOF
+   apiVersion: v1
+   kind: Config
+   clusters:
+     - name: job-alerts
+       cluster:
+         server: https://k8s.samuelbush.me:6443
+         certificate-authority-data: ${ca:?}
+   users:
+     - name: job-alerts-deployer
+       user:
+         token: ${token:?}
+   contexts:
+     - name: job-alerts
+       context:
+         cluster: job-alerts
+         user: job-alerts-deployer
+         namespace: job-alerts
+   current-context: job-alerts
+   EOF
+   )
+   ```
+
+3. Check it. The first command prints one `(server dry run)` line per object and changes nothing. `Forbidden` means that an object doesn't exist on the cluster yet, or that `deployer.yaml` doesn't name it. The other two print `no`. If the node can't reach `k8s.samuelbush.me`, run these on a machine in the tailnet, with the file and this checkout.
+
+   ```bash
+   kubectl --kubeconfig ~/job-alerts-ci.kubeconfig apply -k deploy/k8s --dry-run=server
+   kubectl --kubeconfig ~/job-alerts-ci.kubeconfig -n job-alerts auth can-i get secrets
+   kubectl --kubeconfig ~/job-alerts-ci.kubeconfig -n job-alerts auth can-i delete pods
+   ```
+
+4. Create a Tailscale OAuth client. Open <https://console.tailscale.com/admin/settings/trust-credentials>, choose **Credential**, then **OAuth**, give it the scope **Keys > Auth Keys > Write** only and the tag `tag:ci`, and choose **Generate credential**. Copy the ID and the secret, which is shown once. The tag and its access to the API server exist already, from Portfolio.
+
+5. Create the GitHub environment `production`, on a machine where `gh` is signed in as Sam. Agents never do this step: `guard-merge` denies it. If that machine isn't the control node, copy `~/job-alerts-ci.kubeconfig` to it.
+
+   Create the environment first and add the secrets last. Only `main` may use it, and Sam (`sbush92`, whose id `gh api users/sbush92 --jq .id` prints) must approve each deploy:
+
+   ```bash
+   gh api -X PUT repos/sam-bush-projects/job-alerts/environments/production --input - <<'EOF'
+   {
+     "prevent_self_review": false,
+     "reviewers": [{ "type": "User", "id": 35627500 }],
+     "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+   }
+   EOF
+   gh api -X POST repos/sam-bush-projects/job-alerts/environments/production/deployment-branch-policies \
+     -f name=main -f type=branch
+   ```
+
+   Check both before you add a secret:
+
+   ```bash
+   gh api repos/sam-bush-projects/job-alerts/environments/production \
+     --jq '.protection_rules[] | select(.type == "required_reviewers") | {reviewers: [.reviewers[].reviewer.login], prevent_self_review}'
+   gh api repos/sam-bush-projects/job-alerts/environments/production/deployment-branch-policies \
+     --jq '[.branch_policies[].name]'
+   ```
+
+   The first prints `{"prevent_self_review":false,"reviewers":["sbush92"]}` and the second `["main"]`. If not, stop here.
+
+   Then add the three secrets. The last two commands prompt for the value from step 4:
+
+   ```bash
+   gh secret set KUBECONFIG --env production -R sam-bush-projects/job-alerts < ~/job-alerts-ci.kubeconfig
+   gh secret set TS_OAUTH_CLIENT_ID --env production -R sam-bush-projects/job-alerts
+   gh secret set TS_OAUTH_SECRET --env production -R sam-bush-projects/job-alerts
+   gh secret list --env production -R sam-bush-projects/job-alerts
+   ```
+
+   The list names all three. Then run `rm ~/job-alerts-ci.kubeconfig` on every machine that has the file.
+
+To revoke the access, delete the token Secret:
+
+```bash
+kubectl -n job-alerts delete secret job-alerts-deployer-token
+```
+
+Applying `deployer.yaml` again makes a new token. Then redo steps 2 and 3, and set the `KUBECONFIG` secret again (step 5).
+
+A pull request that adds an object to the Kustomization needs one more step. Before the merge, a human applies the updated `deployer.yaml` and creates the new object once.
+
 ## Check: a missing variable stops the worker (AC-10)
 
 Run this after the first deploy. The worker is down while you run it.
