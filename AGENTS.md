@@ -6,7 +6,7 @@ Product and technical source of truth: `job-notification-app-project-plan.md`. B
 
 ## Status
 
-Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); applying it is a human step. State of each feature: `docs/specs/README.md`. Commands marked _planned_ don't exist yet: if you need one, report it, never as passing.
+Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker`, `apps/api` and `apps/web` work. `deploy/k8s` is deployed to Sam's cluster (first deploy checked 2026-12-25); a human approves each deploy. State of each feature: `docs/specs/README.md`. Commands marked _planned_ don't exist yet: if you need one, report it, never as passing.
 
 ## Commands
 
@@ -47,7 +47,7 @@ packages/{test-utils,harness,retro}  Dev-only: test helpers, repo config checks,
 docs/specs      One spec per feature, with acceptance criteria
 docs/setup.md   Human setup ledger and pending live procedures
 docs/handoffs   One file per spec being built: approved plan, slice states, next start line
-deploy/k8s      Kustomize manifests; applying them is a human step
+deploy/k8s      Kustomize manifests; a human approves each deploy
 ```
 
 Dependency rules:

@@ -1,6 +1,6 @@
 # Kubernetes deployment
 
-Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). This deploys the worker, the API and web, with a Job for database migrations. Applying is a human step. Run every command from the repository root.
+Spec: [`docs/specs/kubernetes-deploy.md`](../../docs/specs/kubernetes-deploy.md). This deploys the worker, the API and web, with a Job for database migrations. A human approves each deploy, and does the other steps here by hand. Run every command from the repository root.
 
 ## Images
 
@@ -22,7 +22,7 @@ The manifests use `:main`. [Deploy a version](#deploy-a-version) sets the images
 
 `web.yaml` holds the dashboard's Deployment (2 replicas, probed on `GET /sign-in`) and Service (port 80 to 3000). It reads no Secret, because the browser calls the API on the same host. Its NetworkPolicy lets only Traefik connect to it.
 
-To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then [deploy a version](#deploy-a-version) and [check the dashboard](#check-the-dashboard-ac-23).
+To add web to a cluster that already runs the rest: wait for the `images` run on `main`, make `job-alerts-web` public (see [Images](#images)), do [Worker egress](#worker-egress) and [Network policies](#network-policies) if you haven't yet, then [deploy a version](#deploy-a-version) by hand, because CI can't create the new objects, and [check the dashboard](#check-the-dashboard-ac-23).
 
 ## Public access
 
@@ -235,13 +235,13 @@ Do these steps before your next [deploy](#deploy-a-version), which includes the 
 
    Every pod prints `no answer` (or `failed`) for `home network` and every router port, and `postgres`, `redis` and `internet` as `connected`. The log command prints two `worker ready` lines, one per pod. If it prints fewer, wait a few seconds and run it again. If only a router port says `connected`, check the `except` list in `worker-egress.yaml`. If `home network` still says `connected`, the policy may not be enforced (step 1).
 
-5. To undo the policy, if the worker lost a connection it needs. If [Network policies](#network-policies) are applied, undo those first, or the worker loses every connection:
+5. To undo the policy, if the worker lost a connection it needs, take two steps. If [Network policies](#network-policies) are applied, undo those first, or the worker loses every connection. First delete the policy on the cluster, which works at once:
 
    ```bash
    kubectl -n job-alerts delete networkpolicy job-alerts-worker-egress
    ```
 
-   Any deploy brings it back unless you first remove it from `kustomization.yaml` on `main`.
+   Then remove it from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, possibly after it has migrated and started the new version, and a run of `deploy.sh` by hand brings the policy back. That pull request must also take the policy's name out of `deployer.yaml` and change the tests that expect it.
 
 Known limit: Kubernetes always allows traffic between a pod and its own node, so the worker can still reach services on the node it runs on. For the same reason, a worker pod on a control node can still print `home network: connected` (`kubectl -n job-alerts get pods -o wide` shows the node).
 
@@ -300,13 +300,13 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
 
    Both rollouts finish, `healthz` prints `200`, the sign-in email arrives within 5 minutes and the Job logs `Migrations applied.`
 
-5. To undo, which leaves the worker's policy in place (new connections can fail for a moment while it runs):
+5. To undo, take two steps, which leave the worker's policy in place. First delete the policies on the cluster, which works at once (new connections can fail for a moment while it runs):
 
    ```bash
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
-   Any deploy brings the policies back unless you first remove the file from `kustomization.yaml` on `main`.
+   Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, possibly after it has migrated and started the new version, and a run of `deploy.sh` by hand brings the policies back. That pull request must also take the policies' names out of `deployer.yaml` and change the tests that expect them.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
 
@@ -373,11 +373,20 @@ As with the worker's policy, anything running directly on a node can still reach
 
 ## Deploy a version
 
-Before the first run, follow [Worker egress](#worker-egress), then [Network policies](#network-policies), because a deploy includes the policies. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule on `main` first.
+Before the first deploy, follow [Worker egress](#worker-egress), then [Network policies](#network-policies), because a deploy includes the policies. If Postgres or Redis runs outside the namespace or has other labels or ports, change its rule on `main` first.
 
-On the control node, in a clean checkout with full history (not a shallow clone):
+Each push to `main` starts an `images` workflow run. When it has published the images, its `deploy` job waits for approval. Nothing on the cluster changes until then.
 
-1. Get the newest `main`, and wait until the `images` workflow run of that commit has finished:
+1. If this merge, or any merge since the last successful deploy, adds a migration, read its SQL in `packages/db/migrations`. One deploy can carry several merges.
+2. Open the run under the repository's **Actions** tab, choose **Review deployments**, select `production`, then **Approve and deploy**.
+
+To leave the cluster as it is, choose **Reject** instead. A deploy that isn't approved within 30 days fails and changes nothing. If several deploys wait, approve or reject the older one first.
+
+The job runs `deploy/k8s/deploy.sh`. It runs the migration Job and applies the Kustomization with the images of that commit, then waits for the rollouts and `/healthz`. It exits 1 at the first failure.
+
+You can also run the script yourself, but not while a `deploy` job runs, because nothing keeps the two apart. On the control node, in a clean checkout with full history (not a shallow clone):
+
+1. Get the newest `main`, and wait until its images are published:
 
    ```bash
    git fetch origin && git switch --detach origin/main
@@ -390,8 +399,6 @@ On the control node, in a clean checkout with full history (not a shallow clone)
    deploy/k8s/deploy.sh
    ```
 
-It runs the migration Job and applies the Kustomization with the images of the checked-out commit, then waits for the rollouts and `/healthz`. It exits 1 at the first failure.
-
 After a failed migration, read the log, then delete the Job before the next try:
 
 ```bash
@@ -399,7 +406,9 @@ kubectl -n job-alerts logs job/job-alerts-migrate
 kubectl -n job-alerts delete job job-alerts-migrate
 ```
 
-To go back, revert the change on `main` and deploy that. In an emergency, `kubectl -n job-alerts rollout undo deploy/job-alerts-<api|web|worker>` restores the previous version until the next deploy, so don't deploy again before the revert has merged.
+Then re-run the failed job in GitHub, which asks for approval again, or run the script again.
+
+To go back, revert the change on `main` and approve that deploy. In an emergency, `kubectl -n job-alerts rollout undo deploy/job-alerts-<api|web|worker>` restores the previous version until the next deploy, so don't approve a deploy before the revert has merged. Reject any deploy that still waits from before the revert.
 
 After changing the Secret (step 3 of the first deploy), restart the Deployments, because running pods keep the old values:
 
@@ -409,7 +418,7 @@ kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts
 
 ## CI access
 
-Spec: [`docs/specs/auto-deploy.md`](../../docs/specs/auto-deploy.md). This gives the deploy job limited access to the cluster. Nothing uses this access yet.
+Spec: [`docs/specs/auto-deploy.md`](../../docs/specs/auto-deploy.md). This gives the deploy job limited access to the cluster. The `deploy` job in `.github/workflows/images.yml` uses it (see [Deploy a version](#deploy-a-version)).
 
 Do this after slice 2 of the spec merges and before slice 3 does. Otherwise the first deploy job fails, and GitHub creates the environment `production` without a reviewer. Do [Web](#web) and [Network policies](#network-policies) first, because CI may change those objects but not create them.
 
