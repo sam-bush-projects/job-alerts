@@ -41,7 +41,21 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
 
 ### Slice 4 (AC-4, AC-6, AC-7, AC-8)
 
-Tests, then `.github/scripts/deploy-needed.sh`, the `changed` job, polling, one shared rollout budget and a real 60-second limit on `/healthz` in `deploy.sh` (12 hanging tries take 115 seconds now), `activeDeadlineSeconds` in `jobs/migrate.yaml`, and the AC-8 commands. The script always exits 0 and deploys on any error, because a failed `changed` job would skip `deploy`. The AC-6 test also compares the counted paths with the `Dockerfile`'s `COPY` sources, except the three dev-only `package.json` files the spec names.
+Detailed 2026-12-26, before the build. Files in order:
+
+1. `auto-deploy.test.ts` (red). Keep the additions small: about 200 lines, with tables.
+   - **Clock.** `deploy.sh` reads the time only from `date +%s`. A `date` stand-in prints a number kept in `$STATE/clock`, which `sleep N` advances by N, and which a slow call advances by its own length (an option: label → seconds). It records no call. `curl` hangs advance at most its `--max-time`. So every limit is tested without real waiting.
+   - **Poll.** `migrationWait` becomes the `get job` call after `create`: `-o jsonpath={.status.conditions[?(@.status=="True")].type}`. The stand-in answers with the types separated by spaces: empty while running, `SuccessCriteriaMet Complete`, or `FailureTarget Failed`.
+   - AC-4: a failed Job is seen at the first check after it fails (5 seconds at most), a Job that never completes stops at 270 seconds, an old Job that isn't gone, rollouts that pass 300 seconds together (each `--timeout` is what is left of one budget, never `0s`, which means no limit to kubectl), and a hanging `/healthz` that stops at 60 seconds in total.
+   - AC-6 and AC-7: `.github/scripts/deploy-needed.sh` in a temp SHA-256 repo with a `gh` stand-in that answers `repos/<repo>/deployments?environment=production…` and `repos/<repo>/deployments/<id>/statuses…` with GitHub's JSON (real `jq`). The answer is `needed=true` or `needed=false` in `$GITHUB_OUTPUT`; the script exits 0 in every case. The lists come in any order: the script takes the newest by `created_at`, then `id`.
+   - The counted paths are compared with the `Dockerfile`'s `COPY` sources and with the apps in the Kustomization. The `evaluate` helper learns `needs.changed.outputs.needed`.
+   - AC-8: a text check of the runbook section, and the row in `docs/setup.md`.
+2. `.github/scripts/deploy-needed.sh` (new, executable). Env: `GH_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_OUTPUT`; the commit is `HEAD`. It counts commits with `git log --full-history <deployed>..HEAD -- <paths>`, so a change and its revert both count. Any error means `needed=true`.
+3. `images.yml`: job `changed` (push to `main` only, `contents: read`, `deployments: read`, `fetch-depth: 0`, output `needed`). `deploy` needs `[changed, publish]` and runs unless `needed` is `'false'`.
+4. `deploy.sh`: polling, one rollout budget, the `/healthz` limit. `jobs/migrate.yaml`: `activeDeadlineSeconds: 300`.
+5. The runbook ("Deploy a version", and a new section for AC-8), `docs/setup.md`, `docs/specs/README.md`, `packages/harness/AGENTS.md`, this file.
+
+A failed read while polling stops the deploy, like every other failed call. The deploy job's own limit of 15 minutes covers 60 + 270 + 300 + 60 seconds and the setup.
 
 ### Slice 5 (AC-9, AC-10)
 
@@ -61,7 +75,7 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
 | 2   | merged      | claude/project-thread-fs8v1u | 158 |
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
-| 4   | not started |                              |     |
+| 4   | in progress | claude/project-thread-njuzlo |     |
 | 5   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.

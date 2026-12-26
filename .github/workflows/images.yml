@@ -1,6 +1,7 @@
 # Builds the api, web and worker images, and publishes them to GHCR from main
 # (docs/specs/kubernetes-deploy.md, docs/specs/watch-dashboard.md). From main, the deploy job then puts
-# them on the cluster, after a human approves it (docs/specs/auto-deploy.md).
+# them on the cluster, after a human approves it. It is skipped when the changed job finds nothing to
+# deploy (docs/specs/auto-deploy.md).
 name: Images
 
 on:
@@ -74,9 +75,31 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
+  changed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      needed: ${{ steps.changed.outputs.needed }}
+    steps:
+      # The script compares commits, so it needs the full history.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/deploy-needed.sh
+
   deploy:
-    needs: publish
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changed, publish]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changed.outputs.needed != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
