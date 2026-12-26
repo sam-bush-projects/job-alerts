@@ -1,10 +1,11 @@
-/** Spec: docs/specs/review-verdicts.md (slice 1: AC-1 to AC-4; AC-5 is a live procedure). */
+/** Spec: docs/specs/review-verdicts.md (AC-5 and AC-10 are live procedures). */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { REPO_ROOT } from './agents.ts';
 
 const SCRIPT = join(REPO_ROOT, 'packages/harness/src/bin/review-verdicts.ts');
@@ -16,7 +17,8 @@ const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
 function cleanEnv(): NodeJS.ProcessEnv {
   // eslint-disable-next-line no-restricted-properties -- children inherit the parent env
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key];
+  for (const key of Object.keys(env))
+    if (key.startsWith('GIT_') || key === 'PR_BODY') delete env[key];
   return env;
 }
 
@@ -54,11 +56,16 @@ function makeRepo() {
 }
 type Repo = ReturnType<typeof makeRepo>;
 
-function run(dir: string, ...args: string[]) {
+function runWith(body: string | undefined, dir: string, ...args: string[]) {
   expect(existsSync(SCRIPT), 'bin/review-verdicts.ts exists').toBe(true);
-  const options = { cwd: dir, env: cleanEnv(), encoding: 'utf8' } as const;
+  const options = {
+    cwd: dir,
+    env: { ...cleanEnv(), ...(body !== undefined && { PR_BODY: body }) },
+    encoding: 'utf8',
+  } as const;
   return spawnSync(process.execPath, [SCRIPT, ...args], options);
 }
+const run = (dir: string, ...args: string[]) => runWith(undefined, dir, ...args);
 
 const required = (path: string) => `review-verdicts: security review required: ${path}\n`;
 const NOT_NEEDED = 'review-verdicts: security review not needed\n';
@@ -245,5 +252,213 @@ describe('review-verdicts', () => {
 
   it('AC-4: AGENTS.md names the command', () => {
     expect(read('AGENTS.md')).toMatch(/pnpm review:verdicts/);
+  });
+});
+
+const REVIEWER = '- Reviewer (in session): ';
+const SECURITY = '- Security review: ';
+const section = (...lines: string[]) =>
+  ['## Commands run', '', '- `pnpm check` → passed', ...lines, '', '## Risks', '', 'None.'].join(
+    '\n',
+  );
+const body = (reviewer = 'pass, round 1 of 2', security = 'not needed') =>
+  section(REVIEWER + reviewer, SECURITY + security);
+const both = [REVIEWER + 'pass', SECURITY + 'pass'];
+const REV = /reviewer/i;
+const SEC = /security review/i;
+
+/** `--check` on a branch that changes `files`. */
+function check(text: string, files = ['src/a.ts']) {
+  const { dir, commit } = makeRepo();
+  commit(Object.fromEntries(files.map((file) => [file, 'x\n'])));
+  const res = runWith(text, dir, '--check');
+  return { ...res, problems: res.stdout.split('\n').filter(Boolean) };
+}
+
+/** Exit 1, with one `review-verdicts:` line on stdout for each expected problem. */
+function expectProblems(res: ReturnType<typeof check>, ...expected: RegExp[]) {
+  expect(res.status, res.stdout + res.stderr).toBe(1);
+  expect(res.stderr).toBe('');
+  expect(res.problems, res.stdout).toHaveLength(expected.length);
+  for (const line of res.problems) expect(line).toMatch(/^review-verdicts: /);
+  for (const name of expected) expect(res.stdout).toMatch(name);
+  expect(res.stdout, 'no text from the description').not.toContain('MARKER');
+}
+
+describe('review-verdicts', () => {
+  const docs = ['docs/a.md', 'docs/specs/b.md'];
+  const notRun = body('not run: only docs changed');
+
+  it.each<[string, string, string[]?]>([
+    ['both lines pass', body()],
+    ['text follows the verdicts', body('pass. More text', 'pass; more text')],
+    ['the body has CRLF line ends', body().replaceAll('\n', '\r\n')],
+    ['a comment repeats a line', `${body()}\n<!--\n${REVIEWER}blocked\n-->`],
+    ['a code block repeats a line', section(...both, '```sh', '## x', `${SECURITY}blocked`, '```')],
+    ['a ~~~ block repeats a line', section(...both, '~~~', `${SECURITY}blocked`, '~~~')],
+    ['a line starts with inline code', section('```pnpm check``` ok', ...both)],
+    ['a code block opens on a list item', section('- ```sh', '  pnpm check', '  ```', ...both)],
+    ['inline code holds a comment start', section("- `grep '<!--' x` → ok", ...both)],
+    ['another section has a verdict line', `${body()}\n${REVIEWER}blocked`],
+    ['only docs Markdown changed and the review did not run', notRun, docs],
+  ])('AC-6: exits 0 when %s', (_name, text, files) => {
+    const res = check(text, files);
+    expect(res.status, res.stdout + res.stderr).toBe(0);
+    expect(res.stderr).toBe('');
+  });
+
+  it.each<[string, string, RegExp[], string[]?]>([
+    ['an empty description', '', [REV, SEC]],
+    ['the unfilled template', read('.github/pull_request_template.md'), [REV, SEC]],
+    ['no Reviewer line', section(`${SECURITY}pass`), [REV]],
+    ['no Security line', section(`${REVIEWER}pass`), [SEC]],
+    ['lines only in a comment', section('<!--', ...both, '-->'), [REV, SEC]],
+    ['lines only in a code block', section('```', ...both, '```'), [REV, SEC]],
+    ['lines only in a ~~~ block', section('~~~', ...both, '~~~'), [REV, SEC]],
+    ['lines only in a nested code block', section('````', '```', ...both, '````'), [REV, SEC]],
+    ['lines outside Commands run', `## Risks\n\n${both.join('\n')}`, [REV, SEC]],
+    ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
+    ['passed and approve', body('passed', 'approve'), [REV, SEC]],
+    ['an unfilled round', body('pass, round <n> of 2'), [REV]],
+    [
+      'template text after not needed',
+      body('pass', 'not needed, or accepted by NAME: FINDING'),
+      [SEC],
+    ],
+    ['not run with no reason', body('not run:'), [REV], docs],
+    ['not run with the placeholder reason', body('not run: <reason>'), [REV], docs],
+    ['not run with code changed', notRun, [REV], ['docs/a.md', 'src/a.ts']],
+    ['not run with Markdown outside docs/', notRun, [REV], ['README.md']],
+    ['not run with a non-Markdown file in docs/', notRun, [REV], ['docs/a.json']],
+  ])('AC-6: exits 1 on %s', (_name, text, expected, files) => {
+    expectProblems(check(text, files), ...expected);
+  });
+
+  const forms = '- |* |+ |1. |  - |> - |- **|- [x] '.split('|');
+
+  it.each(forms)('AC-6: a second line for each review after "%s" counts too', (mark) => {
+    const second = ['Reviewer (in session)', 'SECURITY REVIEW'].map(
+      (name) => `${mark}${name}${mark.endsWith('**') ? '**' : ''}: MARKER`,
+    );
+    expectProblems(check(section(...both, ...second)), REV, SEC);
+  });
+
+  it.each<[string, string[]]>([
+    ['with a space before the colon', ['- Security  review : MARKER']],
+    ['with HTML tags', ['- <b>Security review</b>: MARKER']],
+    ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
+    ['between comment marks in inline code', ['`<!--`', '- Security review: MARKER', '`-->`']],
+  ])('AC-6: a second line %s counts too', (_name, lines) => {
+    expectProblems(check(section(...both, ...lines)), SEC);
+  });
+
+  it.each<[string, string | undefined, string[], RegExp]>([
+    ['an unset PR_BODY', undefined, [], /PR_BODY/],
+    ['--base with --check', body(), ['--base', 'main'], /--base/],
+    ['--base origin/main with --check', body(), ['--base', 'origin/main'], /--base/],
+  ])('AC-6: %s is a usage error; exit 2', (_name, text, args, reason) => {
+    const res = runWith(text, makeRepo().dir, '--check', ...args);
+    expect(res.stderr).toMatch(/^review-verdicts: [^\n]+\n$/);
+    expect(res.stderr).toMatch(reason);
+    expect(res.stderr).not.toMatch(/unknown argument "--check"/);
+    expect(res.stdout).toBe('');
+    expect(res.status).toBe(2);
+  });
+
+  const sensitive = ['scripts/new.ts', 'src/auth/in.ts'];
+
+  it('AC-7: not needed on a sensitive change exits 1 and names the paths', () => {
+    const res = check(body('pass', 'not needed'), sensitive);
+    expectProblems(res, SEC);
+    for (const path of sensitive) expect(res.stdout).toContain(path);
+  });
+
+  it.each([
+    ['pass', 0],
+    ['accepted by Sam: the token is read-only', 0],
+    ['accepted by', 1],
+    ['accepted by Sam:', 1],
+    ['accepted by : the token is read-only', 1],
+    ['accepted by <name>: the token is read-only', 1],
+    ['accepted by Sam: <finding>', 1],
+    ['accepted by NAME: FINDING', 1],
+    ['accepted by Sam: FINDING', 1],
+    ['pass, not needed, or accepted by NAME: FINDING', 1],
+    ['pass, not needed, or accepted by <name>: <finding>', 1],
+  ])('AC-7: on a sensitive change, "%s" exits %i', (verdict, status) => {
+    const res = check(body('pass', String(verdict)), sensitive);
+    expect(res.status, res.stdout + res.stderr).toBe(status);
+    expect(res.problems, res.stdout).toHaveLength(Number(status));
+  });
+
+  type Step = { uses?: string; run?: string; env?: Record<string, string>; with?: object };
+  type Job = { if?: string; permissions?: unknown; steps: Step[] };
+  type Workflow = {
+    on: { pull_request: { types: string[]; branches: string[] } };
+    permissions?: unknown;
+    jobs: Record<string, Job>;
+  };
+  const workflow = () => {
+    const text = read('.github/workflows/review-verdicts.yml');
+    const doc = parse(text) as Workflow;
+    return { text, doc, jobs: Object.values(doc.jobs) };
+  };
+
+  it('AC-8: the workflow runs on the five PR events to main, read-only, with no secret', () => {
+    const { text, doc, jobs } = workflow();
+    expect(Object.keys(doc.on)).toEqual(['pull_request']);
+    const events = ['edited', 'opened', 'ready_for_review', 'reopened', 'synchronize'];
+    expect([...doc.on.pull_request.types].sort()).toEqual(events);
+    expect(doc.on.pull_request.branches).toEqual(['main']);
+    expect(jobs).not.toEqual([]);
+    for (const job of jobs) {
+      expect(job.permissions ?? doc.permissions).toEqual({ contents: 'read' });
+    }
+    expect(text).not.toMatch(/secrets\b|github\.token/);
+  });
+
+  it('AC-8: the workflow passes the description only through env to --check', () => {
+    const { text, jobs } = workflow();
+    const steps = jobs.flatMap((job) => job.steps);
+    const step = steps.find((s) => s.run?.includes('review-verdicts.ts --check'));
+    expect(step?.run?.trim()).toBe('node packages/harness/src/bin/review-verdicts.ts --check');
+    expect(step?.env?.PR_BODY).toBe('${{ github.event.pull_request.body }}');
+    expect(text.match(/pull_request\.body/g)).toHaveLength(1);
+    const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with).toMatchObject({ 'fetch-depth': 0, 'persist-credentials': false });
+  });
+
+  it('AC-8: the workflow skips drafts, forks and Dependabot', () => {
+    for (const { if: condition = '' } of workflow().jobs) {
+      expect(condition).toMatch(/!\s*github\.event\.pull_request\.draft|draft == false/);
+      expect(condition).toMatch(/pull_request\.head\.repo\.full_name == github\.repository/);
+      expect(condition).toMatch(/!= 'dependabot\[bot\]'/);
+      expect(condition, 'all three must hold').not.toContain('||');
+    }
+  });
+
+  it('AC-8: the PR template and open-pr have both review lines', () => {
+    const template = part(read('.github/pull_request_template.md'), 'Commands run');
+    expect(template).toMatch(/^- Reviewer \(in session\):/m);
+    expect(template).toMatch(/^- Security review:/m);
+    expect(openPr()).toContain('Reviewer (in session):');
+    expect(openPr()).toContain('Security review:');
+  });
+
+  it('AC-8: open-pr fixes a red check in the description and never invents a verdict', () => {
+    const about = openPr()
+      .split('\n')
+      .filter((line) => line.includes('`review-verdicts`'));
+    expect(about.join('\n')).toMatch(/\bedit(ing)?\b[^.]*\bdescription/i);
+    expect(openPr()).toMatch(/never[^.]*\bverdict\b[^.]*(did not|didn't|never) (happen|run|ran)/i);
+  });
+
+  it("AC-9: the repo's list has package files and test-like names that are not source", async () => {
+    const { parsePatterns, sensitivePaths } = await import('./security-paths.ts');
+    const listed =
+      'package.json apps/web/package.json .npmrc pnpm-workspace.yaml deploy/k8s/worker.test.yaml';
+    const others = 'pnpm-lock.yaml apps/api/src/auth/store.test.ts apps/web/app/api/route.spec.tsx';
+    const paths = `${listed} ${others}`.split(' ');
+    expect(sensitivePaths(paths, parsePatterns(read(LIST)))).toEqual(listed.split(' '));
   });
 });

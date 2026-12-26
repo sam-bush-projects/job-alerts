@@ -43,19 +43,33 @@ Left out: the template's `README.md` copy steps and `add-package` edit. This rep
 - The tests prove what the skill says, not that an agent follows it. AC-5 covers that.
 - The slice changes `.claude/`, `.github/` and `packages/harness/`, so the agent can't queue its PR unless Sam asked for it in the thread that opens it (`open-pr` step 6).
 
+## Plan: slice 2
+
+Reviewed by the building agent (Sam approves specs only, 2026-12-25). Sam approved the spec change the same day.
+
+Tests first, in `packages/harness/src/review-verdicts.test.ts`: AC-6 and AC-7 run the script in a temp git repo with `PR_BODY` set, AC-8 reads the workflow, the PR template and `open-pr`, AC-9 matches sample paths. AC-10 is live, after merge.
+
+1. `packages/harness/src/pr-verdicts.ts` (new, pure): body, changed files and sensitive paths in, problems out. It drops HTML comments and code blocks, reads only the Commands run section, and never quotes the description. A fixed word ends at the end of the line or at `,`, `.` or `;`. A line counts as naming a review if it holds the name once Markdown marks are removed, in any case. Start from the template's `scripts/pr-verdicts.mjs` as #96 leaves it.
+2. `packages/harness/src/review-verdicts.ts`: `--check`. Exit 0, 1 or 2 as in the spec. `src/bin/review-verdicts.ts` passes `PR_BODY`.
+3. `packages/harness/src/security-paths.ts`: exempt only test source files. `.github/security-paths.txt`: the package files and `pr-verdicts.ts` (AC-3 fails without the second).
+4. `.github/workflows/review-verdicts.yml` (new): the five events, `branches: [main]`, 5-minute timeout, `contents: read`, checkout with `fetch-depth: 0` and `persist-credentials: false`, no install step.
+5. PR template and `open-pr`: both review lines, the red-check fix (edit the description), and the wait after "ready". No step is renumbered. Leave the own-limits line in step 6, `docs/specs/agent-queue.md` and `pr-queue-rules.test.ts` alone: another thread changes them and merges first.
+6. `.claude/rules/pr.md`, `packages/harness/AGENTS.md`, the AC-10 row in `docs/setup.md`, the spec index and the #94 row in `docs/template-sync.md`. `AGENTS.md` can't grow by a line.
+
 ## Slices
 
-| #   | State  | Branch                         | PR   |
-| --- | ------ | ------------------------------ | ---- |
-| 1   | merged | `claude/project-thread-7fcicn` | #149 |
+| #   | State     | Branch                         | PR   |
+| --- | --------- | ------------------------------ | ---- |
+| 1   | merged    | `claude/project-thread-7fcicn` | #149 |
+| 2   | in review | `claude/project-thread-pvh916` | #153 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: None. The slice is merged and AC-5 is recorded in the spec.
+Start line: `Record AC-10 of docs/specs/review-verdicts.md`, in a new session from latest `main`, after slice 2 merges. No slice is left to build here.
 
-Read: nothing. The template's slices 2 and 3 (a CI check on the verdicts, and a red review check) are ported later as new criteria, once they merge there.
+Read: AC-10 in the spec, and its row in `docs/setup.md`. Slice 3 of the template's spec (a red `review` check when the CI review blocks) is a new port with its own criteria.
 
 Lessons:
 
