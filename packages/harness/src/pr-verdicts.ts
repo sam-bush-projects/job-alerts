@@ -74,7 +74,11 @@ function commandsRun(body: string): string[] {
       // A block also ends where its quote or list item does.
       if (block && quotes === block.quotes && indentOf(text) >= block.indent) {
         const mark = text.trim();
-        const closes = mark.startsWith(block.fence) && !mark.replaceAll(block.fence.charAt(0), '');
+        // Indented by 4 spaces or more, a fence is code.
+        const closes =
+          indentOf(text) < block.indent + 4 &&
+          mark.startsWith(block.fence) &&
+          !mark.replaceAll(block.fence.charAt(0), '');
         if (closes) block = undefined;
         continue;
       }

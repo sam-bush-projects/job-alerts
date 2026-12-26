@@ -385,6 +385,10 @@ describe('review-verdicts', () => {
       ['<!-- a', '--> ```', '- Security review: x'],
     ],
     ['after a fence indented like code', ['x', '    ```', '- Security review: MARKER']],
+    [
+      'after a code block that holds an indented fence',
+      ['```', '    ```', '```', '- Security review: MARKER'],
+    ],
     ['after an empty comment', ['<!-->', '- Security review: MARKER']],
     ['after an unclosed code block in a quote', ['> ```', '> x', '- Security review: MARKER']],
     ['after a bullet with no space before ```', ['-```', '- Security review: MARKER', '-```']],
