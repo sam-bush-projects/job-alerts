@@ -1,5 +1,5 @@
 ---
-status: implemented # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -8,7 +8,7 @@ packages: [harness]
 
 ## Problem
 
-The `reviewer` checks a change against its spec. Nothing looks for security holes, although agents change sign-in, the API, the page fetcher, workflows and hooks. The watch routes had no rate limit until CodeQL flagged it (fixed in #103), and the sign-in limit counted single IPv6 addresses until #141. And nothing notices a PR that records no review: #72, #102, #103, #134 and #135 merged that way, because a claude.ai project thread doesn't run the `review-gate` hook. This ports slices 1 and 2 of the template's `review-verdicts` spec (sam-bush-projects/ai-bootstrap #91, #94) and extends the "Subagents" and "Pull-request loop" rows of the plan's AI-led development harness (`job-notification-app-project-plan.md`).
+The `reviewer` checks a change against its spec. Nothing looks for security holes, although agents change sign-in, the API, the page fetcher, workflows and hooks. The watch routes had no rate limit until CodeQL flagged it (fixed in #103), and the sign-in limit counted single IPv6 addresses until #141. And nothing notices a PR that records no review: #72, #102, #103, #134 and #135 merged that way, because a claude.ai project thread doesn't run the `review-gate` hook. The CI review has the same hole: its `review` check only goes red when no comment was posted, so #23, #25 and #138 merged after the reviewer asked for changes, with the check green. This ports the template's `review-verdicts` spec (sam-bush-projects/ai-bootstrap #91, #94, #96) and extends the "Subagents" and "Pull-request loop" rows of the plan's AI-led development harness (`job-notification-app-project-plan.md`).
 
 ## Scope
 
@@ -20,10 +20,12 @@ The `reviewer` checks a change against its spec. Nothing looks for security hole
 - A `Security review:` line in the PR description.
 - A rate-limit check in the `reviewer` agent, because `/security-review` leaves rate limits out.
 - A `review-verdicts` check on every PR to `main`, red when a review line is missing or not passing, so an agent can't queue that PR (slice 2).
+- A red `review` check when the CI review blocks or is incomplete (slice 3).
+- `pnpm pr:queue` wants a `review` and a `review-verdicts` run that passed, not only a skipped one (slice 3).
 
 **Out (and where it goes instead):**
 
-- A red `review` check when the CI review blocks: slice 3 of the template's spec, ported here after it merges there.
+- Making `review` or `review-verdicts` a required check: not planned. A human can still merge past a red one.
 - Proving that a review really ran, or covers the last commit: not planned. The line in the PR body is the agent's own claim. In a local session, `review-gate` ties the review to the pushed content.
 - Running `/security-review` on every PR, or in CI: not planned, it uses more of the maintainer's plan.
 - Migrations: a human already reviews each one (`docs/specs/guardrails.md`).
@@ -89,13 +91,35 @@ Anything else fails, `blocked`, `approve` and an unfilled placeholder included. 
 
 A workflow runs `node packages/harness/src/bin/review-verdicts.ts --check` when a PR to `main` is opened, edited, pushed to, reopened or marked ready. It uses no secrets and no AI model. It skips drafts, forks and Dependabot PRs. A failure prints one line per problem and never quotes the description. Editing the description runs it again, so a wrong line needs no new commit. A stacked PR gets the check once it targets `main`; before that, its parent's changes would count too.
 
-It is not a required check. `pnpm pr:queue` already refuses a PR with any red or running check, so an agent can't queue it, while the human can still merge it. `pnpm pr:queue` needs no change: here only the newest run of a check counts (`agent-queue`), so a corrected description clears the red run. The template had to change its version for this.
+It is not a required check. `pnpm pr:queue` already refuses a PR with any red or running check, so an agent can't queue it, while the human can still merge it. `pnpm pr:queue` needs no change for this: here only the newest run of a check counts (`agent-queue`), so a corrected description clears the red run. The template had to change its version for this.
 
 **Known gaps:**
 
-- The check starts only on a PR's next event. A PR that is open when this merges has no check until then, and `pnpm pr:queue` doesn't ask for one. After that, a description in the old wording is red until its two lines are corrected.
-- A draft's skipped run counts as passed until the run that starts on "ready" exists. `open-pr` already says to wait for the new `review` run there; it will name this check too.
+- The check starts only on a PR's next event. A PR that is open when this merges has no check until then, and `pnpm pr:queue` doesn't ask for one (slice 3 changes that). After that, a description in the old wording is red until its two lines are corrected.
+- A draft's skipped run counts as passed until the run that starts on "ready" exists. `open-pr` says to wait for the new runs; slice 3 makes `pnpm pr:queue` refuse.
 - The workflow runs the PR's own copy of the script, so a PR can weaken its own check. The token is read-only, and the workflow and the script are on the sensitive list.
+
+### The CI review's verdict (slice 3)
+
+The CI review runs on every PR that isn't a draft, as today, and posts its one comment. It then also returns a verdict through the action's structured output:
+
+| Verdict   | When                                                                                             | `review` check |
+| --------- | ------------------------------------------------------------------------------------------------ | -------------- |
+| `pass`    | The comment says `approve`                                                                       | green          |
+| `blocked` | The comment says `changes requested`: a blocking finding or a criterion with no test             | red            |
+| `partial` | The review is incomplete with nothing blocking so far, or the PR description names no valid spec | red            |
+| none      | The review failed, ran out of turns or returned something else                                   | red            |
+
+- A last step of `pr-review.yml` reads the verdict and fails the job unless it is `pass`. It prints one `pr-review:` line and never the model's own text.
+- The rules for the verdict go in the workflow's prompt, beside the other CI rules. Not running `pnpm check` in CI doesn't make a review `partial`; the other jobs cover it.
+- `review` stays a check that isn't required. `pnpm pr:queue` refuses a PR with a red one, so an agent can't queue it, while a human can still merge it.
+- To clear a red `review`: fix the finding as in "Fixing an open PR", which starts a new review. If the agent thinks a finding is wrong, it doesn't ask for new reviews until one passes. It says why under the PR's Risks and asks the human, who merges the PR or has it fixed.
+
+### A skipped review doesn't count (slice 3)
+
+Both checks skip drafts, and `pnpm pr:queue` takes `skipped` as passing. A push to a draft that is marked ready seconds later can leave only skipped runs on the new commit (seen in Portfolio, on its PR 256). A skipped run can also be newer than the real one on the same commit (#107, #119), and would hide a red review.
+
+So for `review` and `review-verdicts`, `pnpm pr:queue` ignores skipped runs. The newest other run, from GitHub Actions, must be `success`. With no such run the PR isn't queued, and the line says how to start one: mark the PR draft and ready again for `review`, or edit the description for `review-verdicts`. Dependabot's PRs don't need either run, because they get no secrets and `review-verdicts` skips them. Every other check keeps the rules in `agent-queue`; this narrows its condition 5 for these two checks and is recorded only here, because a PR may touch one spec.
 
 ## Acceptance criteria
 
@@ -111,6 +135,10 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
 - **AC-8:** Given `review-verdicts.yml`, the PR template and `open-pr`, when the test reads them, then the workflow runs on the five PR events for PRs to `main`, has only `contents: read`, uses no secret, passes the description only through `env`, and skips drafts, forks and Dependabot; the template and `open-pr` have both review lines; and `open-pr` says to fix a red `review-verdicts` check by editing the description, and never to write a verdict for a review that didn't happen.
 - **AC-9:** Given the repo's own list, when sample paths are matched, then `package.json`, `apps/web/package.json`, `.npmrc`, `pnpm-workspace.yaml` and `deploy/k8s/worker.test.yaml` are sensitive, and `pnpm-lock.yaml`, `apps/api/src/auth/store.test.ts` and `apps/web/app/api/route.spec.tsx` are not.
 - **AC-10 (live procedure):** Given an open PR, when its `Reviewer (in session)` line is removed, then the `review-verdicts` check goes red and `pnpm pr:queue <n>` prints `not queued`; when the line is put back, then the check goes green on the same commit and no longer blocks. Results recorded below after merge.
+- **AC-11:** Given `pr-review.yml`, when the test reads it, then `claude_args` has one `--json-schema` whose only property, `verdict`, is required and is `pass`, `blocked` or `partial`; the prompt says when to return each, as in the table above; and a step after the review gets the output only through `env`. When that step's script runs with `pass`, it exits 0; with `blocked`, `partial`, another word, an empty value or invalid JSON, it exits 1 with one `pr-review:` line that doesn't quote an unknown value.
+- **AC-12:** Given `open-pr` and `.claude/rules/pr.md`, when the test reads them, then both say that a `blocked` or `partial` CI review turns `review` red and that `pnpm pr:queue` then refuses the PR; and `open-pr` says to ask the human about a finding the agent thinks is wrong, and never to start new reviews until one passes.
+- **AC-13 (live procedure):** Given a scratch PR whose diff breaks a criterion of its spec while `pnpm check` passes, when it is opened, then the review comment lists the blocking finding, `review` is red with `pr-review: verdict blocked`, and `pnpm pr:queue <n>` names `review` in a `not queued:` line. The PR is closed unmerged. Results recorded below after merge.
+- **AC-14:** Given a PR that is otherwise ready, when its head commit has no `review` run, only skipped ones, a red one with a newer skipped one, or a `success` from another app, then `pnpm pr:queue` exits 1 without a write and prints one `not queued:` line that names the check; the same holds for `review-verdicts`. With a missing or skipped run, the line also says how to start one. With a `success` run and a newer skipped one, or no runs of the two on a PR that Dependabot opened, this rule doesn't stop it. Test file: `packages/harness/src/pr-queue.test.ts`.
 
 ## Slices
 
@@ -118,6 +146,9 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
 | --- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | 1   | AC-1, AC-2, AC-3, AC-4, AC-5  | Walking skeleton: the path list, `pnpm review:verdicts`, the `/security-review` step before the push, its line in the PR and the rate-limit check.                                 | 400             |
 | 2   | AC-6, AC-7, AC-8, AC-9, AC-10 | The `review-verdicts` check: a PR without passing review lines is red, and an agent can't queue it. Package files and test-like names that aren't source join the sensitive paths. | 390             |
+| 3   | AC-11, AC-12, AC-13, AC-14    | A blocking or incomplete CI review turns `review` red, and a skipped review no longer lets an agent queue a PR.                                                                    | 330             |
+
+Slice 3 holds AC-14 too: it is about 30 lines of source, and it serves the same rule, that a missing or blocking review stops an agent from queueing the PR.
 
 ## Decisions
 
@@ -132,9 +163,18 @@ Test file: `packages/harness/src/review-verdicts.test.ts`
   - Package files count, as in the template: they decide which install scripts and commands run. This adds no reviews on past work: of the last 40 merged PRs (#101 to #149), 16 need the review with or without them.
   - The check isn't required, as in the template.
 
+- 2026-12-26: Slice 3 drafted from the template's slice 3 (#96). Different here:
+  - The CI review runs on every PR, not only on a label, so this affects every PR. Of the last 115 merged PRs, three (#23, #25, #138) merged with a blocking review of their last commit.
+  - The verdict rules sit in the workflow's prompt, not in `reviewer.md`, because this repo keeps its CI rules there.
+  - AC-14 is new. The template and Portfolio had the same gap.
+  - The turn limit stays at 30. The last 40 finished reviews used 9 to 25 turns. One earlier review ran over the limit (32 turns, on #127), and that is red today too.
+  - A PR that names no valid spec turns `review` red too. Such a PR gets no review, only a comment that says so, and was green until now (#19, #20).
+
+- 2026-12-26: Sam approved slice 3 as written, with that default.
+
 ## Dependencies
 
-`pr-loop`, `pre-push-review`, `merge-main-before-push`, `agent-queue` and `subagents`, all built.
+`pr-loop`, `pre-push-review`, `merge-main-before-push`, `agent-queue`, `conflict-autofix` and `subagents`, all built. The live procedure (AC-13) needs no human step: the CI review is already on.
 
 ## Live procedure results
 
