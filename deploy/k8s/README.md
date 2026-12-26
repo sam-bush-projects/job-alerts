@@ -490,7 +490,7 @@ The state of each step is in [`docs/setup.md`](../../docs/setup.md). To set up a
 
 5. Create the GitHub environment `production`, as Sam. Agents never do this step: `guard-merge` denies it. Create the environment first and add the secret last.
 
-   Without `gh`, as on the control node, use [Settings > Environments](https://github.com/sam-bush-projects/job-alerts/settings/environments) > `production`. Turn on **Required reviewers** with `sbush92`, leave **Prevent self-review** off and save. Limit the deployment branches to `main`. Reload the page and check both. Then add the environment secret `KUBECONFIG` with the contents of `~/job-alerts-ci.kubeconfig`, and delete that file.
+   Without `gh`, as on the control node, use [Settings > Environments](https://github.com/sam-bush-projects/job-alerts/settings/environments) > `production`. Turn on **Required reviewers** with `sbush92`, leave **Prevent self-review** off and save. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only `main`: **Protected branches only** may let every branch deploy. Reload the page and check both. Then add the environment secret `KUBECONFIG` with the contents of `~/job-alerts-ci.kubeconfig`, and delete that file.
 
    With `gh`, copy `~/job-alerts-ci.kubeconfig` to that machine and run the commands below. Only `main` may use it, and Sam (`sbush92`, whose id `gh api users/sbush92 --jq .id` prints) must approve each deploy:
 

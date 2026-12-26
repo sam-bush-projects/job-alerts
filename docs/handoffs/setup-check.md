@@ -40,7 +40,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-None: every slice is built. AC-9 has to run again: its first run accepted "Protected branches only" on `production` (see the spec's Live procedure results).
+None: every slice is built, and AC-9 passed on 2026-12-26 (see the spec's Live procedure results).
 
 Lessons:
 
