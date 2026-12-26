@@ -68,7 +68,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session. The CI access setup is done and deploys work. AC-5 passed on 2026-12-26 (Results in the spec).
+Start line: `Build slice 4 of docs/specs/auto-deploy.md`, in a new session. The CI access setup is done and deploys work. What is left of AC-5 is in the spec's Results.
 
 Read: the spec, this file, `.github/workflows/images.yml`, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 
