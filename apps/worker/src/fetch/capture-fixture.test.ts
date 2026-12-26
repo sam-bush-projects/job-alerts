@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -11,14 +11,27 @@ import { createPageFetcher } from './fetch-page.ts';
 const PAGE =
   '<!doctype html><html><body><h1>Careers</h1><ul><li><a href="/jobs/1">Engineer</a></li></ul></body></html>';
 const NOW = Date.parse('2026-12-10T15:30:00Z');
+const FEED_PATH = '/v1/boards/acme/jobs';
+const BLOCKED_FEED_PATH = '/blocked/v1/boards/acme/jobs';
+const FEED =
+  '{"jobs":[{"title":"Engineer","absolute_url":"https://boards.example.com/acme/jobs/1"}]}';
 
 let server: http.Server;
 let origin: string;
 let root: string;
+let requested: string[];
 
 beforeEach(async () => {
+  requested = [];
   server = http.createServer((req, res) => {
-    if (req.url === '/old-careers') {
+    requested.push(req.url ?? '');
+    if (req.url === '/robots.txt') {
+      res
+        .writeHead(200, { 'content-type': 'text/plain' })
+        .end('User-agent: *\nDisallow: /blocked/');
+    } else if (req.url === FEED_PATH || req.url === BLOCKED_FEED_PATH) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(FEED);
+    } else if (req.url === '/old-careers') {
       res.writeHead(301, { location: '/careers' }).end();
     } else if (req.url === '/careers') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
@@ -122,5 +135,41 @@ describe('page-fetching', () => {
       ),
     ).rejects.toThrow();
     expect(existsSync(join(root, 'Acme Careers'))).toBe(false);
+  });
+});
+
+describe('platform-feeds', () => {
+  const capture = (path: string) =>
+    captureFixture({
+      url: `${origin}${path}`,
+      name: 'acme-greenhouse',
+      strategy: 'json-feed',
+      root,
+      fetchPage: localFetcher(),
+      now: () => NOW,
+    });
+
+  it('AC-6: a feed is saved as page.json with JSON metadata and a stub expected.json that pass the fixture check', async () => {
+    await capture(FEED_PATH);
+
+    const dir = join(root, 'acme-greenhouse');
+    expect(readdirSync(dir).sort()).toEqual(['expected.json', 'fixture.json', 'page.json']);
+    expect(readFileSync(join(dir, 'page.json'), 'utf8')).toBe(FEED);
+    expect(readJson(join(dir, 'fixture.json'))).toMatchObject({
+      source: 'captured',
+      url: `${origin}${FEED_PATH}`,
+      capturedAt: '2026-12-10',
+      contentType: 'application/json',
+      strategy: 'json-feed',
+    });
+    expect(readJson(join(dir, 'expected.json'))).toEqual({ postings: [] });
+    expect(checkFixture('acme-greenhouse', root)).toEqual([]);
+  });
+
+  it('AC-6: a feed that robots.txt blocks throws an error naming robots-disallowed and writes nothing', async () => {
+    await expect(capture(BLOCKED_FEED_PATH)).rejects.toThrow(/robots-disallowed/);
+
+    expect(requested).not.toContain(BLOCKED_FEED_PATH);
+    expect(readdirSync(root)).toEqual([]);
   });
 });

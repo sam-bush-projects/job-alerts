@@ -69,22 +69,26 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-gwd0s4 |     |
-| 2   | not started |                              |     |
-| 3   | not started |                              |     |
-| 4   | not started |                              |     |
-| 5   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | merged      | claude/project-thread-gwd0s4 | #171 |
+| 2   | in review   | claude/project-thread-4sidut |      |
+| 3   | not started |                              |      |
+| 4   | not started |                              |      |
+| 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/platform-feeds.md`, in a new session, once slice 1 has merged.
+Start line: `Build slice 3 of docs/specs/platform-feeds.md`, once slice 2 has merged.
 
-Read: the plan above and the spec's "Saving a real feed" criteria.
+Read: the plan above and the spec's "Lever" criteria.
+
+Before slice 3, Sam opens <https://api.eu.lever.co/robots.txt>. The real Lever and Ashby feeds were captured on 2026-12-26 and are only on Sam's Claude VM, in the worktree `/home/sam/repositories/job-alerts/.claude/worktrees/feed-capture`, under `test-fixtures/careers-pages/`: `system1-lever` (7 jobs) and `intro-ashby` (9 jobs). Don't remove that worktree before slice 4. Their `expected.json` files are still stubs, and they hold full job descriptions: check those for personal data.
 
 Lessons:
 
 - In the cloud, `node` is version 22, and the hook tests fail on it. Install Node 26 from nodejs.org and put it first on `PATH` before `pnpm check`, commits and pushes.
 - `extract` picks `json-feed` by `requestedUrl` (default `url`), so `capture-fixture.ts` must save the feed address as the fixture's `url`.
 - To add a platform: its links and feed pattern in `job-board.ts`, its field names in `FIELDS` in `json-feed.ts`.
+- The real Greenhouse feed (`lithic-greenhouse`, 12 jobs) has the field names the spec assumed.
+- Without the captured feed the reviewer blocks, so the review gate refuses a push. Get the capture before the review: a Remote Control session on Sam's VM can run it.
