@@ -87,4 +87,6 @@ Since: 2026-12-13
 | #103        | skipped |      | `review-verdicts` slice 3 (#165) already has it, for `review` too.                |
 | #104        | adapted | #187 | The script-first rule, with no red-run exception. #182 has the other two rules.   |
 | #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |
+| #106        | skipped |      | Not needed: merges, cancelled runs and `\` were handled; no other bot commits.    |
+| #107        | skipped |      | Template-only record: the `retro-collect-accuracy` AC-5 result.                   |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
