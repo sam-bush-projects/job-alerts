@@ -430,4 +430,66 @@ describe('platform-feeds', () => {
 
     expect(capturedLever).not.toEqual([]);
   });
+
+  const ashby = loadFixture('synthetic-ashby-feed');
+  const extractAshby = (body: string) =>
+    extract({
+      body,
+      url: ashby.meta.url,
+      requestedUrl: ashby.meta.url,
+      contentType: 'application/json',
+    });
+
+  const ashbyJob = (id: number, fields: { title?: string; isListed?: boolean }) => ({
+    ...fields,
+    jobUrl: `https://jobs.example.com/example/${id}`,
+  });
+
+  it('AC-13: an Ashby feed gives exactly its 2 listed titles and links, in order', () => {
+    const result = run(ashby);
+
+    expect(result).toMatchObject({ ok: true, strategy: 'json-feed' });
+    expect(okPostings(result)).toHaveLength(2);
+    expect(okPostings(result)).toEqual(ashby.expected);
+  });
+
+  it('AC-13: a feed whose only job is unlisted is a success with 0 postings', () => {
+    const jobs = [ashbyJob(1, { title: 'Hidden Role', isListed: false })];
+
+    expect(extractAshby(JSON.stringify({ jobs }))).toEqual({
+      ok: true,
+      strategy: 'json-feed',
+      postings: [],
+    });
+  });
+
+  it('AC-13: a job with no isListed counts as listed', () => {
+    const jobs = [ashbyJob(1, { title: 'Unmarked Role' })];
+
+    expect(okPostings(extractAshby(JSON.stringify({ jobs })))).toEqual([
+      { title: 'Unmarked Role', url: 'https://jobs.example.com/example/1' },
+    ]);
+  });
+
+  it('AC-13: a listed job without a title, beside an unlisted one, is layout-changed', () => {
+    const jobs = [
+      ashbyJob(1, { isListed: true }),
+      ashbyJob(2, { title: 'Hidden Role', isListed: false }),
+    ];
+
+    expect(extractAshby(JSON.stringify({ jobs }))).toMatchObject({
+      ok: false,
+      reason: 'layout-changed',
+    });
+  });
+
+  it('AC-13: at least 1 json-feed fixture is a captured Ashby feed with postings', () => {
+    const capturedAshby = feedFixtures.filter((slug) => {
+      const { meta, expected } = loadFixture(slug);
+      const { hostname } = new URL(meta.url);
+      return meta.source === 'captured' && hostname === 'api.ashbyhq.com' && expected.length > 0;
+    });
+
+    expect(capturedAshby).not.toEqual([]);
+  });
 });

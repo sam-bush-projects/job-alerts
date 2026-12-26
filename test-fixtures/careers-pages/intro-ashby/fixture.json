@@ -1,0 +1,8 @@
+{
+  "source": "captured",
+  "url": "https://api.ashbyhq.com/posting-api/job-board/intro",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Captured with pnpm fixture:capture. 9 jobs, all listed. The names of the CEO and 3 investors in the descriptions were replaced with [name removed]; the rest is as served. expected.json was written by reading the feed."
+}

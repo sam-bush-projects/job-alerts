@@ -1,0 +1,8 @@
+{
+  "source": "synthetic",
+  "url": "https://api.ashbyhq.com/posting-api/job-board/example",
+  "capturedAt": "2026-12-26",
+  "contentType": "application/json",
+  "strategy": "json-feed",
+  "notes": "Ashby job posting API shape: an object with a jobs array. 3 jobs, the middle one with isListed false, each with an applyUrl that is not the job's public link."
+}

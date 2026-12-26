@@ -73,23 +73,21 @@ Fixtures `synthetic-ashby-feed` (3 jobs, 1 unlisted) and the captured one, tests
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-gwd0s4 | #171 |
 | 2   | merged      | claude/project-thread-4sidut | #176 |
-| 3   | in review   | claude/project-thread-ohrzyo |      |
-| 4   | not started |                              |      |
+| 3   | merged      | claude/project-thread-ohrzyo | #178 |
+| 4   | in review   | claude/project-thread-douwnz |      |
 | 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/platform-feeds.md`, once slice 3 has merged.
+Start line: `Build slice 5 of docs/specs/platform-feeds.md`, once slice 4 has merged.
 
-Read: the plan above and the spec's "Ashby" criteria.
+Read: the plan above and the spec's "Links to part of a list" criteria. Slice 5 may touch more than one spec (Plan, answer 1).
 
-The real Ashby feed was captured on 2026-12-26 and is only on Sam's Claude VM, in the worktree `/home/sam/repositories/job-alerts/.claude/worktrees/feed-capture`, at `test-fixtures/careers-pages/intro-ashby`: 9 jobs, `page.json` 125,262 bytes, sha256 `9e90d7f5359c7e96d0afa6796bd91886d9eccc4e25bbd0f758474c5fc3add984`. Don't remove that worktree before slice 4 has it. Its `expected.json` is still a stub, and it holds full job descriptions: check those for personal data.
+No capture is needed for slice 5. The `feed-capture` worktree on Sam's Claude VM is no longer needed once slice 4 has merged; Sam removes it.
 
 Lessons:
 
 - In the cloud, `node` is version 22, and the hook tests fail on it. Install Node 26 from nodejs.org and put it first on `PATH` before `pnpm check`, commits and pushes.
 - `extract` picks `json-feed` by `requestedUrl` (default `url`), so `capture-fixture.ts` must save the feed address as the fixture's `url`.
 - To add a platform: an entry in `PLATFORMS` in `job-board.ts` (link hosts, feed addresses, feed pattern, name rule), and its field names in `FIELDS` in `json-feed.ts`.
-- The real Greenhouse and Lever feeds (`lithic-greenhouse`, 12 jobs; `system1-lever`, 7 jobs) have the field names the spec assumed.
-- Without the captured feed the reviewer blocks, so the review gate refuses a push. Get the capture before the review.
-- That VM has no project files folder and can't attach files to a thread. A Remote Control session there can send the feed as text: encode repeated text as back-references with a checksum per line, then compare the decoded file's sha256.
+- The real feeds (`lithic-greenhouse`, 12 jobs; `system1-lever`, 7 jobs; `intro-ashby`, 9 jobs, names of people removed) have the field names the spec assumed.
