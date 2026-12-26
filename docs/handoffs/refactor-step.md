@@ -34,9 +34,9 @@ No assertion is removed.
 
 ## Slices
 
-| #   | State     | Branch                       | PR  |
-| --- | --------- | ---------------------------- | --- |
-| 1   | in review | claude/project-thread-ty9um9 |     |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | in review | claude/project-thread-ty9um9 | #156 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

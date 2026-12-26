@@ -83,7 +83,7 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 
 ## Subagents
 
-Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is approved once, then steps 2 to 5 run per slice, one per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
+Spec-driven work uses five subagents in `.claude/agents/` (specs: `docs/specs/subagents.md`, `refactor-step.md`). The main session runs them in order, through `implement-spec`: the plan is approved once, then steps 2 to 5 run per slice, one slice per session. Subagents never start subagents. `docs/models.md` sets each agent's model and effort, and the one exception. Pass neither otherwise.
 
 1. **`planner`** (read-only): give it the approved spec path. It returns a plan with an AC → test map. In the MVP phase a human approves it.
 2. **`test-writer`**: give it the spec path, the slice and the plan. It writes failing `AC-n:` tests and fixtures only.
