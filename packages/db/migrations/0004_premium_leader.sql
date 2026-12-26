@@ -1,0 +1,2 @@
+ALTER TABLE "watch" DROP CONSTRAINT "watch_status_check";--> statement-breakpoint
+ALTER TABLE "watch" ADD CONSTRAINT "watch_status_check" CHECK ("watch"."status" in ('ok', 'failing', 'empty', 'unsupported'));
