@@ -89,9 +89,14 @@ Parser fix, 2026-12-27 (ai-bootstrap #130, which includes #120): `packages/harne
 - After a quoted value that stays open (`<div title="`, a blank line), a second line counts although GitHub may hide it. This is on purpose: hiding it could miss a real one.
 - An underlined heading does not end the Commands run section.
 - A second line whose name holds a tag with a `>` in a quoted value, a link, an HTML entity or a `<1>` that is no tag does not count.
-- A `<!--` inside inline code that spans lines, inside inline `<? ?>` or CDATA, or after a stray backtick in a tag can hide a second line.
+- A `<!--` inside inline code or HTML that spans lines can hide a second line.
+- A backtick inside inline `<? ??>` or `<![CDATA[ ]]]>` (an extra `?` or `]` before the end), or after `--->` in a comment that really ends later, can hide a second line.
+- After a comment that ends at `--!>`, a second comment on the line counts as text up to the next `-->`. This can only make the check fail, not pass.
+- One 64,000-character line of unclosed `<?` or `<!X ` takes about a second to read.
 
-Parser fix, 2026-12-27 (ai-bootstrap #133): the parser matches the template's again, in TypeScript. `--!>` ends a comment in ordinary text too. Verdict lines no longer pass after a comment that outlives its HTML block, quote or list item, or after a quoted value left open in a tag; they can still contradict one. A name counts with `<?x?>`, `<!X>` or CDATA inside it. An escaped `<!--`, or one in a tag's title, hides nothing. The known gaps above are current.
+Parser fix, 2026-12-27 (ai-bootstrap #133): the parser matches the template's again, in TypeScript. `--!>` ends a comment in ordinary text too. Verdict lines no longer pass after a comment that outlives its HTML block, quote or list item, or after a quoted value left open in a tag; they can still contradict one. A name counts with `<?x?>`, `<!X>` or CDATA inside it. An escaped `<!--`, or one in a tag's title, hides nothing.
+
+Parser fix, 2026-12-27 (ai-bootstrap #135): only a tag that Markdown accepts counts as one, so a backtick in text that only looks like a tag can open inline code. A backtick inside a comment, a link in `<>` or an escape opens none. A `<!--` inside inline `<? ?>`, `<!X >` or CDATA hides nothing, and a comment that ends in `--->` counts as text. The known gaps above are current.
 
 Lessons:
 
