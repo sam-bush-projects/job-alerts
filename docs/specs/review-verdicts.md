@@ -98,6 +98,7 @@ It is not a required check. `pnpm pr:queue` already refuses a PR with any red or
 - The check starts only on a PR's next event. A PR that is open when this merges has no check until then, and `pnpm pr:queue` doesn't ask for one (slice 3 changes that). After that, a description in the old wording is red until its two lines are corrected.
 - A draft's skipped run counts as passed until the run that starts on "ready" exists. `open-pr` says to wait for the new runs; slice 3 makes `pnpm pr:queue` refuse.
 - The workflow runs the PR's own copy of the script, so a PR can weaken its own check. The token is read-only, and the workflow and the script are on the sensitive list.
+- Unusual Markdown or HTML in a description can still be read differently from GitHub. The known cases are in `docs/handoffs/review-verdicts.md`.
 
 ### The CI review's verdict (slice 3)
 

@@ -7,18 +7,57 @@ const PASS = /^pass(?:$|[,.;])/;
 const NOT_NEEDED = /^not needed(?:$|[,.;])/;
 const NOT_RUN = /^not run:\s*[^\s<]/;
 const ACCEPTED = /^accepted by\s+[^:\s<][^:]*:\s*[^\s<]/;
+// Quotes, spaces and Markdown around a word: `NAME`, "NAME", **NAME**.
+const AROUND = '[^\\p{L}\\p{N}:<]*';
+const WORD_END = '(?!_*[\\p{L}\\p{N}])';
 // What the template and open-pr leave to fill in; no verdict passes with one left. Elsewhere in a
-// verdict, NAME and FINDING are ordinary words.
-const PLACEHOLDER = /<(?:n|reason|name|finding)>|\baccepted by\s+NAME\b|:\s*FINDING\b/;
+// verdict, NAME and FINDING are ordinary words. A finding or reason may start with a quoted tag,
+// but not be only that.
+const PLACEHOLDER = new RegExp(
+  [
+    '<(?:n|reason|name|finding)>',
+    `\\baccepted by${AROUND}(?:<|NAME${WORD_END})`,
+    `:${AROUND}FINDING${WORD_END}`,
+    `^(?:not run|accepted by[^:]*):${AROUND}<[^<>]*>${AROUND}$`,
+  ].join('|'),
+  'u',
+);
 
-// What can sit between the words of a name: `**Security review**:`, `~~Security review~~:`,
-// `<b>Security review</b>:`.
-const GAP = '(?:[\\s*_`~]|<[^<>]*>)*';
+// What can sit between the letters and signs of a name, written in any case: `**Security review**:`,
+// `Secur**ity** review :`, `<b>Security review</b>:`. The search allows tags instead of removing
+// them first: CodeQL reads the removal as an incomplete HTML sanitizer.
+const GAP = '(?:[\\s*_`~\\\\]|</?[a-z][^<>]*>)*';
 
-const QUOTE = /^ {0,3}>/;
-const LIST_ITEM = /^ *(?:(?:[-*+]|\d+[.)]) +)+/;
+const QUOTE = /^ {0,3}> ?/;
+const LIST_ITEM = /^(?<mark> {0,3}(?:[-*+]|(?<number>\d{1,9})[.)]))(?<gap> *)(?<rest>.*)$/;
 // The start of a code block. Later backticks make it inline code.
 const FENCE = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})/;
+// The names in the GitHub Flavored Markdown spec; `search` is only in newer CommonMark.
+const TAG_NAMES =
+  'address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|' +
+  'dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|' +
+  'hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|' +
+  'section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul';
+// Only spaces: tabs are expanded, and Markdown reads a no-break space as text.
+const BLANK = /^ *$/;
+/** What starts a block of HTML, and what is on its last line. Markdown is not read inside one. */
+const HTML_BLOCKS: [start: RegExp, end: RegExp | string][] = [
+  [/^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\v\f>]|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+  // Markdown ends the block only at `-->`, though HTML ends the comment at `--!>` too.
+  [/^ {0,3}<!--/, '-->'],
+  [/^ {0,3}<\?/, '?>'],
+  [/^ {0,3}<![A-Z]/, '>'],
+  [/^ {0,3}<!\[CDATA\[/i, ']]>'],
+  [new RegExp(`^ {0,3}</?(?:${TAG_NAMES})(?:[ \\v\\f]|/?>|$)`, 'i'), BLANK],
+];
+// Any other tag alone on its line starts one too, up to a blank line, but not in a paragraph.
+const LONE_TAG =
+  /^ {0,3}<(?:\/[a-z][a-z\d-]*[ \v\f]*|[a-z][a-z\d-]*(?:[ \v\f]+[a-z_:][\w:.-]*(?:[ \v\f]*=[ \v\f]*(?:[^ \v\f"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \v\f]*\/?)>[ \v\f]*$/i;
+// `---`, `* * *`: a line across the page, not list items.
+const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/;
+const HEADING = /^ {0,3}#{1,6}(?: |$)/;
+// Right under a paragraph, this makes it a heading.
+const UNDERLINE = /^ {0,3}(?:=+|-+) *$/;
 const INLINE_CODE_OR_COMMENT = /(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/g;
 
 /** The line with each tab as the spaces up to the next tab stop. */
@@ -28,104 +67,277 @@ const expandTabs = (line: string) =>
     .map((text, i, all) => (i < all.length - 1 ? text.padEnd(4 * (text.length >> 2) + 4) : text))
     .join('');
 
-/** The line without the comments that end on it; comment marks in inline code are text. */
-function withoutComments(line: string): string {
+/**
+ * The Markdown text without its comments. Comment marks in inline code are text, and so is a
+ * comment that does not end on its line.
+ */
+function withoutComments(text: string): string {
   let shown = '';
   let from = 0;
-  for (const { 0: mark, index } of line.matchAll(INLINE_CODE_OR_COMMENT)) {
+  for (const { 0: mark, index } of text.matchAll(INLINE_CODE_OR_COMMENT)) {
     if (mark !== '<!--' || index < from) continue;
     // From the first `-`: `<!-->` is a whole comment.
-    const end = line.indexOf('-->', index + 2);
+    const end = text.indexOf('-->', index + 2);
     if (end < 0) break;
-    shown += line.slice(from, index);
+    shown += text.slice(from, index);
     from = end + 3;
   }
-  return shown + line.slice(from);
+  return shown + text.slice(from);
 }
 
-/** The line without the quote marks it starts with, at most `max`, and how many there were. */
-function unquote(line: string, max = Infinity): { text: string; quotes: number } {
-  let quotes = 0;
+/**
+ * Where a reader of HTML is, outside comments: in text, or in which part of a tag. Once "unsure",
+ * nothing is hidden, so that no line is missed.
+ */
+type Place =
+  | 'text'
+  | 'end tag'
+  | 'tag name'
+  | 'gap'
+  | 'name'
+  | 'after name'
+  | 'value'
+  | 'unquoted'
+  | '"'
+  | "'"
+  | 'to >'
+  | 'unsure';
+
+/**
+ * Where the reader is after `char`, as the HTML standard reads tags: only a quote right after a `=`
+ * starts a value that can hold a `>`.
+ */
+function placeAfter(place: Place, char: string): Place {
+  if (place === '"' || place === "'") return char === place ? 'gap' : place;
+  if (char === '>') return 'text';
+  const space = /[ \v\f\n]/.test(char);
+  switch (place) {
+    case 'end tag':
+      return 'tag name';
+    case 'tag name':
+      return space || char === '/' ? 'gap' : place;
+    case 'gap':
+      return space || char === '/' ? place : 'name';
+    case 'name':
+    case 'after name':
+      if (space) return 'after name';
+      if (char === '/') return 'gap';
+      return char === '=' ? 'value' : 'name';
+    case 'value':
+      if (space) return place;
+      return char === '"' || char === "'" ? char : 'unquoted';
+    case 'unquoted':
+      return space ? 'gap' : place;
+    default:
+      return place;
+  }
+}
+
+// The tags that GitHub shows as text.
+const TAG_AS_TEXT =
+  /^<\/?(?:iframe|noembed|noframes|plaintext|script|style|textarea|title|xmp)(?:[ \t\v\f>]|\/>|$)/i;
+
+/**
+ * Where the text goes on after the HTML comment that starts at `start`, or that is already open if
+ * `start` is undefined; -1 if it does not end. HTML ends a comment at `--!>` too.
+ */
+function afterComment(text: string, start?: number): number {
+  // From the first `-`: `<!-->` is a whole comment, but `<!--!>` is not.
+  const end = text.indexOf('-->', start === undefined ? 0 : start + 2);
+  const bang = text.indexOf('--!>', start === undefined ? 0 : start + 4);
+  if (bang >= 0 && (end < 0 || bang < end)) return bang + 4;
+  return end < 0 ? -1 : end + 3;
+}
+
+/**
+ * The text a line of HTML shows, without tags and comments, whether its last comment is still open,
+ * and where the line leaves the reader. In a tag, `<!--` is not a comment.
+ */
+function readHtml(text: string, place: Place): { shown: string; open: boolean; place: Place } {
+  if (place === 'unsure') return { shown: text, open: false, place };
+  let shown = '';
+  for (let i = 0; i < text.length; i++) {
+    const char = text.charAt(i);
+    const start = place === 'text' && char === '<' ? text.slice(i, i + 13) : '';
+    if (start.startsWith('<!--')) {
+      const next = afterComment(text, i);
+      if (next < 0) return { shown, open: true, place };
+      i = next - 1;
+      continue;
+    }
+    if (place !== 'text') place = placeAfter(place, char);
+    else if (TAG_AS_TEXT.test(start)) shown += char;
+    else if (/^<[a-z]/i.test(start)) place = 'tag name';
+    else if (/^<\/[a-z]/i.test(start)) place = 'end tag';
+    else if (/^<[/!?]/.test(start)) place = 'to >';
+    else shown += char;
+  }
+  return { shown, open: false, place: placeAfter(place, '\n') };
+}
+
+/**
+ * What a line's text sits in, outermost first: `QUOTED` for a quote, or for a list item how far its
+ * text is indented.
+ */
+type Containers = number[];
+const QUOTED = 0;
+
+/**
+ * How many of the open containers the line is still in, and its text inside them.
+ * `empty`: whether the last one is a list item that has no text yet.
+ */
+function continued(
+  line: string,
+  containers: Containers,
+  empty: boolean,
+): { text: string; depth: number } {
   let text = line;
-  for (; quotes < max && QUOTE.test(text); quotes++) text = text.replace(QUOTE, '');
-  return { text, quotes };
+  let depth = 0;
+  for (const width of containers) {
+    const indented = text.length >= width && BLANK.test(text.slice(0, width));
+    // A blank line stays in a list item with text, whatever its indent.
+    const blank = BLANK.test(text) && !(empty && depth === containers.length - 1);
+    const inside = width === QUOTED ? QUOTE.test(text) : indented || blank;
+    if (!inside) break;
+    text = width === QUOTED ? text.replace(QUOTE, '') : text.slice(width);
+    depth++;
+  }
+  return { text, depth };
 }
 
-/** A blank line is in whatever is open, so its indent has no limit. */
-const indentOf = (text: string) => (text.trim() === '' ? Infinity : text.search(/\S/));
+/**
+ * How far the text of the list item that starts here is indented; undefined if none starts.
+ * `paragraph`: whether the text comes right under a paragraph.
+ */
+function listItem(text: string, paragraph: boolean): number | undefined {
+  if (RULE.test(text) || (paragraph && UNDERLINE.test(text))) return undefined;
+  const { mark = '', number = '1', gap = '', rest = '' } = LIST_ITEM.exec(text)?.groups ?? {};
+  if (!mark || (rest && !gap)) return undefined;
+  // Only an item with text, numbered 1 if at all, can end a paragraph.
+  if (paragraph && (!rest || Number(number) !== 1)) return undefined;
+  // From five spaces on, the item's text is a code block that starts after the first.
+  return mark.length + (rest && gap.length < 5 ? gap.length : 1);
+}
+
+/**
+ * What ends the block of HTML that starts here; undefined if none starts.
+ * `paragraph`: whether the text comes right under a paragraph.
+ */
+function htmlEnd(text: string, paragraph: boolean): RegExp | string | undefined {
+  const end = HTML_BLOCKS.find(([start]) => start.test(text))?.[1];
+  return end ?? (!paragraph && LONE_TAG.test(text) ? BLANK : undefined);
+}
+
+/**
+ * The containers that start on the line, and the text inside them.
+ * `paragraph`: whether the line comes right under a paragraph.
+ */
+function started(line: string, paragraph: boolean): { containers: Containers; text: string } {
+  const containers: Containers = [];
+  let text = line;
+  for (;;) {
+    const quote = QUOTE.exec(text)?.[0];
+    const width = quote ? quote.length : listItem(text, paragraph && containers.length === 0);
+    if (width === undefined) return { containers, text };
+    containers.push(quote ? QUOTED : width);
+    text = text.slice(width);
+  }
+}
 
 /** The lines of the Commands run section that GitHub shows as text: no comments, no code blocks. */
 function commandsRun(body: string): string[] {
   const lines: string[] = [];
   let inside = false;
+  /** Whether GitHub hides the text up to the next `-->`. */
   let comment = false;
-  // The open code block: its fence, the quotes around it and the indent of its list item's text.
-  let block: { fence: string; quotes: number; indent: number } | undefined;
-  // The list items around the line: the quotes each is in and the indent of its text.
-  let items: { quotes: number; indent: number }[] = [];
+  /** What ends the open block of HTML, which also ends with its container. */
+  let html: RegExp | string | undefined;
+  /** Where the HTML so far leaves its reader: a tag can stay open past the end of the block. */
+  let place = 'text' as Place;
+  let containers: Containers = [];
+  /** Whether the last container is a list item that has no text yet. */
+  let empty = false;
+  /** The fence of the open code block. */
+  let fence = '';
+  /** Whether the last line was a paragraph's, so that this one can go on with it. */
+  let paragraph = false;
   for (const raw of body.split(/\r?\n/)) {
     let line = expandTabs(raw);
-    let indent = 0; // Where the text of the list item around the line starts.
-    if (comment) {
-      // The rest of the line that ends a comment is not Markdown, so it opens no code block.
-      const end = line.indexOf('-->');
-      if (end < 0) continue;
-      line = line.slice(end + 3);
-    } else {
-      // In a code block, a `>` beyond its own quotes is code.
-      const { text, quotes } = unquote(line, block?.quotes);
-      // A block also ends where its quote or list item does.
-      if (block && quotes === block.quotes && indentOf(text) >= block.indent) {
-        const mark = text.trim();
-        // Indented by 4 spaces or more, a fence is code.
-        const closes =
-          indentOf(text) < block.indent + 4 &&
-          mark.startsWith(block.fence) &&
-          !mark.replaceAll(block.fence.charAt(0), '');
-        if (closes) block = undefined;
-        continue;
-      }
-      block = undefined;
-      const rest = unquote(line);
-      const holds = (item: (typeof items)[0]) =>
-        item.quotes < rest.quotes ||
-        (item.quotes === rest.quotes && item.indent <= indentOf(rest.text));
-      items = items.filter(holds);
-      const marker = LIST_ITEM.exec(rest.text)?.[0];
-      if (marker) items.push({ quotes: rest.quotes, indent: marker.length });
-      const last = items.at(-1);
-      indent = last?.quotes === rest.quotes ? last.indent : 0;
-      const fence = FENCE.exec(rest.text.slice(indent))?.groups?.fence;
-      if (fence) {
-        block = { fence, quotes: rest.quotes, indent };
-        continue;
-      }
+    const inner = continued(line, containers, empty);
+    const depth = inner.depth;
+    let text = inner.text;
+    const same = depth === containers.length;
+    empty &&= same && BLANK.test(text);
+    let code = same && fence !== '';
+    if (!same) html = undefined;
+    if (code) {
+      const mark = text.trim();
+      const closes =
+        !/^ {4}/.test(text) && mark.startsWith(fence) && !mark.replaceAll(fence.charAt(0), '');
+      if (closes) fence = '';
+    } else if (!html) {
+      const below: boolean = paragraph && same;
+      const start = started(text, below);
+      text = start.text;
+      fence = FENCE.exec(text)?.groups?.fence ?? '';
+      code = fence !== '';
+      empty ||= Boolean(start.containers.at(-1)) && BLANK.test(text);
+      const under: boolean = paragraph && start.containers.length === 0;
+      html = code ? undefined : htmlEnd(text, under && same);
+      // The tags GitHub adds for Markdown end an open tag, but maybe not a quoted value.
+      const added = !same || start.containers.length > 0 || (!html && !BLANK.test(text));
+      if (added && place !== 'unsure') place = place === '"' || place === "'" ? 'unsure' : 'text';
+      paragraph =
+        !BLANK.test(text) &&
+        !code &&
+        !html &&
+        !HEADING.test(text) &&
+        !RULE.test(text) &&
+        !(below && UNDERLINE.test(text)) &&
+        (under || !/^ {4}/.test(text));
+      // A paragraph goes on without the marks of its quotes and list items.
+      if (!(under && paragraph)) containers = [...containers.slice(0, depth), ...start.containers];
     }
-    line = withoutComments(line);
-    // Only a comment that starts a line, after any quote or list mark, hides the lines after it.
-    comment = /^ {0,3}<!--/.test(unquote(line).text.slice(indent));
-    if (comment) continue;
-    const heading = /^##? +(.*?)\s*$/.exec(line);
+    if (comment) {
+      // Outside a block of HTML, only `-->` counts.
+      const end = line.indexOf('-->');
+      const next = html ? afterComment(line) : end < 0 ? -1 : end + 3;
+      if (next >= 0) ({ shown: line, open: comment, place } = readHtml(line.slice(next), place));
+      else line = '';
+    } else if (code) {
+      line = '';
+    } else {
+      const before = line.slice(0, line.length - text.length);
+      let shown: string;
+      if (html) ({ shown, open: comment, place } = readHtml(text, place));
+      else shown = withoutComments(text);
+      line = before + shown;
+    }
+    const heading = html ? null : /^##? +(.*?)\s*$/.exec(line);
     if (heading) inside = heading[1] === 'Commands run';
     else if (inside) lines.push(line);
+    // The rest of the line that ends a block of HTML is HTML too.
+    if (typeof html === 'string' ? text.includes(html) : html?.test(text)) html = undefined;
   }
   return lines;
 }
 
 /**
- * What is wrong with the description's verdicts; empty when they pass. `changed` is every changed
- * file; `sensitive` those that need a security review, safe to print.
+ * What is wrong with the description's verdicts; empty when they pass.
+ * `changed` is every changed file; `sensitive` those that need a security review, safe to print.
  */
 export function verdictProblems(body: string, changed: string[], sensitive: string[]): string[] {
   const lines = commandsRun(body);
   const problems: string[] = [];
-  // The verdict on the one `- ` line that starts with `name`, or '' if it still has a placeholder.
-  // A problem if there is none, or if more than one line has the name anywhere, in any Markdown or
-  // case: the lines may contradict.
+  /**
+   * The verdict on the one `- ` line that starts with `name`, or "" if it still has a placeholder.
+   * A problem if there is none, or if more than one line has the name anywhere, in any Markdown or
+   * case: the lines may contradict.
+   */
   const verdict = (name: string): string | undefined => {
     const start = `- ${name}`;
-    const tokens = name.match(/\w+|[^\w\s]/g) ?? [];
-    const named = new RegExp(tokens.map((token) => token.replace(/\W/, '\\$&')).join(GAP), 'i');
+    const signs = (name.match(/\S/g) ?? []).map((sign) => sign.replace(/\W/, '\\$&'));
+    const named = new RegExp(signs.join(GAP), 'i');
     const found = lines.filter((line) => named.test(line));
     if (found.length === 1 && found[0]?.startsWith(start)) {
       const said = found[0].slice(start.length).trim();

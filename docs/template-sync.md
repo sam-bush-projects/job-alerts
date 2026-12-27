@@ -96,6 +96,9 @@ Since: 2026-12-13
 | #116        | adapted | #207 | `evidence-based-recommendations` slice 2. `Basis:` ends each numbered finding.    |
 | #117        | adapted | #211 | `evidence-based-recommendations` slice 3. No column totals here: add them up.     |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
+| #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |
+| #130        | adapted | #222 | Follow-up to #120. TypeScript; `--!>` also ends a comment in HTML (CodeQL).       |
+| #131        | skipped |      | Template-only: `harness-eval` measures the template, and its spec says so.        |

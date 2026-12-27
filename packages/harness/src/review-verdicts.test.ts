@@ -274,6 +274,7 @@ const section = (...lines: string[]) =>
 const body = (reviewer = 'pass, round 1 of 2', security = 'not needed') =>
   section(REVIEWER + reviewer, SECURITY + security);
 const both = [REVIEWER + 'pass', SECURITY + 'pass'];
+const BLOCKED = `${REVIEWER}blocked MARKER`;
 const REV = /reviewer/i;
 const SEC = /security review/i;
 
@@ -353,6 +354,69 @@ describe('review-verdicts', () => {
       section('> <!--', ...both.map((line) => `> ${line}`)),
       [REV, SEC],
     ],
+    ['lines after an unclosed quoted <!--', section('> <!--', ...both), [REV, SEC]],
+    ['lines after a quoted <!-- in a list item', section('- > <!--', ...both), [REV, SEC]],
+    ['lines after 2. <!-- that starts a list', section('x', '', '2. <!--', ...both), [REV, SEC]],
+    ['lines after 2. <!-- in a list', section('1. x', '2. <!--', ...both), [REV, SEC]],
+    ['lines after 2. <!-- under a rule', section('---', '2. <!--', ...both), [REV, SEC]],
+    ['lines after 1. <!-- under a paragraph', section('x', '1. <!--', ...both), [REV, SEC]],
+    ['lines after <!-- on a nested bullet', section('- x', '    - <!--', ...both), [REV, SEC]],
+    ['lines after a bullet, four spaces, <!--', section('-    <!--', ...both), [REV, SEC]],
+    [
+      'lines in a code block after a blank line in <div>',
+      section('<div>', '', '```', ...both),
+      [REV, SEC],
+    ],
+    [
+      'lines in a code block after <pre> ends',
+      section('<pre>', '</pre>', '```', ...both),
+      [REV, SEC],
+    ],
+    [
+      'lines in a code block after <b> in a paragraph',
+      section('', 'x', '<b>', '```', ...both),
+      [REV, SEC],
+    ],
+    [
+      'lines after an unclosed <!-- in <details>',
+      section('<details>', '<!--', '', ...both),
+      [REV, SEC],
+    ],
+    [
+      'lines in a comment in <div align>',
+      section('<div align="center">', '<!--', ...both, '-->', '</div>'),
+      [REV, SEC],
+    ],
+    [
+      'lines in a comment after an apostrophe in <details>',
+      section('<details>', "<summary>Sam's</summary>", '<!--', ...both, '-->'),
+      [REV, SEC],
+    ],
+    [
+      'lines in a comment after a tag with odd quotes',
+      section('<div a=b" c\'>', '<!--', ...both, '-->'),
+      [REV, SEC],
+    ],
+    ['lines after a > in a comment in <div>', section('<div>', '<!-- >', ...both), [REV, SEC]],
+    ['lines in <!X', section('<!X', '', ...both), [REV, SEC]],
+    ['lines in a tag that stays open', section('<div', ...both), [REV, SEC]],
+    ["lines after an empty bullet's <!--", section('-', '  <!--', ...both), [REV, SEC]],
+    ["lines after a nine-digit mark's <!--", section('123456789. <!--', ...both), [REV, SEC]],
+    [
+      "the template's choices, uncommented",
+      body('pass, or not run: <reason>', 'pass, not needed, or accepted by <name>: <finding>'),
+      [REV, SEC],
+    ],
+    [
+      'not needed with a placeholder left',
+      body('pass', 'not needed, or accepted by <name>: <finding>'),
+      [SEC],
+    ],
+    [
+      "open-pr's choices, unfilled",
+      body('"pass, round <n> of 2"', 'not needed, or accepted by NAME: FINDING'),
+      [REV, SEC],
+    ],
     ['lines outside Commands run', `## Risks\n\n${both.join('\n')}`, [REV, SEC]],
     ['blocked verdicts', body('blocked MARKER', 'blocked MARKER'), [REV, SEC]],
     ['passed and approve', body('passed', 'approve'), [REV, SEC]],
@@ -365,6 +429,7 @@ describe('review-verdicts', () => {
     ['not run with no reason', body('not run:'), [REV], docs],
     ['not run with the placeholder reason', body('not run: <reason>'), [REV], docs],
     ['not run with a reworded placeholder', body('not run: <why>'), [REV], docs],
+    ['not run with a quoted placeholder', body('not run: `<why>`'), [REV], docs],
     ['not run with code changed', notRun, [REV], ['docs/a.md', 'src/a.ts']],
     ['not run with Markdown outside docs/', notRun, [REV], ['README.md']],
     ['not run with a non-Markdown file in docs/', notRun, [REV], ['docs/a.json']],
@@ -384,9 +449,13 @@ describe('review-verdicts', () => {
   it.each<[string, string[]]>([
     ['with a space before the colon', ['- Security  review : MARKER']],
     ['with HTML tags', ['- <b>Security review</b>: MARKER']],
+    ['with bold inside its name', ['- Secur**ity** review: MARKER']],
+    ['with a tag inside its name', ['- Security re<b>view</b>: MARKER']],
+    ['with an escaped colon', ['- Security review\\: MARKER']],
+    ['after a < that starts no tag', ['- <Security review: 2 MARKER>']],
     ['with its name struck through', ['- ~~Security review~~: MARKER']],
     ['struck through as a whole', ['- ~~Security review: MARKER~~']],
-    ['after a comment indented like code', ['x', '', '    <!--', '- Security review: MARKER']],
+    ['after a comment indented like code', ['', 'x', '', '    <!--', '- Security review: MARKER']],
     ['after a code block on a list item', ['- ```sh', '  x', '  ```', '- Security review: MARKER']],
     ['after an unclosed code block on a list item', ['- ```', '  x', '- Security review: MARKER']],
     [
@@ -416,6 +485,69 @@ describe('review-verdicts', () => {
     ['between comment marks in inline code', ['`<!--`', '- Security review: MARKER', '`-->`']],
   ])('AC-6: a second line %s counts too', (_name, lines) => {
     expectProblems(check(section(...both, ...lines)), SEC);
+  });
+
+  it.each<[string, string[]]>([
+    ['2. <!-- under a paragraph', ['', 'x', '2. <!--']],
+    ["2. <!-- under a list item's paragraph", ['- x', '  2. <!--']],
+    ['a bullet indented like code with <!--', ['', 'x', '', '    - <!--']],
+    ['a bullet, five spaces and <!--', ['-     <!--']],
+    ['a ten-digit mark and <!--', ['', '1234567890. <!--']],
+    ['a list item that ends a comment, then a fence', ['- <!--', '- <!-- a -->', '  ```']],
+    ["a quote's code block in a list item", ['- > ```', '  > x']],
+    ['an indented fence after a quote that ends a list', ['- x', '> y', '', '  ```', '  ```']],
+    ['an unclosed fence under an empty bullet', ['-', '  ```']],
+    ['2. and a fence under a paragraph', ['', 'x', '2. ```']],
+    ['an empty bullet, a blank line and an indented <!--', ['-', '', '    <!--']],
+    ['an empty bullet, a blank line and an indented fence', ['-', '', '  ```', '```']],
+    ['a quoted empty bullet, a blank line and <!--', ['> -', '>', '>     <!--']],
+    ['a fence right under <div>', ['<div>', '```']],
+    ['a fence right under </DIV>', ['</DIV>', '```']],
+    ['a fence in <details> with a summary', ['<details><summary>x</summary>', '```']],
+    ['a fence after a blank line in <pre>', ['<pre>', '', '```']],
+    ['a fence after a blank line in <?', ['<? >', '', '```']],
+    ['a fence after a blank line in <![CDATA[', ['<![CDATA[ >', '', '```']],
+    ['a fence right under another tag on its own line', ['', '<a href="x" id=y>', '```']],
+    ['a fence right under a tag that ends a quote', ['> x', '<b>', '```']],
+    ['an inline <!-- under <search> in a paragraph', ['', 'x', '<search>', 'x <!--']],
+    ['an empty bullet, a line of spaces and a fence', ['-', '  ', '  ```']],
+    ['an empty 1., a line of spaces and a fence', ['1.', '   ', '   ```']],
+    ['an empty bullet, two lines of spaces and a fence', ['-', '  ', '  ', '  ```']],
+    ['a bullet with a no-break space and a fence', ['- \u00a0', '', '  ```', '```', '```']],
+    ["<!-- in a tag's title", ['<div title="<!--">', '</div>', '']],
+    ['<!-- in a title with a >', ['<div title="> <!--">', '</div>', '']],
+    ['<!-- in a tag that spans lines', ['<div', 'title="<!--">', '</div>', '']],
+    ['<!-- in a title, closed later on the line', ['<div title="<!--">', '', 'x -->', '']],
+    ['<!-- in a tag after a comment', ['<!--', '--> <i title="<!--">', '']],
+    ['<!-- in a tag that follows a comment', ['<div>', '<!--', '--> <i', 'title="<!--">', '']],
+    ['a fence after a blank line in <![cdata[', ['<![cdata[ >', '', '```']],
+    ['<!-- in a tag that spans a blank line', ['<div', '', '<!-- >']],
+    ['<!-- in a title that spans a blank line', ['<div title="', '', '<p> <!-- ">', '']],
+    ['<!-- in a tag after an odd quote', ['<div a=b" > <i t="> <!--">', '']],
+    ["<!-- in an end tag's title", ['</div title="<!--">', '']],
+    ['a tag left open in a list item, then <!-- in a tag', ['- <!X', '> <i t="> <!--">', '']],
+    // GitHub may hide this one. It counts on purpose: once a title stays open, nothing is hidden.
+    ['a title left open before a list', ['<div title="', '2. x', '</div>', '']],
+    ['a tag that GitHub shows as text', ['<title x']],
+    ['a comment that ends at --!>', ['<!-- a --!>']],
+    ['a comment that ends at --!> on a later line', ['<div>', '<!--', 'a --!>']],
+    ['<!-- in <? ?>', ['<? <!-- ?>', '']],
+    ['<div and a no-break space', ['', '<div\u00a0>', 'x <!--']],
+    ['<!x in lower case', ['', '<!x', 'x <!--']],
+    ['text like a heading right under <details>', ['<details>', '## Risks']],
+    ["a fence under a list item's unindented line", ['- x', 'y', '  ```', 'z']],
+  ])('AC-6: a second line after %s counts too', (_name, lines) => {
+    expectProblems(check(section(...both, ...lines, BLOCKED)), REV);
+  });
+
+  it.each<[string, string[]]>([
+    ['in <div align>', ['<div align="center">', '<!--', BLOCKED, '-->', '</div>']],
+    ['that starts with <!--!>', ['<!--!>', BLOCKED, '-->']],
+    ['in a quote', ['> <!--', BLOCKED, '-->']],
+    ['in a quote in a list item', ['- > <!--', BLOCKED, '-->']],
+  ])('AC-6: a line repeated in a comment %s does not count', (_name, lines) => {
+    const res = check(section(...both, '', ...lines));
+    expect(res.status, res.stdout + res.stderr).toBe(0);
   });
 
   it.each<[string, string | undefined, string[], RegExp]>([
