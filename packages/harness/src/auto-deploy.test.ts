@@ -22,18 +22,24 @@ const images = deployments.map((d) => repoOf(d.spec.template.spec.containers[0]!
 const WORKER = 'ghcr.io/sam-bush-projects/job-alerts-worker';
 const SECRET = 'SECRET-LOG someone@example.com';
 const LOG_COMMAND = /kubectl [^\n]*logs job\/job-alerts-migrate/;
-/** The one call that waits for the migration. Slice 6 replaces it with polling. */
+/** The call that polls the migration Job, until it reports that it completed or failed. */
 const migrationWait = {
-  label: 'wait',
-  args: [/--for[= ]condition=complete/, /job-alerts-migrate/, /--timeout[= ]270s/],
+  label: 'poll',
+  args: [
+    /job-alerts-migrate/,
+    /jsonpath=\{\.status\.conditions\[\?\(@\.status=="True"\)\]\.type\}/,
+  ],
 };
 const reads = [...names.map((n) => `image:${n}`), 'last-job'];
 const rollouts = names.map((n) => `rollout:${n}`);
 const changing = ['delete', 'create', migrationWait.label, 'apply', ...rollouts, 'healthz'];
 
-// kubectl, curl and sleep: each call records a label for what it does, its argv and its stdin.
+// kubectl, curl, sleep and date: each call but date records a label for what it does, the time, its argv
+// and its stdin. Time passes only in `sleep` and in SLOW calls, which give up at their own time limit.
 const STAND_IN = String.raw`#!/usr/bin/env bash
 cmd=${'${0##*/}'} argv=("$@") words=() dir= stdin= label=unexpected
+now=$(< "$STATE/clock")
+[[ $cmd == date && $* == +%s ]] && { echo "$now"; exit 0; }
 if [[ $cmd == kubectl ]]; then
   while (($#)); do
     case $1 in
@@ -59,15 +65,23 @@ if [[ $cmd == kubectl ]]; then
     create* | wait* | apply* | logs*) label=${'${words[0]}'} ;;
   esac
 else
-  label=$cmd
+  [[ $cmd == sleep ]] && label=sleep
   [[ $cmd == curl ]] && label=healthz
 fi
-{ printf '%s\037' "$label" "$cmd" "${'${argv[@]}'}"; printf '\035'; [[ $stdin ]] && cat; printf '\036'; } >> "$STATE/calls"
+[[ $label == last-job && "${'${argv[*]}'}" == *'@.status=="True"'* ]] && label=poll
+{ printf '%s\037' "$label" "$now" "$cmd" "${'${argv[@]}'}"; printf '\035'; [[ $stdin ]] && cat; printf '\036'; } >> "$STATE/calls"
 failed=
 if [[ $label == "$FAIL" ]]; then
   printf x >> "$STATE/failed"
   (($(wc -c < "$STATE/failed") <= FAIL_TIMES)) && failed=1
 fi
+took=0 limit= late=
+for entry in $SLOW; do [[ ${'${entry%=*}'} == "$label" ]] && took=${'${entry##*=}'}; done
+[[ " ${'${argv[*]}'} " =~ \ (--timeout|--max-time|-m)[=\ ]([0-9]+) ]] && limit=${'${BASH_REMATCH[2]}'}
+[[ $limit ]] && ((took > limit)) && took=$limit late=1 failed=1
+[[ $cmd == sleep ]] && took=${'${1%s}'}
+echo $((now + took)) > "$STATE/clock"
+[[ $cmd == curl && $late ]] && exit 28
 if [[ $cmd == curl ]]; then
   code=200
   [[ $failed ]] && code=503
@@ -83,6 +97,9 @@ case $label in
     if [[ -f $STATE/$label ]]; then cat "$STATE/$label"; elif [[ ! $ignore ]]; then exit 1; fi ;;
   last-job) [[ -f $STATE/job-failed ]] && printf True ;;
   delete) [[ $ignore ]] || exit 1 ;;
+  create) echo "$now" > "$STATE/created" ;;
+  poll) ((now - $(< "$STATE/created") >= JOB_AFTER)) && printf '%s' "$JOB_TYPES" ;;
+  pods) echo POD-STATUS ;;
   apply)
     cp "$dir/kustomization.yaml" "$STATE/overlay.yaml" && (cd "$dir" && pwd -P) > "$STATE/overlay-dir" ;;
   logs) echo '${SECRET}' ;;
@@ -104,7 +121,7 @@ beforeAll(() => {
   const rev = (ref: string) => git('rev-parse', ref).trim();
   Object.assign(sha, { head: rev('HEAD'), older: rev('HEAD^'), newer: rev('main') });
   bin = temp();
-  for (const name of ['kubectl', 'curl', 'sleep']) {
+  for (const name of ['kubectl', 'curl', 'sleep', 'date']) {
     fs.writeFileSync(join(bin, name), STAND_IN, { mode: 0o755 });
   }
 });
@@ -117,10 +134,17 @@ type Options = {
   failTimes?: number;
   jobFailed?: boolean;
   dirty?: string[];
+  /** Seconds that a call takes, by its label. */
+  slow?: Record<string, number>;
+  /** What the new migration Job reports, this many seconds after it is created. */
+  jobAfter?: number;
+  jobTypes?: string;
 };
 
 /** Copies the repo, runs deploy.sh from another directory and returns what it did. */
-function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }: Options = {}) {
+function deploy(options: Options = {}) {
+  const { tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [], slow = {} } = options;
+  const { jobAfter = 0, jobTypes = 'SuccessCriteriaMet Complete' } = options;
   const root = fs.realpathSync(temp());
   const state = temp();
   fs.cpSync(template, root, { recursive: true });
@@ -130,6 +154,7 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
     if (tag) fs.writeFileSync(join(state, `image:${name}`), `${images[i]}:${tag}`);
   });
   if (jobFailed) fs.writeFileSync(join(state, 'job-failed'), '');
+  fs.writeFileSync(join(state, 'clock'), '1000000');
   const tree = () => [
     spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: root, env }).stdout.toString(),
     ...fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => !/^\.git/.test(f)),
@@ -146,6 +171,11 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
       STATE: state,
       FAIL: fail,
       FAIL_TIMES: String(failTimes),
+      SLOW: Object.entries(slow)
+        .map((entry) => entry.join('='))
+        .join(' '),
+      JOB_AFTER: String(jobAfter),
+      JOB_TYPES: jobTypes,
     },
   });
   const output = res.stdout + res.stderr;
@@ -156,8 +186,8 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
     .filter(Boolean)
     .map((record) => {
       const [head = '', stdin = ''] = record.split('\x1d');
-      const [label = '', cmd = '', ...args] = head.split('\x1f').slice(0, -1);
-      return { label, cmd, args, stdin };
+      const [label = '', at = '', cmd = '', ...args] = head.split('\x1f').slice(0, -1);
+      return { label, at: Number(at), cmd, args, stdin };
     });
   const labels = calls.map((c) => c.label);
   const overlayDir = file('overlay-dir').trim();
@@ -176,7 +206,19 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
   const changes = labels.filter((label) => changing.includes(label));
   const call = (label: string) => calls.find((c) => c.label === label)!;
   const overlay = file('overlay.yaml');
-  return { status: res.status, output, calls, labels, changes, call, root, overlay, overlayDir };
+  const end = Number(file('clock'));
+  return {
+    status: res.status,
+    output,
+    calls,
+    labels,
+    changes,
+    call,
+    end,
+    root,
+    overlay,
+    overlayDir,
+  };
 }
 
 type Obj = {
@@ -690,6 +732,69 @@ describe('auto-deploy', { timeout: 30_000 }, () => {
     }
   });
 
+  it.each([0, 7, 101])('AC-4: a migration that fails after %i s is seen within 5 s', (after) => {
+    const run = deploy({ jobAfter: after, jobTypes: 'FailureTarget Failed' });
+    expect(run.status, run.output).toBe(1);
+    expect(run.changes).not.toContain('apply');
+    expect(run.output).toContain('POD-STATUS');
+    expect(run.output).toMatch(LOG_COMMAND);
+    expect(run.call('pods').at - run.call('create').at).toBeLessThanOrEqual(after + 5);
+  });
+
+  it('AC-4: a migration may take 260 s, and one that never completes stops at 270 s', () => {
+    const slow = deploy({ jobAfter: 260, jobTypes: 'Complete' });
+    expect(slow.status, slow.output).toBe(0);
+    const run = deploy({ jobAfter: 99_999 });
+    expect(run.status, run.output).toBe(1);
+    expect(run.changes).not.toContain('apply');
+    expect(run.output).toContain('POD-STATUS');
+    expect(run.output).toMatch(LOG_COMMAND);
+    expect(run.output, 'the pod and its log are deleted soon').toMatch(/delet/i);
+    const waited = run.end - run.call('create').at;
+    expect(waited).toBeGreaterThanOrEqual(265);
+    expect(waited).toBeLessThanOrEqual(270);
+  });
+
+  it('AC-4: an old Job that is not gone after 60 s stops the deploy', () => {
+    const run = deploy({ slow: { delete: 999 } });
+    expect(run.status, run.output).toBe(1);
+    expect(run.changes).toEqual(['delete']);
+    expect(run.output).toContain('POD-STATUS');
+    expect(run.output).toMatch(LOG_COMMAND);
+  });
+
+  it.each([
+    [{ api: 100, web: 100, worker: 99 }, null],
+    [{ api: 101, web: 101, worker: 101 }, /^deploy: the rollout of worker did not finish/m],
+    [{ api: 150, web: 150, worker: 1 }, /^deploy: no time left for the rollout of worker/m],
+  ])('AC-4: rollouts that take %j s share 300 s (message %s)', (seconds, message) => {
+    const slow = Object.entries(seconds).map(([app, s]) => [`rollout:job-alerts-${app}`, s]);
+    const run = deploy({ slow: Object.fromEntries(slow) });
+    expect(run.status, run.output).toBe(message ? 1 : 0);
+    const calls = run.calls.filter((c) => c.label.startsWith('rollout:'));
+    for (const { at, args } of calls) {
+      const limit = Number(/--timeout[= ](\d+)s/.exec(args.join(' '))?.[1]);
+      expect(limit, 'kubectl reads 0s as no limit').toBeGreaterThan(0);
+      expect(limit).toBeLessThanOrEqual(300 - (at - calls[0]!.at));
+    }
+    if (!message) return;
+    expect(run.labels).not.toContain('healthz');
+    expect(run.output).toMatch(message);
+  });
+
+  it('AC-4: a /healthz that hangs stops the deploy after 60 s in total', () => {
+    const run = deploy({ slow: { healthz: 999 } });
+    expect(run.status, run.output).toBe(1);
+    expect(run.output).toContain('/healthz');
+    const waited = run.end - run.call('healthz').at;
+    expect(waited).toBeGreaterThanOrEqual(50);
+    expect(waited).toBeLessThanOrEqual(60);
+  });
+
+  it('AC-4: Kubernetes ends the migration Job after 300 seconds', () => {
+    expect(docs('jobs/migrate.yaml')[0]).toMatchObject({ spec: { activeDeadlineSeconds: 300 } });
+  });
+
   it.each([...NOT_COUNTED, ...DEV_ONLY])('AC-6: a change to %s is nothing to deploy', (file) => {
     expect(since([file])).toBe(false);
   });
@@ -820,5 +925,25 @@ describe('auto-deploy', { timeout: 30_000 }, () => {
     const condition = String(job.if).replace(/^\s*\$\{\{(.*)\}\}\s*$/s, '$1');
     const context = { ...pushes[0]!, needs: { changed: { outputs: { needed: value } } } };
     expect(Boolean(evaluate(condition, context))).toBe(runs);
+  });
+
+  it('AC-8: the runbook breaks the worker rollout on purpose and undoes it', () => {
+    const section = fs
+      .readFileSync(join(REPO_ROOT, 'deploy/k8s/README.md'), 'utf8')
+      .replace(/\\\n\s*/g, '')
+      .split('\n## ')
+      .find((part) => part.includes('set image'));
+    expect(section, 'a section that sets the worker image').toBeDefined();
+    const steps = [
+      /set image deploy(ment)?\/job-alerts-worker worker=\S*job-alerts-worker:\S+/,
+      /rollout status deploy(ment)?\/job-alerts-worker/,
+      /rollout undo deploy(ment)?\/job-alerts-worker/,
+    ].map((step) => section!.search(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(section).toMatch(/get pods/);
+    expect(section).toContain('https://jobs.samuelbush.me/healthz');
+    const setup = fs.readFileSync(join(REPO_ROOT, 'docs/setup.md'), 'utf8');
+    expect(setup).toMatch(/^\| *`auto-deploy` *\| *AC-8 *\|/m);
   });
 });
