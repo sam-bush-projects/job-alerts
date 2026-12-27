@@ -87,8 +87,9 @@ Parser fix, 2026-12-27 (ai-bootstrap #130, which includes #120): `packages/harne
 
 - A comment that outlives its HTML block, quote or list item ends at any later `-->`, but GitHub keeps it open. Verdict lines after it count although nobody sees them.
 - A tag left open across a blank line, then a fence or heading, can hide a second line.
+- After a quoted value that stays open (`<div title="`, a blank line), review lines count although GitHub may hide them. This is on purpose: hiding them could miss a second line.
 - An underlined heading does not end the Commands run section.
-- A second line whose name holds a link or an HTML entity does not count.
+- A second line whose name holds a link, an HTML entity or a `<1>` that is no tag does not count.
 
 Lessons:
 

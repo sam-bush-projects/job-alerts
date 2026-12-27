@@ -526,6 +526,7 @@ describe('review-verdicts', () => {
     ['<!-- in a tag after an odd quote', ['<div a=b" > <i t="> <!--">', '']],
     ["<!-- in an end tag's title", ['</div title="<!--">', '']],
     ['a tag left open in a list item, then <!-- in a tag', ['- <!X', '> <i t="> <!--">', '']],
+    // GitHub may hide this one. It counts on purpose: once a title stays open, nothing is hidden.
     ['a title left open before a list', ['<div title="', '2. x', '</div>', '']],
     ['a tag that GitHub shows as text', ['<title x']],
     ['<!-- in <? ?>', ['<? <!-- ?>', '']],
