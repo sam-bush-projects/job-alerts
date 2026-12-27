@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 ---
@@ -40,7 +40,7 @@ packages: [harness]
 | `codeql`                             | CodeQL default setup is `configured`.                                                                                                                                                                                      |
 | `labels`                             | `migration-reviewed`, `template-sync`, `conflict-autofix-failed` and `no-conflict-autofix` exist.                                                                                                                          |
 | `workflows`                          | Every file in `.github/workflows/` is an `active` workflow on GitHub. GitHub turns off scheduled workflows in quiet public repositories.                                                                                   |
-| `production`                         | The `production` environment exists, has at least one required reviewer, and limits which branches may deploy.                                                                                                             |
+| `production`                         | The `production` environment exists, has at least one required reviewer, and limits which branches may deploy by name ("Selected branches and tags").                                                                      |
 | `secrets`                            | `production` has every secret that `images.yml` reads, and the repository has every secret that the other workflows read, `GITHUB_TOKEN` aside. The names come from the workflow files. Only names are read, never values. |
 
 - `ok <name>`: it matches. `fail <name>: <what differs>`: it doesn't.
@@ -91,6 +91,7 @@ Sam approved the spec with every default on 2026-12-26.
 
 - **AC-9, 2026-12-26, first run: superseded by the correction below.** After slice 2 merged (#186), Sam ran `pnpm setup:check` locally, where `gh` is signed in. It printed `ok` for all nine checks, `production` and `secrets` included, and `setup-check: 9 ok, 0 fail, 0 skip, 16 info`, which means exit 0. With no `fail` line, the ledger's `production` and `KUBECONFIG` rows were out of date, and are corrected with this record.
 - **Correction, 2026-12-26:** that `ok production` was wrong. The branch policies call of the row "`production` deployments limited to `main`" gave Sam HTTP 404, so the environment is set to "Protected branches only". GitHub's docs say that [every branch can then deploy](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) if no branch has a branch protection rule. This repo protects `main` with a ruleset, and the docs don't say that one counts. The check now fails on that setting, as AC-6 asks. AC-9 runs again once `production` is limited to `main` by name.
+- **AC-9, 2026-12-26, second run: passed.** Sam set `production` to "Selected branches and tags" with only `main`, seen on its settings page. After the fix merged (#209), Sam pulled `main` and ran `pnpm setup:check` where `gh` is signed in. It printed `ok` for all nine checks and `setup-check: 9 ok, 0 fail, 0 skip, 13 info`, which means exit 0.
 
 ## Dependencies
 
