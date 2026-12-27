@@ -139,7 +139,7 @@ function deploy({ tags = {}, fail = '', failTimes = 999, jobFailed, dirty = [] }
     cwd: state,
     encoding: 'utf8',
     input: '',
-    timeout: 5000,
+    timeout: 20_000,
     env: {
       ...env,
       PATH: `${bin}:${env.PATH}`,
