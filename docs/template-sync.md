@@ -100,5 +100,5 @@ Since: 2026-12-13
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |
-| #130        | adapted | #222 | Follow-up to #120. Same parser in TypeScript; own handoff note.                   |
+| #130        | adapted | #222 | Follow-up to #120. TypeScript; `--!>` also ends a comment in HTML (CodeQL).       |
 | #131        | skipped |      | Template-only: `harness-eval` measures the template, and its spec says so.        |

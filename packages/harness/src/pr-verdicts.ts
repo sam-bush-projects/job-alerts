@@ -41,12 +41,13 @@ const TAG_NAMES =
 // Only spaces: tabs are expanded, and Markdown reads a no-break space as text.
 const BLANK = /^ *$/;
 /** What starts a block of HTML, and what is on its last line. Markdown is not read inside one. */
-const HTML_BLOCKS: [start: RegExp, end: RegExp][] = [
-  [/^ {0,3}<(?:script|pre|style|textarea)(?:[ \v\f>]|$)/i, /<\/(?:script|pre|style|textarea)>/i],
-  [/^ {0,3}<!--/, /-->/],
-  [/^ {0,3}<\?/, /\?>/],
-  [/^ {0,3}<![A-Z]/, />/],
-  [/^ {0,3}<!\[CDATA\[/i, /\]\]>/],
+const HTML_BLOCKS: [start: RegExp, end: RegExp | string][] = [
+  [/^ {0,3}<(?:script|pre|style|textarea)(?:[ \t\v\f>]|$)/i, /<\/(?:script|pre|style|textarea)>/i],
+  // Markdown ends the block only at `-->`, though HTML ends the comment at `--!>` too.
+  [/^ {0,3}<!--/, '-->'],
+  [/^ {0,3}<\?/, '?>'],
+  [/^ {0,3}<![A-Z]/, '>'],
+  [/^ {0,3}<!\[CDATA\[/i, ']]>'],
   [new RegExp(`^ {0,3}</?(?:${TAG_NAMES})(?:[ \\v\\f]|/?>|$)`, 'i'), BLANK],
 ];
 // Any other tag alone on its line starts one too, up to a blank line, but not in a paragraph.
@@ -134,7 +135,19 @@ function placeAfter(place: Place, char: string): Place {
 
 // The tags that GitHub shows as text.
 const TAG_AS_TEXT =
-  /^<\/?(?:iframe|noembed|noframes|plaintext|script|style|textarea|title|xmp)(?:[ \v\f>]|\/>|$)/i;
+  /^<\/?(?:iframe|noembed|noframes|plaintext|script|style|textarea|title|xmp)(?:[ \t\v\f>]|\/>|$)/i;
+
+/**
+ * Where the text goes on after the HTML comment that starts at `start`, or that is already open if
+ * `start` is undefined; -1 if it does not end. HTML ends a comment at `--!>` too.
+ */
+function afterComment(text: string, start?: number): number {
+  // From the first `-`: `<!-->` is a whole comment, but `<!--!>` is not.
+  const end = text.indexOf('-->', start === undefined ? 0 : start + 2);
+  const bang = text.indexOf('--!>', start === undefined ? 0 : start + 4);
+  if (bang >= 0 && (end < 0 || bang < end)) return bang + 4;
+  return end < 0 ? -1 : end + 3;
+}
 
 /**
  * The text a line of HTML shows, without tags and comments, whether its last comment is still open,
@@ -147,10 +160,9 @@ function readHtml(text: string, place: Place): { shown: string; open: boolean; p
     const char = text.charAt(i);
     const start = place === 'text' && char === '<' ? text.slice(i, i + 13) : '';
     if (start.startsWith('<!--')) {
-      // From the first `-`: `<!-->` is a whole comment.
-      const end = text.indexOf('-->', i + 2);
-      if (end < 0) return { shown, open: true, place };
-      i = end + 2;
+      const next = afterComment(text, i);
+      if (next < 0) return { shown, open: true, place };
+      i = next - 1;
       continue;
     }
     if (place !== 'text') place = placeAfter(place, char);
@@ -211,7 +223,7 @@ function listItem(text: string, paragraph: boolean): number | undefined {
  * What ends the block of HTML that starts here; undefined if none starts.
  * `paragraph`: whether the text comes right under a paragraph.
  */
-function htmlEnd(text: string, paragraph: boolean): RegExp | undefined {
+function htmlEnd(text: string, paragraph: boolean): RegExp | string | undefined {
   const end = HTML_BLOCKS.find(([start]) => start.test(text))?.[1];
   return end ?? (!paragraph && LONE_TAG.test(text) ? BLANK : undefined);
 }
@@ -239,7 +251,7 @@ function commandsRun(body: string): string[] {
   /** Whether GitHub hides the text up to the next `-->`. */
   let comment = false;
   /** What ends the open block of HTML, which also ends with its container. */
-  let html: RegExp | undefined;
+  let html: RegExp | string | undefined;
   /** Where the HTML so far leaves its reader: a tag can stay open past the end of the block. */
   let place = 'text' as Place;
   let containers: Containers = [];
@@ -287,8 +299,10 @@ function commandsRun(body: string): string[] {
       if (!(under && paragraph)) containers = [...containers.slice(0, depth), ...start.containers];
     }
     if (comment) {
+      // Outside a block of HTML, only `-->` counts.
       const end = line.indexOf('-->');
-      if (end >= 0) ({ shown: line, open: comment, place } = readHtml(line.slice(end + 3), place));
+      const next = html ? afterComment(line) : end < 0 ? -1 : end + 3;
+      if (next >= 0) ({ shown: line, open: comment, place } = readHtml(line.slice(next), place));
       else line = '';
     } else if (code) {
       line = '';
@@ -303,7 +317,7 @@ function commandsRun(body: string): string[] {
     if (heading) inside = heading[1] === 'Commands run';
     else if (inside) lines.push(line);
     // The rest of the line that ends a block of HTML is HTML too.
-    if (html?.test(text)) html = undefined;
+    if (typeof html === 'string' ? text.includes(html) : html?.test(text)) html = undefined;
   }
   return lines;
 }

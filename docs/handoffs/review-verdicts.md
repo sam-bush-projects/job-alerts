@@ -83,7 +83,7 @@ Start line: None. Every slice is merged, and AC-5, AC-10 and AC-13 are recorded 
 
 Parser fix, 2026-12-26 (ai-bootstrap #118, after #179): a comment that opens on a bullet or in a quote hides the lines after it, a struck-through second line counts, NAME and FINDING are placeholders only where the template puts them, and `<` never starts a name, finding or reason.
 
-Parser fix, 2026-12-27 (ai-bootstrap #130, which includes #120): `packages/harness/src/pr-verdicts.ts` now has the template's parser, in TypeScript with the same logic. It follows quotes, list items, HTML blocks and tags as GitHub does, which closes the two gaps that the 2026-12-26 fix left. Known gaps, in the template too, each needing unusual input:
+Parser fix, 2026-12-27 (ai-bootstrap #130, which includes #120): `packages/harness/src/pr-verdicts.ts` now has the template's parser, in TypeScript. One difference, after CodeQL alerts on this PR: inside a block of HTML, `--!>` ends a comment too, as in HTML; the template lists that as a known gap. It follows quotes, list items, HTML blocks and tags as GitHub does, which closes the two gaps that the 2026-12-26 fix left. Known gaps, in the template too, each needing unusual input:
 
 - A comment that outlives its HTML block, quote or list item ends at any later `-->`, but GitHub keeps it open. Verdict lines after it count although nobody sees them.
 - A tag left open across a blank line, then a fence or heading, can hide a second line.

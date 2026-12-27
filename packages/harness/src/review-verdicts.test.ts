@@ -529,6 +529,8 @@ describe('review-verdicts', () => {
     // GitHub may hide this one. It counts on purpose: once a title stays open, nothing is hidden.
     ['a title left open before a list', ['<div title="', '2. x', '</div>', '']],
     ['a tag that GitHub shows as text', ['<title x']],
+    ['a comment that ends at --!>', ['<!-- a --!>']],
+    ['a comment that ends at --!> on a later line', ['<div>', '<!--', 'a --!>']],
     ['<!-- in <? ?>', ['<? <!-- ?>', '']],
     ['<div and a no-break space', ['', '<div\u00a0>', 'x <!--']],
     ['<!x in lower case', ['', '<!x', 'x <!--']],
@@ -540,6 +542,7 @@ describe('review-verdicts', () => {
 
   it.each<[string, string[]]>([
     ['in <div align>', ['<div align="center">', '<!--', BLOCKED, '-->', '</div>']],
+    ['that starts with <!--!>', ['<!--!>', BLOCKED, '-->']],
     ['in a quote', ['> <!--', BLOCKED, '-->']],
     ['in a quote in a list item', ['- > <!--', BLOCKED, '-->']],
   ])('AC-6: a line repeated in a comment %s does not count', (_name, lines) => {
