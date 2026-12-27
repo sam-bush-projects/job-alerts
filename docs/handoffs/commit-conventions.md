@@ -36,11 +36,7 @@ States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Every slice is built. Start line: `Record commit-conventions AC-7`, in a new session from latest `main`, once slice 2 is on `main`.
-
-Read: the spec's Verification procedure (AC-7) and the `commit-conventions` row in `docs/setup.md`.
-
-Then: run the procedure, record it under Results, set the spec and its index row to `implemented`, remove the `docs/setup.md` row, and set slice 2's row to `merged`.
+None: every slice is built, and AC-7 passed on 2026-12-27 (see the spec's Results).
 
 Lessons:
 

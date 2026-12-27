@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 evidence-date: 2026-12-27
@@ -116,3 +116,8 @@ One slice per template PR, as `port-template` asks.
 ## Results
 
 Live-procedure results, recorded after merge.
+
+- **AC-7:** 2026-12-27 UTC, passed. Cloud thread, with scratch draft PR [#217](https://github.com/sam-bush-projects/job-alerts/pull/217). `gh pr` is refused there, so `gh api` opened the PR and changed its title.
+  - Titled `Try a bad title`, [the first run](https://github.com/sam-bush-projects/job-alerts/actions/runs/52069140415) was red. Its log has `commit-subject: no type, expected "<type>(<scope>): <summary>": "Try a bad title"` and exit code 1.
+  - The title changed to `chore: try a good title`, with no commit. [A second run](https://github.com/sam-bush-projects/job-alerts/actions/runs/52069190602) started by itself and passed.
+  - #217 was closed without merging.

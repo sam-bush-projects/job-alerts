@@ -85,7 +85,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`approval-rules`](approval-rules.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`auth-magic-link`](auth-magic-link.md) | MVP | api, worker, shared, db | implemented |
 | [`auto-deploy`](auto-deploy.md) | MVP | harness, db | approved (slice 4 of 6 done) |
-| [`commit-conventions`](commit-conventions.md) | Foundations | harness | approved (AC-7 pending after merge) |
+| [`commit-conventions`](commit-conventions.md) | Foundations | harness | implemented |
 | [`conflict-autofix`](conflict-autofix.md) | Foundations | harness | implemented |
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
