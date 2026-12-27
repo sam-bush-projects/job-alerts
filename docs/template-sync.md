@@ -102,3 +102,5 @@ Since: 2026-12-13
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |
 | #130        | adapted | #222 | Follow-up to #120. TypeScript; `--!>` also ends a comment in HTML (CodeQL).       |
 | #131        | skipped |      | Template-only: `harness-eval` measures the template, and its spec says so.        |
+| #132        | skipped |      | Template-only: `harness-eval` slice 1, and its spec says it isn't ported.         |
+| #133        | pending |      | Fix to `review-verdicts` slice 2. TypeScript; #222 already had part of it.        |
