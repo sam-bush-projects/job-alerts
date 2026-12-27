@@ -243,7 +243,7 @@ WSL2: if `which node` shows a path under `/mnt/c/`, Windows' Node is shadowing f
 ```bash
 gh repo clone sbush92/job-alerts
 cd job-alerts
-pnpm install                       # also installs the Git pre-commit hook
+pnpm install                       # also installs the Git hooks (pre-commit, commit-msg)
 cp .env.example .env               # local, non-secret defaults; never commit .env
 docker compose up -d --wait        # Postgres on host port 5433, Redis on 6379
 pnpm db:migrate                    # create the tables in the local database
