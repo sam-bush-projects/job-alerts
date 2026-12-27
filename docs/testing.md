@@ -36,7 +36,7 @@ Playwright builds the web app and serves it on port 3100, so a running `pnpm dev
 
 The root `vitest.config.ts` loads a network guard (`packages/test-utils/src/network-guard.ts`) before every unit and fixture test. Any `fetch`, HTTP request or TCP connection to a host other than `localhost` or `127.0.0.1` throws `NetworkAccessBlockedError`. If you hit it, mock the call (for example `vi.stubGlobal('fetch', …)`) or load a fixture. Don't work around the guard. Integration tests run without it, so they can reach local Docker services.
 
-Each package is its own Vitest project, found automatically under `apps/*` and `packages/*`. It inherits the root config. A file that needs a browser-like environment can opt in with a `// @vitest-environment jsdom` comment at the top.
+Each package is its own Vitest project, found automatically under `apps/*` and `packages/*`. It inherits the root config. Unit tests and their setup hooks get 30 seconds each there (`testTimeout`, `hookTimeout`), because many harness tests start `git`, `sh` or `node`, and the first start of a program on a CI runner can take longer than Vitest's defaults (5 s for a test, 10 s for a hook). Don't set a shorter limit on a test that starts a process, and give the process itself (`timeout` in `spawnSync`) at least 20 s. A file that needs a browser-like environment can opt in with a `// @vitest-environment jsdom` comment at the top.
 
 ## Guards and filters
 

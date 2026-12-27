@@ -96,6 +96,10 @@ Resolved with the product owner on 2026-12-06.
 3. **Integration tier reserved.** `*.int.test.ts` and `pnpm test:int` exist now. The first real integration test comes with Docker Compose in `monorepo-bootstrap`.
 4. **`packages/test-utils`** holds the shared test helpers. It is dev-only, and the loader uses Node `fs`, so it can't live in `packages/shared`.
 
+Added later:
+
+- 2026-12-27 (agent's port of template #127, listed under its PR's Risks): unit tests and their setup hooks get 30 s each, set once in the root `vitest.config.ts`, instead of Vitest's defaults (5 s and 10 s). Many harness tests start `git`, `sh` or `node`. In the template's CI, one such test took 8.6 s, although the same kind of start took about 0.1 s right after it. The criteria are unchanged, and the integration tier does not change.
+
 ## Dependencies
 
 - `fast-feedback`: `pnpm check` gains the fixture tests and the network guard. It must stay under 60 seconds.
