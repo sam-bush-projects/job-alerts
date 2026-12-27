@@ -27,21 +27,22 @@ Reviewed 2026-12-27 by the main session. The template's version is ai-bootstrap 
 
 ## Slices
 
-| #   | State       | Branch                         | PR  |
-| --- | ----------- | ------------------------------ | --- |
-| 1   | in review   | `claude/project-thread-yikue7` | 215 |
-| 2   | not started |                                |     |
+| #   | State     | Branch                         | PR  |
+| --- | --------- | ------------------------------ | --- |
+| 1   | merged    | `claude/project-thread-yikue7` | 215 |
+| 2   | in review | `claude/project-thread-3wbslz` |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/commit-conventions.md`, in a new session, once slice 1 is on `main`.
+Every slice is built. Start line: `Record commit-conventions AC-7`, in a new session from latest `main`, once slice 2 is on `main`.
 
-Read: this file, the spec, and `.github/workflows/review-verdicts.yml` with its tests.
+Read: the spec's Verification procedure (AC-7) and the `commit-conventions` row in `docs/setup.md`.
+
+Then: run the procedure, record it under Results, set the spec and its index row to `implemented`, remove the `docs/setup.md` row, and set slice 2's row to `merged`.
 
 Lessons:
 
 - Two harness tests need the Node major in `.nvmrc`. Cloud containers have 22 and 24: `npm i node@26` outside the repo gives one to put first on `PATH`.
-- `AGENTS.md` is at 17,996 of 18,000 bytes and 199 lines, so slice 2 adds nothing there without a cut.
-- Slice 2 sets slice 1's row to `merged` with its PR.
+- A test that reads a skill's section splits on `## `, as `cross-pr-conflicts.test.ts` does. `section()` from `specs.ts` stops at a `#` comment in a code block.

@@ -1,0 +1,32 @@
+# Red when a PR title is not `<type>(<scope>): <summary>`. Editing the title runs it again.
+# Not a required check: `pnpm pr:queue` refuses a red one, and a human can still merge.
+# Read-only token, no AI model. Spec: docs/specs/commit-conventions.md.
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    # Skips Dependabot PRs: it writes its own titles. Drafts and stacked PRs are checked.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # v7 or later: this repository uses SHA-256 object IDs.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # No install step: the script uses Node built-ins only.
+      # The title is untrusted text: it reaches the script only through env.
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node packages/harness/src/bin/commit-subject.ts --title "$PR_TITLE"

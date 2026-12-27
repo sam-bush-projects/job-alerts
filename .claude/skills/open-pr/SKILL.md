@@ -112,6 +112,8 @@ gh api repos/{owner}/{repo}/pulls/<n> --jq .body > <file>
 gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>
 ```
 
+A red `pr-title` check means the PR title is not `<type>(<scope>): <summary>`, or is over 100 characters. Fix it by editing the title, with no commit or draft: `gh pr edit <n> --title "<type>(<scope>): <summary>"`, or in a cloud thread, where `gh pr` is refused, `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -f title="<type>(<scope>): <summary>"`. The edit runs the check again.
+
 A PR labelled `conflict-autofix-failed` needs `main` merged by hand, as above. After the push, remove the label: `gh api -X DELETE repos/{owner}/{repo}/issues/<n>/labels/conflict-autofix-failed`.
 
 ## Never

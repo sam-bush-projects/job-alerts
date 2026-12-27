@@ -18,8 +18,9 @@ pnpm --filter @job-alerts/harness typecheck
 - `refactor-step.test.ts`: the `refactor-step` spec's AC-1 to AC-3, AC-7 and AC-9: the `refactorer` agent, its `docs/models.md` row and turn cap, its step in `implement-spec` and `AGENTS.md`, `refactor:check` in the skills, and the `Refactor:` line in `open-pr` and the PR template (AC-4 is a live procedure).
 - `refactor-check.ts`: `refactorCheck()`, run by `src/bin/refactor-check.ts` (`pnpm refactor:check`): did a refactor change a protected file, and `--undo` to put the files back. It snapshots with `snapshotTree()` from `.claude/hooks/review-record.ts`.
 - `refactor-check.test.ts`: the `refactor-step` spec's AC-5, AC-6 and AC-8, against temp git repos.
-- `commit-subject.ts`: `checkSubject` (the rule for commit subjects and PR titles) and `commitSubject()`, run by `src/bin/commit-subject.ts` (`--file <path>` or `--title <text>`) from `.husky/commit-msg`. Node built-ins only, no repo imports.
+- `commit-subject.ts`: `checkSubject` (the rule for commit subjects and PR titles) and `commitSubject()`, run by `src/bin/commit-subject.ts` (`--file <path>` or `--title <text>`) from `.husky/commit-msg` and, on the PR title, `.github/workflows/pr-title.yml`. Node built-ins only, no repo imports.
 - `commit-subject.test.ts`: the `commit-conventions` spec's AC-1 to AC-5, the hook run against a temp git repo.
+- `pr-title-workflow.test.ts`: the `commit-conventions` spec's AC-6: the `pr-title` workflow, its title step run with `bash`, and `open-pr`'s fix for a red one (AC-7 is a live procedure).
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
 - `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.
