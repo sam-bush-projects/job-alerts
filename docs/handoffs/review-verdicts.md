@@ -91,7 +91,8 @@ Parser fix, 2026-12-27 (ai-bootstrap #130, which includes #120): `packages/harne
 - A second line whose name holds a tag with a `>` in a quoted value, a link, an HTML entity or a `<1>` that is no tag does not count.
 - A `<!--` inside inline code or HTML that spans lines can hide a second line.
 - A backtick inside inline `<? ??>` or `<![CDATA[ ]]]>` (an extra `?` or `]` before the end), or after `--->` in a comment that really ends later, can hide a second line.
-- One 64,000-character line of unclosed `<?` or `<!--` takes one to two seconds to read.
+- After a comment that ends at `--!>`, a second comment on the line counts as text up to the next `-->`. This can only make the check fail, not pass.
+- One 64,000-character line of unclosed `<?` or `<!X ` takes about a second to read.
 
 Parser fix, 2026-12-27 (ai-bootstrap #133): the parser matches the template's again, in TypeScript. `--!>` ends a comment in ordinary text too. Verdict lines no longer pass after a comment that outlives its HTML block, quote or list item, or after a quoted value left open in a tag; they can still contradict one. A name counts with `<?x?>`, `<!X>` or CDATA inside it. An escaped `<!--`, or one in a tag's title, hides nothing.
 

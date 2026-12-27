@@ -105,4 +105,4 @@ Since: 2026-12-13
 | #132        | skipped |      | Template-only: `harness-eval` slice 1, and its spec says it isn't ported.         |
 | #133        | adapted | #223 | Fix to `review-verdicts` slice 2. TypeScript; #222 already had part of it.        |
 | #134        | skipped |      | Template-only: `harness-eval` slice 2, and its spec says it isn't ported.         |
-| #135        | pending |      | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
+| #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
