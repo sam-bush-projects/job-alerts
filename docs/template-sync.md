@@ -90,6 +90,8 @@ Since: 2026-12-13
 | #106        | skipped |      | Not needed: merges, cancelled runs and `\` were handled; no other bot commits.    |
 | #107        | skipped |      | Template-only record: the `retro-collect-accuracy` AC-5 result.                   |
 | #108        | adapted | #215 | `commit-conventions` slice 1. TypeScript, a husky hook, no retro change here.     |
+| #109        | adapted | #216 | `commit-conventions` slice 2. Not required, no `merge_group`, skips Dependabot.   |
+| #110        | skipped |      | Not needed: the `pr-title` check isn't required here.                             |
 | #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
 | #116        | adapted | #207 | `evidence-based-recommendations` slice 2. `Basis:` ends each numbered finding.    |
 | #117        | adapted | #211 | `evidence-based-recommendations` slice 3. No column totals here: add them up.     |

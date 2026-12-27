@@ -3,9 +3,9 @@ paths:
   - '.github/**'
   - 'docs/setup.md'
   - '.claude/skills/open-pr/SKILL.md'
-  - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree,conflict-autofix,review-verdicts,pr-verdicts,security-paths}.ts'
-  - 'packages/harness/src/bin/{pr-queue,pr-conflicts,conflict-autofix,review-verdicts}.ts'
-  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment,conflict-autofix,conflict-autofix-workflow,push-merge,review-verdicts}.test.ts'
+  - 'packages/harness/src/{pr-queue,pr-conflicts,merge-tree,conflict-autofix,review-verdicts,pr-verdicts,security-paths,commit-subject}.ts'
+  - 'packages/harness/src/bin/{pr-queue,pr-conflicts,conflict-autofix,review-verdicts,commit-subject}.ts'
+  - 'packages/harness/src/{pr-loop,pr-queue,pr-queue-rules,pr-conflicts,cross-pr-conflicts,review-assignment,conflict-autofix,conflict-autofix-workflow,push-merge,review-verdicts,commit-subject,pr-title-workflow}.test.ts'
   - 'packages/harness/src/conflict-autofix-fixture.ts'
 ---
 
@@ -16,6 +16,7 @@ Detail behind the Pull requests section of `AGENTS.md`. Specs: `docs/specs/pr-lo
 - The reviewer agent (`.github/workflows/pr-review.yml`) posts one comment. Agents never merge, approve or push to `main`; the `guard-merge` hook denies these. They enable auto-merge only through `pnpm pr:queue <n>`, and queue a PR they didn't open only when the human asked for that PR (`docs/specs/agent-queue.md`).
 - Before every push, `open-pr` runs `pnpm review:verdicts`, and /security-review if a path in `.github/security-paths.txt` changed. The verdict is the PR body's `Security review:` line (spec: `docs/specs/review-verdicts.md`).
 - `review-verdicts.yml` goes red when a PR to `main` has a missing or not passing `Reviewer (in session):` or `Security review:` line. It isn't required, but `pnpm pr:queue` refuses a red one. Editing the description runs it again.
+- `pr-title.yml` goes red when a PR title fails the commit subject rule (`packages/harness/src/commit-subject.ts`, at most 100 characters). It runs on drafts and stacked PRs, and skips Dependabot. It isn't required, but `pnpm pr:queue` refuses a red one. Editing the title runs it again (spec: `docs/specs/commit-conventions.md`).
 - A `blocked` or `partial` CI review turns `review` red, and `pnpm pr:queue` refuses the PR. It also wants a passed `review` and `review-verdicts` run, not a skipped one.
 - No approving review is required to merge: a PR may enter the queue once its checks pass. `.github/CODEOWNERS` names only sbush92, and GitHub skips the author, so agent PRs request nobody. Don't request the other maintainers (spec: `docs/specs/review-assignment.md`).
 - `main` uses a GitHub merge queue: the agent adds its own PR once its checks pass (`pnpm pr:queue <n>`), a human adds any other or asks an agent to, and the queue re-runs `check`, `e2e`, `integration` and `migration-review` on the PR merged with `main` before it lands. Workflows behind required checks must also trigger on `merge_group`, or queued PRs wait forever. Queue a stacked PR only after its base has merged and GitHub has retargeted it to `main`.
