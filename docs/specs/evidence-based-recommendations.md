@@ -132,7 +132,7 @@ One slice per template PR, as `port-template` asks.
 ## Decisions
 
 - 2026-12-26: Sam approved the spec with every open question at its default: the check covers every new spec, the 11 older specs that would fail are exempt by name, and a trend source is at most 12 months old.
-- 2026-12-27: a `None open.` line below plain text counts as no open questions (template PR 128). The template fails only a line that ends in `?`; here any `?` fails.
+- 2026-12-27: a `None open.` line below plain text counts as no open questions (template PR 128). The template fails only a line that ends in `?`; here any `?` fails, which the agent chose in PR #221 after a review finding.
 
 ## Dependencies
 

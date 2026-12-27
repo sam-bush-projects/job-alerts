@@ -136,7 +136,7 @@ describe('evidence-based-recommendations', () => {
     '| Option | Basis |\n\nNone open.',
     '**Which cap?**\n\nNone open.',
     'Which cap? A or B.\n\nNone open.',
-    '**Cap value.** → default: A.\n\nNone open.',
+    '**Cap value.** → Default: A.\n\nNone open.',
     'Guide text.\n\nNone open except the cap.',
   ])('AC-1: a question that is not a `- ` bullet (%j) is not skipped', (question) => {
     const text = `---\nevidence-date: 2026-12-17\n---\n\n## Open questions\n\n${question}\n`;
