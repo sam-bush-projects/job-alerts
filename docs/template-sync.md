@@ -97,4 +97,4 @@ Since: 2026-12-13
 | #117        | adapted | #211 | `evidence-based-recommendations` slice 3. No column totals here: add them up.     |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
-| #127        | pending |      | Set once in the root config, so new packages get it too; integration tests don't. |
+| #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
