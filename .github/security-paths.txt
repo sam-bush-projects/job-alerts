@@ -34,6 +34,7 @@ packages/harness/src/review-verdicts.ts
 packages/harness/src/pr-verdicts.ts
 packages/harness/src/security-paths.ts
 packages/harness/src/refactor-check.ts
+packages/harness/src/commit-subject.ts
 
 # Sign-in
 **/auth/**

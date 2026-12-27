@@ -10,10 +10,10 @@ Bootstrapping. The check harness, `packages/shared`, `packages/db`, `apps/worker
 
 ## Commands
 
-Node 26 (from `.nvmrc`) and pnpm (pinned in `packageManager`).
+Node 26 (`.nvmrc`) and pnpm (`packageManager`).
 
 ```bash
-pnpm install  # install, set up the pre-commit hook
+pnpm install  # install, set up the git hooks
 pnpm check  # format, lint, typecheck, unit tests; each runs alone too (pnpm lint); pnpm format fixes
 pnpm test  # unit + fixture tiers (no network); pnpm test:int: *.int.test.ts on local Postgres + Redis
 pnpm exec vitest run <path>  # one test file; one package's script: pnpm --filter @job-alerts/<pkg> <script>
@@ -73,9 +73,10 @@ The reference slice: new features copy its file structure. `checkGoldenSlice()` 
 ## Conventions
 
 - **Specs first:** follow `docs/specs/README.md`. Start a spec from `_template.md`, and implement only specs with `status: approved`. Name each test after its criterion (`it('AC-3: …')`).
-- **One worktree per session:** work in a git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share uncommitted files and the branch.
-- **Start from the latest `main`:** `git fetch origin main`, branch from `origin/main` (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
-- **One slice per PR.** Every spec has a Slices table (`docs/specs/README.md`, Slice rules). Unrelated fixes get their own PR.
+- **One worktree per session:** work in a git worktree under `.claude/worktrees/` (`claude --worktree`, or have the session enter one), never in the shared checkout, where parallel sessions share files and the branch.
+- **Start from the latest `main`:** `git fetch origin main`, branch from it (a stacked slice: from the previous slice's branch), then `pnpm install`. A stale checkout misses merged hooks and rules, and its old `node_modules` fails the pre-commit check. The sandbox can't run `pnpm install` in a worktree, or fast-forward one when the change touches `.claude/`: ask the human to run `pnpm install` or `git merge --ff-only origin/main` there from their own terminal. Don't try workarounds.
+- **One slice per PR** (`docs/specs/README.md`, Slice rules). Unrelated fixes get their own PR.
+- **Commits and PR titles:** `<type>(<scope>): <summary>`, max 72 characters (titles 100): `packages/harness/src/commit-subject.ts`.
 - **Follow existing patterns.** Otherwise choose the simplest maintainable TypeScript. Prefer existing tooling over new dependencies.
 - **Validate inputs** with Zod schemas from `packages/shared`. Don't duplicate them per app.
 - **Schema changes go through new migrations** in `packages/db`. Never edit or delete an existing migration.
@@ -101,9 +102,8 @@ Spec: `docs/specs/session-per-slice.md`.
 
 - One session per task or slice: a spec, one slice, one retro.
 - A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the reviewed plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main`, reads it and builds. The plan is not reviewed again.
-- Hand off when the slice's PR is open (`open-pr` finishes first), after the context has been summarized, or when it passes half the window. Finish the current step first.
-- No session polls, watches or sleeps on CI: report the PR link and CI state, then stop (`open-pr` step 4).
-- A cloud thread woken by its PR's events may fix, queue and report on that PR only. After a local session ends, a red check is a new session's task.
+- Hand off when the slice's PR is open (`open-pr` finishes first), after the context was summarized, or when it passes half the window. Finish the current step first.
+- No session polls, watches or sleeps on CI: report the PR link and CI state, then stop (`open-pr` step 4). A cloud thread woken by its PR's events may fix, queue and report on that PR only. After a local session ends, a red check is a new session's task.
 
 ## Limits
 
@@ -134,7 +134,7 @@ Limits that the sandbox, the permission rules and GitHub enforce (spec: `docs/sp
 - **Git inside the sandbox:** `.git/config` and `.claude/` are read-only to Bash.
   - Branch with `git switch --no-track -c <branch> origin/main`, and push with `git push origin <branch>` (no `-u`).
   - `git stash`, a rebase, and a switch to a branch whose `.claude/` files differ all fail halfway. Recover with `git reset -q` then `git restore .`. To set work aside, copy the files to `$TMPDIR`.
-  - Stage named files and commit with `git commit -F <file>`. Never use `git commit -a`: it breaks the pre-commit check.
+  - Stage named files and commit with `git commit -F <file>`. Never use `git commit -a`.
 
 ## Hooks
 
