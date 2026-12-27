@@ -158,8 +158,8 @@ function openQuestions(spec: string): string[] {
   const text = section(spec, 'Open questions').trim();
   const item = /^(?=(?:[-*+]|\d+[.)]) )/m;
   if (item.test(text)) return text.split(item).filter((q) => item.test(q));
-  // An indented list item, heading, table row, default or line that ends in "?" may be a question.
-  const asks = /^\s*(?:[-*+]|\d+[.)]|#+|\|)\s|default:|\?\W*$/im.test(text);
+  // An indented list item, heading, table row, default or "?" may be a question.
+  const asks = /^\s*(?:[-*+]|\d+[.)]|#+|\|)\s|default:|\?/im.test(text);
   const none = text === '' || /^None\b/.test(text) || (!asks && /^None open\.?\s*$/m.test(text));
   return none ? [] : [text];
 }

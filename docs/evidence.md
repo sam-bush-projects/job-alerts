@@ -33,8 +33,8 @@ Each open question in a spec is a bullet at the start of a line, then a table wi
 - Mark exactly one row `(recommended)`. It is the bullet's default.
 - Write a pipe inside a cell as `\|`.
 - No open questions: write `None open.` on its own line with no list. The template's guide text may stay above it. A bullet after it is still checked.
-- Text with no bullet and no `None open.` line fails. So does a numbered list, a heading, a table, a `default:` or a line that ends in `?` above that line.
-- Plain text next to bullets, or after a `None open.` that starts the section, isn't checked: never put a question there.
+- Text with no bullet and no `None open.` line fails. When other text starts the section, a numbered or indented list, a heading, a table, a `default:` or a `?` anywhere in it fails too.
+- Other plain text next to `None open.` or bullets isn't checked (`The cap is undecided.`): never put a question there.
 
 ## Freshness
 

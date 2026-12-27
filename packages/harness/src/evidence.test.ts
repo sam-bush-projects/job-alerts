@@ -135,6 +135,7 @@ describe('evidence-based-recommendations', () => {
     '### Which cap\n\nNone open.',
     '| Option | Basis |\n\nNone open.',
     '**Which cap?**\n\nNone open.',
+    'Which cap? A or B.\n\nNone open.',
     '**Cap value.** → default: A.\n\nNone open.',
     'Guide text.\n\nNone open except the cap.',
   ])('AC-1: a question that is not a `- ` bullet (%j) is not skipped', (question) => {
