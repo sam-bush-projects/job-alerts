@@ -16,7 +16,7 @@ Automated tests are unit tier, in `packages/harness/src/auto-deploy.test.ts` (ne
    - The order, with all reads before the delete. One rollout per Deployment that the Kustomization renders. The overlay's image names equal the rendered images, all at `HEAD`.
    - A table where each call fails in turn: exit 1 and no later call. The refusals in AC-3. The stand-in's migration log never appears in the output.
    - `kubectl` isn't available in tests, so they parse the files the Kustomization lists, and assert that it has only `resources` with plain files.
-   - One helper says which call is the wait, because slice 4 replaces `kubectl wait` with polling.
+   - One helper says which call is the wait, because slice 6 replaces `kubectl wait` with polling.
 2. `network-policies.test.ts` (red, by `test-writer`): "Network policies" in the runbook and AC-5 of that spec no longer apply `jobs/migrate.yaml` as it is, but create the Job from the worker Deployment's current image. The undo command changes in slice 3.
 3. `deploy/k8s/deploy.sh` (new, executable), about 85 lines:
    - Refuse uncommitted changes under `deploy/k8s`. Read each Deployment by name (the Role can't list without a name) and compare its tag with `git merge-base --is-ancestor`. A Deployment that doesn't exist yet is no reason to stop.
@@ -54,18 +54,18 @@ Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam su
 
 ### Slice 6 (AC-4, AC-8)
 
-Built with slice 4 and reviewed once with no blocking finding, but not merged: the patch is `auto-deploy/slice-6.patch` in the project files. Apply it to `main` with `git apply --3way`, then run the checks, `reviewer` and /security-review again.
+Built with slice 4, then split off. Applied to `main` from a patch on 2026-12-27, with the checks and both reviews run again.
 
 - **Clock.** `deploy.sh` reads the time only from `date +%s`. In the tests, a `date` stand-in prints a number that `sleep` and slow calls advance, so every limit is tested without real waiting.
 - **Migration.** Polled every 5 seconds with `kubectl get job`, up to 270 seconds. A failed read stops the deploy, like every other failed call. `jobs/migrate.yaml` gets `activeDeadlineSeconds: 300`.
 - **Rollouts** share one budget of 300 seconds, never `0s`, which kubectl reads as no limit. **`/healthz`** stops at 60 seconds in total; 12 hanging tries take 115 seconds now.
 - **AC-8:** a runbook section, and a row in `docs/setup.md`.
-- One nit from the review is open: the last `/healthz` try can start at 55 seconds, although the message says 60.
+- The last `/healthz` try starts at 55 seconds at most, so the check ends within 60.
 
 ### Risks
 
 - The tests use stand-ins, so Sam's first run of `deploy.sh` on the control node is the first real proof. (Done 2026-12-26: it deployed 6bda464, with his own cluster access, not the limited CI access.)
-- Until slice 6, a failed migration takes 270 seconds to show, and slow rollouts could pass the job's 15 minutes.
+- The time limits add up to 690 seconds, within the job's 15 minutes.
 - If slice 3 merges before the human setup, GitHub creates `production` without a reviewer.
 - Every slice changes `packages/harness/`, so the agent can't queue its PR unless Sam asks.
 
@@ -76,17 +76,17 @@ Built with slice 4 and reviewed once with no blocking finding, but not merged: t
 | 1   | merged      | claude/project-thread-36gsp8 | 146 |
 | 2   | merged      | claude/project-thread-fs8v1u | 158 |
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
-| 4   | in review   | claude/project-thread-njuzlo |     |
+| 4   | merged      | claude/project-thread-njuzlo | 212 |
 | 5   | not started |                              |     |
-| 6   | not started |                              |     |
+| 6   | in review   | claude/project-thread-uouyem |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 6 of docs/specs/auto-deploy.md`, in a new session, after slice 4's pull request has merged. Its code exists as a patch (see Plan). Slice 5 comes after it, and needs Sam's yes to correcting one line of `network-policies` in the same pull request.
+Start line: `Build slice 5 of docs/specs/auto-deploy.md`, in a new session, after slice 6's pull request has merged. It needs Sam's yes to correcting one line of `network-policies` in the same pull request, and the manifest from the control node, without passwords.
 
-What is left of AC-5 is in the spec's Results.
+What is left of AC-5 is in the spec's Results. AC-8 is a live check for Sam after slice 6 merges (`docs/setup.md`).
 
 Read: the spec, this file, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 

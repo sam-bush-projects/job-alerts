@@ -12,6 +12,8 @@ metadata:
 spec:
   # A failed migration needs a person to read the log, not a retry.
   backoffLimit: 0
+  # Ends a migration soon after deploy.sh gives up on it, so two never run side by side.
+  activeDeadlineSeconds: 300
   ttlSecondsAfterFinished: 86400
   template:
     metadata:

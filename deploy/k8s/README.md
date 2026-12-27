@@ -410,6 +410,8 @@ kubectl -n job-alerts logs job/job-alerts-migrate
 kubectl -n job-alerts delete job job-alerts-migrate
 ```
 
+A migration that isn't done after 270 seconds fails the deploy too. At 300 seconds Kubernetes ends the Job and deletes its pod with the log, so read the log at once. Find out why it was slow before the next try.
+
 Then re-run the failed job in GitHub, which asks for approval again, or run the script again.
 
 To go back, revert the change on `main` and approve that deploy. In an emergency, `kubectl -n job-alerts rollout undo deploy/job-alerts-<api|web|worker>` restores the previous version until the next deploy, so don't approve a deploy before the revert has merged. Reject any deploy that still waits from before the revert.
@@ -419,6 +421,36 @@ After changing the Secret (step 3 of the first deploy), restart the Deployments,
 ```bash
 kubectl -n job-alerts rollout restart deploy/job-alerts-worker deploy/job-alerts-api deploy/job-alerts-web
 ```
+
+## Check: a broken worker keeps the old one running
+
+This is the live check for AC-8 of [`auto-deploy`](../../docs/specs/auto-deploy.md). Do it only while no `deploy` job runs or waits to be approved.
+
+1. Set the worker to an image tag that doesn't exist. It prints `deployment.apps/job-alerts-worker image updated`:
+
+   ```bash
+   kubectl -n job-alerts set image deploy/job-alerts-worker worker=ghcr.io/sam-bush-projects/job-alerts-worker:no-such-tag
+   ```
+
+2. Wait for the rollout. After a minute it ends with `error: timed out waiting for the condition`:
+
+   ```bash
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker --timeout=60s
+   ```
+
+3. The two old pods are still `1/1 Running`, and one new pod shows `ErrImagePull` or `ImagePullBackOff`. The API still prints `200`:
+
+   ```bash
+   kubectl -n job-alerts get pods -l app.kubernetes.io/component=worker
+   curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
+   ```
+
+4. Undo it. The first command prints `deployment.apps/job-alerts-worker rolled back`, and the second ends with `successfully rolled out`:
+
+   ```bash
+   kubectl -n job-alerts rollout undo deploy/job-alerts-worker
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker
+   ```
 
 ## CI access
 
