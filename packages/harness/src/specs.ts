@@ -149,14 +149,19 @@ export function checkSpecSlices(specsDir: string, agentsMd: string): string[] {
 const BASIS_LABELS = ['data', 'practice', 'trend', 'judgment'];
 
 /**
- * Each column-0 list item under Open questions, with the lines up to the next one. Text with no
- * list is one question unless it starts with "None". Text above the first item is an introduction.
+ * Each column-0 list item under Open questions, with the lines up to the next one. Text above the
+ * first item is an introduction. Text with no list is one question, unless it says there are none:
+ * it starts with "None", or it is plain text with a "None open." line, such as the template's
+ * guide text.
  */
 function openQuestions(spec: string): string[] {
   const text = section(spec, 'Open questions').trim();
   const item = /^(?=(?:[-*+]|\d+[.)]) )/m;
   if (item.test(text)) return text.split(item).filter((q) => item.test(q));
-  return text === '' || /^None\b/.test(text) ? [] : [text];
+  // An indented list item, heading, table row, default or "?" may be a question.
+  const asks = /^\s*(?:[-*+]|\d+[.)]|#+|\|)\s|default:|\?/im.test(text);
+  const none = text === '' || /^None\b/.test(text) || (!asks && /^None open\.?\s*$/m.test(text));
+  return none ? [] : [text];
 }
 
 /** Months since year 0 of `year`-`month`. */

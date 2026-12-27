@@ -21,6 +21,8 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
    - Cut words the same line or section already says: "each session works in its own git worktree", "a PR ships one slice", "one slice per session" (Subagents), "Agents never add it", "reports its CI state without waiting", "Don't request the other maintainers".
    - Don't join the `Subagent turns` line to the one above it (`refactor-step` AC-1).
 
+Fixed after the merge by template PR 128: a `None open.` line below plain text, such as the template's guide text, means no open questions.
+
 **Slice 2**
 
 1. Tests for AC-5 and AC-6. `write-spec` has a `## Checklist`, not Steps; the planner's rules are under Planning rules. `section()` stops at headings inside a fenced block, so read the output formats with a small helper.
@@ -38,11 +40,11 @@ Reviewed 2026-12-26 by the main session. All tests go in `packages/harness/src/e
 
 ## Slices
 
-| #   | State     | Branch                         | PR  |
-| --- | --------- | ------------------------------ | --- |
-| 1   | merged    | `claude/project-thread-c21dse` | 202 |
-| 2   | merged    | `claude/project-thread-zzx85z` | 207 |
-| 3   | in review | `claude/project-thread-344g7f` | 211 |
+| #   | State  | Branch                         | PR  |
+| --- | ------ | ------------------------------ | --- |
+| 1   | merged | `claude/project-thread-c21dse` | 202 |
+| 2   | merged | `claude/project-thread-zzx85z` | 207 |
+| 3   | merged | `claude/project-thread-344g7f` | 211 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 

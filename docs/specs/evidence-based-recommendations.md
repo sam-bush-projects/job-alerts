@@ -71,7 +71,7 @@ Each open question is a bullet at the start of a line, then a table with the col
 - `<slug>: open question <n> row "<option>" (<label>) has no source`
 - `<slug>: open question <n> row "<option>" trend source dated <YYYY-MM> is older than <m> months before evidence-date`
 
-A spec with no open questions passes, with or without `evidence-date`. Questions written in another form (numbered, or plain text that doesn't start with "None") fail instead of passing unchecked.
+A spec with no open questions passes, with or without `evidence-date`. Questions written in another form (numbered, or plain text that doesn't start with "None") fail instead of passing unchecked. Plain text with a `None open.` line of its own, such as the template's guide text, has no open questions, unless it also holds a list, a heading, a table, a `default:` or a `?`.
 
 ### Changes from the template's version
 
@@ -132,6 +132,7 @@ One slice per template PR, as `port-template` asks.
 ## Decisions
 
 - 2026-12-26: Sam approved the spec with every open question at its default: the check covers every new spec, the 11 older specs that would fail are exempt by name, and a trend source is at most 12 months old.
+- 2026-12-27: a `None open.` line below plain text counts as no open questions (template PR 128). The template fails only a line that ends in `?`; here any `?` fails, which the agent chose in PR #221 after a review finding.
 
 ## Dependencies
 
