@@ -109,6 +109,26 @@ describe('agent-queue', () => {
     );
   });
 
+  it('AC-5: open-pr reads what people wrote on the PR, before the stops', () => {
+    const [reading = '', stops] = step6.split("- **Don't queue, and report instead,**");
+    expect(stops, 'the stops come after the reading').toBeDefined();
+    const calls = [...reading.matchAll(/gh api '([^']+)' --jq '([^']+)'/g)];
+    const fields = new Map(calls.map(([, url = '', jq = '']) => [url, jq]));
+    const list = (path: string) => fields.get(`repos/{owner}/{repo}/${path}?per_page=100`) ?? '';
+    expect(list('issues/<n>/comments')).toMatch(/\.created_at, \.user\.login, \.body/);
+    expect(list('pulls/<n>/reviews')).toMatch(/\.submitted_at, \.user\.login, \.state, \.body/);
+    expect(list('pulls/<n>/comments')).toMatch(
+      /\.created_at, \.id, \.in_reply_to_id, \.user\.login, \.body/,
+    );
+    has(
+      reading,
+      /`pnpm pr:queue` doesn't/,
+      /full page of 100[^.]*`&page=2`/i,
+      /only stop the queueing/i,
+      /never counts as the ask, or as the "go on"[^.]*in the thread/i,
+    );
+  });
+
   it('AC-5: open-pr lists the six conditions that stop the agent', () => {
     const block = /^ {3}- \*\*Don't queue, and report instead,\*\*.*\n((?: {5}- .*\n)+)/m.exec(
       skill,
