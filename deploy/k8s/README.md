@@ -128,11 +128,11 @@ Use the pod range only. Never set `forwardedHeaders.insecure`, which believes th
 
    ```bash
    kubectl apply -f deploy/k8s/jobs/migrate.yaml
-   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=270s
    kubectl -n job-alerts logs job/job-alerts-migrate
    ```
 
-   The log ends with `Migrations applied.` If the wait times out, read the log and don't go on. The Job doesn't retry: fix the cause, then delete it with `kubectl -n job-alerts delete job job-alerts-migrate` and apply it again.
+   The log ends with `Migrations applied.` If the wait times out, don't go on, and read the log at once: 300 seconds after the Job starts, Kubernetes ends it and deletes the pod with its log. The Job doesn't retry: fix the cause, then delete it with `kubectl -n job-alerts delete job job-alerts-migrate` and apply it again.
 
 5. Start the apps. This includes the NetworkPolicies, so first read [Worker egress](#worker-egress) and [Network policies](#network-policies): check the network plugin and labels, and change the policies if Postgres or Redis runs outside the namespace or has other labels or ports.
 
@@ -294,7 +294,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
    image=$(kubectl -n job-alerts get deploy job-alerts-worker -o jsonpath='{.spec.template.spec.containers[0].image}')
    kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
    sed "s|image: .*job-alerts-worker:main$|image: ${image:?}|" deploy/k8s/jobs/migrate.yaml | kubectl apply -f -
-   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=5m
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=270s
    kubectl -n job-alerts logs job/job-alerts-migrate
    ```
 

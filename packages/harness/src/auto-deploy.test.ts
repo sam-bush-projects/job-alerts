@@ -764,21 +764,22 @@ describe('auto-deploy', { timeout: 30_000 }, () => {
   });
 
   it.each([
-    [[100, 100, 99], 0],
-    [[101, 101, 101], 1],
-    [[150, 150, 1], 1],
-  ])('AC-4: rollouts that take %j s share 300 s (exit %i)', (seconds, status) => {
-    const run = deploy({ slow: Object.fromEntries(rollouts.map((r, i) => [r, seconds[i]!])) });
-    expect(run.status, run.output).toBe(status);
+    [{ api: 100, web: 100, worker: 99 }, null],
+    [{ api: 101, web: 101, worker: 101 }, /^deploy: the rollout of worker did not finish/m],
+    [{ api: 150, web: 150, worker: 1 }, /^deploy: no time left for the rollout of worker/m],
+  ])('AC-4: rollouts that take %j s share 300 s (message %s)', (seconds, message) => {
+    const slow = Object.entries(seconds).map(([app, s]) => [`rollout:job-alerts-${app}`, s]);
+    const run = deploy({ slow: Object.fromEntries(slow) });
+    expect(run.status, run.output).toBe(message ? 1 : 0);
     const calls = run.calls.filter((c) => c.label.startsWith('rollout:'));
     for (const { at, args } of calls) {
       const limit = Number(/--timeout[= ](\d+)s/.exec(args.join(' '))?.[1]);
       expect(limit, 'kubectl reads 0s as no limit').toBeGreaterThan(0);
       expect(limit).toBeLessThanOrEqual(300 - (at - calls[0]!.at));
     }
-    if (!status) return;
+    if (!message) return;
     expect(run.labels).not.toContain('healthz');
-    expect(run.output).toMatch(/rollout/i);
+    expect(run.output).toMatch(message);
   });
 
   it('AC-4: a /healthz that hangs stops the deploy after 60 s in total', () => {

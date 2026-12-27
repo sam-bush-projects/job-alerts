@@ -50,7 +50,7 @@ Detailed 2026-12-26, before the build. First planned together with slice 6, and 
 
 ### Slice 5 (AC-9, AC-10)
 
-Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam supplies it without passwords.
+Tests, then `deploy/k8s/data/`, copied from the file on the control node. Sam supplies it without passwords. The same pull request can change `--timeout=5m` to `270s` in AC-5 of `network-policies`: since slice 6 the Job ends at 300 seconds and its log goes with it.
 
 ### Slice 6 (AC-4, AC-8)
 
