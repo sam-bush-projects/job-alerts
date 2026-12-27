@@ -29,7 +29,7 @@ Reviewed 2026-12-27 by the main session. The template's version is ai-bootstrap 
 
 | #   | State       | Branch                         | PR  |
 | --- | ----------- | ------------------------------ | --- |
-| 1   | in review   | `claude/project-thread-yikue7` |     |
+| 1   | in review   | `claude/project-thread-yikue7` | 215 |
 | 2   | not started |                                |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.

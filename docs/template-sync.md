@@ -89,7 +89,7 @@ Since: 2026-12-13
 | #105        | skipped |      | Not needed: `setup-check` slice 1 (#181) checks it, and the setup row exists.     |
 | #106        | skipped |      | Not needed: merges, cancelled runs and `\` were handled; no other bot commits.    |
 | #107        | skipped |      | Template-only record: the `retro-collect-accuracy` AC-5 result.                   |
-| #108        | pending |      | `commit-conventions` slice 1. TypeScript, a husky hook, no retro change here.     |
+| #108        | adapted | #215 | `commit-conventions` slice 1. TypeScript, a husky hook, no retro change here.     |
 | #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
 | #116        | adapted | #207 | `evidence-based-recommendations` slice 2. `Basis:` ends each numbered finding.    |
 | #117        | adapted | #211 | `evidence-based-recommendations` slice 3. No column totals here: add them up.     |
