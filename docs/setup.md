@@ -46,6 +46,8 @@ The MCP servers are in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Appr
 - `playwright`: headless, throwaway profile, limited to `localhost` and `127.0.0.1` origins (not a security boundary). Serve the page locally first.
 - Sentry comes with the Observability row, once the apps send errors. There is no `sentry` entry yet.
 
+The project status line replaces your own in this repository: it shows the usage limits and feeds the `usage-watch` hook (`docs/specs/usage-handoff.md`). To keep yours, set `statusLine` in `.claude/settings.local.json`. You then lose the warning, unless your command also passes its stdin to `statusline.ts`, for example with `input=$(cat)` and `printf '%s' "$input" | sh "$CLAUDE_PROJECT_DIR"/.claude/hooks/run.sh "$CLAUDE_PROJECT_DIR"/.claude/hooks/statusline.ts >/dev/null`.
+
 ## Deploy
 
 The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md). First deployed and checked on 2026-12-25 (`docs/specs/kubernetes-deploy.md`, Live procedure results).
@@ -85,3 +87,4 @@ A spec stays `approved` until these are recorded in it. This lists shipped slice
 | `platform-feeds`         | AC-15     | A real company on each platform watched: an alert email for a newly published job, whose link opens it                                                                                   | 2026-12-26    | pending                                                                                   |
 | `approval-rules`         | AC-5      | The next approved spec built after this merges, with a slice built by an agent in a cloud thread                                                                                         | after merge   | pending                                                                                   |
 | `unsupported-sites`      | AC-8      | Deploy; add an unknown site whose terms and robots.txt allow it; look again next day. Keep BambooHR paused                                                                               | after merge   | pending after merge                                                                       |
+| `usage-handoff`          | AC-6      | A local session on a Pro, Max or Ultra plan, with the Limits threshold set to `1` in an uncommitted edit                                                                                 | after merge   | pending after merge                                                                       |

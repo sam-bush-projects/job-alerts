@@ -10,7 +10,7 @@ Reviewed 2026-12-28 by the main session. A port: read the named ai-bootstrap PRs
 
 One home per rule: valid usage windows and file paths in `.claude/hooks/statusline.ts` (imported by `usage-watch.ts`); a filled `Now:` line in `nowLine()` and a finished spec in `finishedStatus()`, both in `handoffs.ts`; a merged branch in `addsNothing()` in `merge-tree.ts`.
 
-`AGENTS.md` starts at 17,996 bytes and 199 lines (limits 18,000 and under 200), so each slice shortens it first. No test pins the text removed below.
+`AGENTS.md` starts at 17,996 bytes and 199 lines (limits 18,000 and under 200), so each slice shortens it first. It is at 17,995 bytes and 199 lines after slice 1. Check with `pnpm check` that no test pins a text before you count on removing it.
 
 ### Slice 1 (AC-1, AC-2, AC-3, AC-6; ai-bootstrap #111, #114)
 
@@ -64,24 +64,27 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
-| 3   | not started |        |     |
-| 4   | not started |        |     |
-| 5   | not started |        |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | in review   | claude/project-thread-togo71 | #232 |
+| 2   | not started |                              |      |
+| 3   | not started |                              |      |
+| 4   | not started |                              |      |
+| 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/usage-handoff.md`, in a new session.
+Start line: `Build slice 2 of docs/specs/usage-handoff.md`, in a new session, after slice 1's PR has merged.
 
-Now: spec and plan are written, nothing else is built. Next action: write slice 1's failing tests.
+Now: slice 1 is built and in review, nothing uncommitted, last `pnpm check` passed. Next action: set slice 1 to `merged`, then write slice 2's failing tests.
 
-Read: the spec and this plan.
+Read: the spec and "Slice 2" above.
 
 Lessons:
 
-- Sam asked for slice 1's PR to be queued when green (2026-12-28). Slices 2 to 5 also change the agents' own limits, so each needs Sam's ask (`open-pr` step 6).
+- Slices 2 to 5 change the agents' own limits, so each needs Sam's ask before its PR is queued (`open-pr` step 6). Sam's ask of 2026-12-28 covered slice 1 only.
 - `pnpm check` needs Node 26. A cloud container has 22: install `node@26` outside the repo and put it first on `PATH`.
 - `pnpm check` fails on an `adapted` ledger row with no PR number: commit it as `pending`, then fill it in once the PR exists.
+- Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.
+- `connected-tools` AC-8 wants Connected tools to say how to set `GITHUB_MCP_TOKEN`, which this plan had missed.
+- Still open from slice 1: a window counts as already warned only when `resets_at` is exactly the same, so a reset time that shifts by a second would warn again. Not seen so far.

@@ -9,7 +9,7 @@ evidence-date: 2026-12-27
 
 ## Problem
 
-A claude.ai subscription has a 5-hour and a 7-day usage limit. A session that hits one stops mid-step, and the next session has to rebuild what it was doing from the diff. The model never sees how close the limit is. Starting again is also harder than it should be: nothing lists which handoffs are open, and finished handoffs and merged branches pile up. This ports the template's spec of the same name (sam-bush-projects/ai-bootstrap #111 to #114, #119, #121 and #124) and extends the "Reusable skills" row of the plan's AI-led development harness (`job-notification-app-project-plan.md`).
+A claude.ai subscription has a 5-hour and a 7-day usage limit. A session that hits one stops mid-step, and the next session has to rebuild what it was doing from the diff. The model never sees how close the limit is. Starting again is also harder than it should be: nothing lists which handoffs are open, and finished handoffs and merged branches pile up. This ports the template's spec of the same name (sam-bush-projects/ai-bootstrap #111 to #114, #119, #121 and #124) and extends the `Skills` row of the plan's AI-led development harness (`job-notification-app-project-plan.md`).
 
 ## Scope
 
@@ -96,7 +96,7 @@ Test file: `packages/harness/src/usage-handoff.test.ts` (AC-7 and AC-8: `package
 | 4   | AC-9                   | The check on finished handoffs (ai-bootstrap #121 and part of #124), after the two docs-only PRs that delete today's finished ones. | 130             |
 | 5   | AC-8                   | The `cleanup:` lines in `pnpm handoffs` (the rest of ai-bootstrap #124).                                                            | 330             |
 
-Size sign: slice 1 changes more than 4 files outside tests and docs. It stays one slice, because the hook has nothing to read without the status line, and the status line alone changes nothing.
+Size sign: slice 1 changes more than 4 files outside tests and docs. It stays one slice, because the hook has nothing to read without the status line, and the status line alone changes nothing. Slice 3 ships a command and a skill, because the skill's first step runs the command.
 
 ## Open questions
 
