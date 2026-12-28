@@ -164,7 +164,7 @@ Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: we
 
 MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts with them; don't guess. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
-- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Set `GITHUB_MCP_TOKEN` with `read -rs`; never in a file, not even `~/.bashrc`.
+- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Export `GITHUB_MCP_TOKEN` (`read -rs`); never in a file, not even `~/.bashrc`.
 - `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
 - `playwright`: look at UI changes on `localhost`. Serve the page first.
 

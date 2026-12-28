@@ -64,13 +64,13 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-togo71 |     |
-| 2   | not started |                              |     |
-| 3   | not started |                              |     |
-| 4   | not started |                              |     |
-| 5   | not started |                              |     |
+| #   | State       | Branch                       | PR   |
+| --- | ----------- | ---------------------------- | ---- |
+| 1   | in review   | claude/project-thread-togo71 | #232 |
+| 2   | not started |                              |      |
+| 3   | not started |                              |      |
+| 4   | not started |                              |      |
+| 5   | not started |                              |      |
 
 ## Next session
 
