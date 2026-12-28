@@ -9,10 +9,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './agents.ts';
-import { readLimit } from './specs.ts';
+import { checkHandoffs } from './handoffs.ts';
+import { readLimit, section } from './specs.ts';
 
 const HOOKS_DIR = join(REPO_ROOT, '.claude', 'hooks');
 const now = () => Math.floor(Date.now() / 1000);
@@ -79,6 +80,28 @@ function hookOutput(res: Result) {
 }
 const warnings = (res: Result) =>
   hookOutput(res).additionalContext.match(/^usage-watch:/gm)?.length;
+
+const readRepo = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
+
+/** A temp root with an approved docs/specs/demo.md and `handoffs` (file name → text). */
+function handoffRoot(handoffs: Record<string, string>): string {
+  const root = temp();
+  const files = Object.entries(handoffs).map(([name, text]) => [`docs/handoffs/${name}`, text]);
+  files.push(['docs/specs/demo.md', '---\nstatus: approved\n---\n\n# demo\n']);
+  for (const [path, text] of files) {
+    mkdirSync(dirname(join(root, path!)), { recursive: true });
+    writeFileSync(join(root, path!), text!);
+  }
+  return root;
+}
+/** A handoff with `spec:` set to `spec` and the given `##` sections. */
+function handoff(spec: string, sections: Record<string, string>): string {
+  const body = Object.entries(sections).map(([name, text]) => `## ${name}\n\n${text}\n`);
+  return `---\nspec: ${spec}\n---\n\n# demo: handoff\n\n${body.join('\n')}`;
+}
+const NOW = 'Now: branch claude/fix-ci, nothing uncommitted, pnpm check passed; re-run CI.';
+const needsNow = (file: string) =>
+  `handoffs: docs/handoffs/${file}: spec: none needs a Now: line in Next session`;
 
 describe('usage-handoff', () => {
   it('AC-1: statusline saves the windows it is given to .claude/usage.json and prints them', () => {
@@ -223,5 +246,104 @@ describe('usage-handoff', () => {
       expect(res.stderr, script).toContain('node not found');
     }
     expect(launch('guard-env.ts').status).toBe(2);
+  });
+
+  it('AC-4: Sessions keeps the handoff current and hands off at the usage threshold', () => {
+    const lines = section(readRepo('AGENTS.md'), 'Sessions').split('\n');
+    expect
+      .soft(
+        lines.filter(
+          (l) => /handoff/i.test(l) && /\bafter (every|each)( finished)? step\b/i.test(l),
+        ),
+        'a Sessions line says to update the handoff after every finished step',
+      )
+      .not.toEqual([]);
+    expect
+      .soft(
+        lines.filter((l) => /\bhand off\b/i.test(l) && /\busage threshold\b/i.test(l)),
+        'a Sessions line says to hand off at the usage threshold',
+      )
+      .not.toEqual([]);
+  });
+
+  it('AC-4: the handoff template has a Now: line in Next session', () => {
+    const now = section(readRepo('docs/handoffs/_template.md'), 'Next session')
+      .split('\n')
+      .filter((l) => l.startsWith('Now:'));
+    expect(now).toHaveLength(1);
+    for (const part of [/\bbranch\b/i, /\buncommitted\b/i, /\bcheck\b/i, /\bnext action\b/i]) {
+      expect.soft(now[0]).toMatch(part);
+    }
+  });
+
+  it('AC-4: both skills name the Now: line where they write Next session', () => {
+    /** The one numbered step or bullet under `heading` that starts with `start`. */
+    const item = (skill: string, heading: string, start: string) => {
+      const found = section(readRepo(`.claude/skills/${skill}/SKILL.md`), heading)
+        .split(/^(?=\d+\. |- )/m)
+        .filter((text) => text.startsWith(start));
+      expect(found, `${skill}: "${start}" under ${heading}`).toHaveLength(1);
+      expect(found[0]).toContain('Next session');
+      return found[0];
+    };
+    for (const [skill, heading, start] of [
+      ['implement-spec', 'Steps', '9. '],
+      ['implement-spec', 'Steps', '13. '],
+      ['implement-spec', 'Never', '- Never start a second slice'],
+      ['open-pr', 'Steps', '2. '],
+    ] as const) {
+      expect.soft(item(skill, heading, start), `${skill} ${start}`).toContain('`Now:`');
+    }
+  });
+
+  it('AC-5: a spec: none handoff needs only a Next session with a Now: line', () => {
+    const root = handoffRoot({
+      // No Plan or Slices section, and no spec whose name the file has to match.
+      'ci-fix.md': handoff('none', { 'Next session': NOW }),
+      // A slice table that would fail a handoff with a spec is not checked.
+      'retro.md': handoff('none', {
+        Slices: '| # | State | Branch | PR |\n| - | - | - | - |\n| 1 | someday | | |',
+        'Next session': `Start line: \`Finish the retro\`.\n\n${NOW}\n\nLessons: none.`,
+      }),
+    });
+    expect(checkHandoffs(root)).toEqual([]);
+  });
+
+  it('AC-5: without a filled Now: line in Next session, spec: none gives exactly one error', () => {
+    const cases: [string, Record<string, string>][] = [
+      ['no Now: line', { 'Next session': 'Start line: `Fix CI`.' }],
+      ['no Next session section', { Plan: 'Fix CI.' }],
+      ['Now: in another section only', { Plan: NOW, 'Next session': 'Fix CI.' }],
+      ['an empty Now: line', { 'Next session': 'Now:' }],
+      [
+        "the template's own Now: line",
+        { 'Next session': section(readRepo('docs/handoffs/_template.md'), 'Next session') },
+      ],
+      ['an empty Now: line, text below', { 'Next session': 'Now:   \n\nStart line: `Fix CI`.' }],
+    ];
+    for (const [name, sections] of cases) {
+      const root = handoffRoot({ 'ci-fix.md': handoff('none', sections) });
+      expect.soft(checkHandoffs(root), name).toEqual([needsNow('ci-fix.md')]);
+    }
+  });
+
+  it('AC-5: beside a spec: none handoff, ones with a spec are checked as before', () => {
+    const sliced = {
+      Plan: 'Reviewed.',
+      Slices: '| # | State | Branch | PR |\n| - | - | - | - |\n| 1 | in progress | | |',
+      'Next session': 'Build slice 1 of docs/specs/demo.md.',
+    };
+    const spec = 'docs/specs/demo.md';
+    expect(checkHandoffs(handoffRoot({ 'demo.md': handoff(spec, sliced) }))).toEqual([]);
+    const root = handoffRoot({
+      'a-none.md': handoff('none', { 'Next session': 'Start line: `Fix CI`.' }),
+      'demo.md': handoff(spec, { Slices: sliced.Slices, 'Next session': NOW }),
+      'other.md': handoff('docs/specs/missing.md', sliced),
+    });
+    expect(checkHandoffs(root)).toEqual([
+      needsNow('a-none.md'),
+      'handoffs: docs/handoffs/demo.md: missing section "Plan"',
+      'handoffs: docs/handoffs/other.md: spec file docs/specs/missing.md does not exist',
+    ]);
   });
 });
