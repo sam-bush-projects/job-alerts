@@ -92,11 +92,14 @@ Since: 2026-12-13
 | #108        | adapted | #215 | `commit-conventions` slice 1. TypeScript, a husky hook, no retro change here.     |
 | #109        | adapted | #216 | `commit-conventions` slice 2. Not required, no `merge_group`, skips Dependabot.   |
 | #110        | skipped |      | Not needed: the `pr-title` check isn't required here.                             |
+| #111        | pending |      | `usage-handoff` slice 1, with #114. TypeScript hooks.                             |
+| #114        | pending |      | `usage-handoff` slice 1: `run.sh` exits 0 for the two usage scripts.              |
 | #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
 | #116        | adapted | #207 | `evidence-based-recommendations` slice 2. `Basis:` ends each numbered finding.    |
 | #117        | adapted | #211 | `evidence-based-recommendations` slice 3. No column totals here: add them up.     |
 | #118        | adapted | #200 | `review-verdicts` slice 2: comments on bullets and in quotes, placeholders.       |
 | #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
+| #125        | skipped |      | Template-only record: the usage-handoff AC-6 result.                              |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |

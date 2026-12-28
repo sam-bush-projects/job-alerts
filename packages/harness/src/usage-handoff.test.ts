@@ -1,0 +1,227 @@
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { REPO_ROOT } from './agents.ts';
+import { readLimit } from './specs.ts';
+
+const HOOKS_DIR = join(REPO_ROOT, '.claude', 'hooks');
+const now = () => Math.floor(Date.now() / 1000);
+const soon = () => now() + 3600;
+const win = (used_percentage: number, resets_at = soon()) => ({ used_percentage, resets_at });
+const model = { display_name: 'Test Model' };
+
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+function temp(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'usage-'));
+  temps.push(dir);
+  return dir;
+}
+
+function sh(args: string[], input: unknown, env: Record<string, string>, cwd: string) {
+  return spawnSync(args[0]!, args.slice(1), {
+    input: typeof input === 'string' ? input : JSON.stringify(input),
+    encoding: 'utf8',
+    cwd,
+    env,
+    timeout: 20_000,
+  });
+}
+
+/** A temp project; `threshold: null` leaves the Limits row out. */
+function project(threshold: number | null = 85) {
+  const dir = temp();
+  mkdirSync(join(dir, '.claude'));
+  const row =
+    threshold === null ? '' : `| Usage handoff threshold | usage-watch.ts | ${threshold} |\n`;
+  writeFileSync(
+    join(dir, 'AGENTS.md'),
+    `## Limits\n\n| Limit | Where | Value |\n| --- | --- | --- |\n${row}`,
+  );
+  const file = join(dir, '.claude', 'usage.json');
+  const run = (script: 'statusline' | 'usage-watch', input: unknown) =>
+    sh(
+      [process.execPath, join(HOOKS_DIR, `${script}.ts`)],
+      input,
+      { PATH: '/usr/bin:/bin', HOME: dir, CLAUDE_PROJECT_DIR: dir },
+      dir,
+    );
+  const usage = (windows: object) => writeFileSync(file, JSON.stringify({ at: now(), ...windows }));
+  const watch = (session_id = 'a', hook_event_name = 'PostToolUse', extra: object = {}) =>
+    run('usage-watch', { session_id, hook_event_name, ...extra });
+  return { file, run, usage, watch };
+}
+
+type Result = ReturnType<typeof sh>;
+function expectOutput(res: Result, stdout: string) {
+  expect([res.status, res.stdout], res.stderr).toEqual([0, stdout]);
+}
+function hookOutput(res: Result) {
+  expect(res.status, res.stderr).toBe(0);
+  expect(res.stdout, 'no hook output').not.toBe('');
+  return (
+    JSON.parse(res.stdout) as {
+      hookSpecificOutput: { hookEventName: string; additionalContext: string };
+    }
+  ).hookSpecificOutput;
+}
+const warnings = (res: Result) =>
+  hookOutput(res).additionalContext.match(/^usage-watch:/gm)?.length;
+
+describe('usage-handoff', () => {
+  it('AC-1: statusline saves the windows it is given to .claude/usage.json and prints them', () => {
+    const { file, run } = project();
+    const five_hour = win(23.5);
+    expectOutput(run('statusline', { model, rate_limits: { five_hour } }), 'Test Model · 5h 24%\n');
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    expect(saved['five_hour']).toEqual(five_hour);
+    expect(saved).not.toHaveProperty('seven_day');
+    expect(Math.abs(now() - (saved['at'] as number))).toBeLessThan(60);
+
+    const both = { five_hour: win(23), seven_day: win(41) };
+    expectOutput(run('statusline', { model, rate_limits: both }), 'Test Model · 5h 23% · 7d 41%\n');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject(both);
+  });
+
+  it('AC-1: with no window, statusline prints the model and leaves the file alone', () => {
+    for (const rate_limits of [undefined, { spend_limit: win(99) }]) {
+      const { file, run } = project();
+      expectOutput(run('statusline', { model, rate_limits }), 'Test Model\n');
+      expect(existsSync(file)).toBe(false);
+      writeFileSync(file, 'old');
+      expectOutput(run('statusline', { model, rate_limits }), 'Test Model\n');
+      expect(readFileSync(file, 'utf8')).toBe('old');
+    }
+  });
+
+  it('AC-1: statusline prints nothing on bad input, and still prints when the write fails', () => {
+    const { file, run } = project();
+    expectOutput(run('statusline', 'not json'), '');
+    mkdirSync(file);
+    expectOutput(
+      run('statusline', { model, rate_limits: { five_hour: win(50) } }),
+      'Test Model · 5h 50%\n',
+    );
+  });
+
+  it('AC-2: at 87% usage-watch tells the model to hand off, naming the event it ran on', () => {
+    for (const event of ['PostToolUse', 'UserPromptSubmit']) {
+      const p = project();
+      const reset = soon();
+      p.usage({ five_hour: win(87, reset) });
+      const at = new Date(reset * 1000).toISOString().slice(0, 16).replace('T', ' ');
+      expect(hookOutput(p.watch('a', event))).toEqual({
+        hookEventName: event,
+        additionalContext:
+          `usage-watch: 5-hour limit at 87% (resets ${at} UTC). Finish the current step, ` +
+          'update the handoff (docs/handoffs/<slug>.md, Now: line), tell the human, and end the ' +
+          'session. Commit and push only as AGENTS.md Boundaries allow.',
+      });
+    }
+  });
+
+  it('AC-2: it warns once per session and window, and a subagent uses up no warning', () => {
+    const p = project();
+    const reset = soon();
+    p.usage({ five_hour: win(87, reset) });
+    expectOutput(p.watch('a', 'PostToolUse', { agent_id: 'agent-1' }), '');
+    expect(warnings(p.watch('a'))).toBe(1);
+    expectOutput(p.watch('a'), '');
+    expectOutput(p.watch('a', 'UserPromptSubmit'), '');
+    expect(warnings(p.watch('b'))).toBe(1);
+    expectOutput(p.watch('a'), '');
+    p.usage({ five_hour: win(87, reset + 18_000) });
+    expect(warnings(p.watch('a'))).toBe(1);
+  });
+
+  it('AC-2: the Limits row sets the threshold (85 without one) for each window', () => {
+    for (const [threshold, used, warns] of [
+      [85, 84, false],
+      [85, 85, true],
+      [90, 87, false],
+      [null, 84, false],
+      [null, 85, true],
+    ] as const) {
+      const p = project(threshold);
+      p.usage({ five_hour: win(used) });
+      if (warns) expect(warnings(p.watch())).toBe(1);
+      else expectOutput(p.watch(), '');
+    }
+    const p = project();
+    p.usage({ five_hour: win(87), seven_day: win(95) });
+    expect(warnings(p.watch())).toBe(2);
+  });
+
+  it('AC-2: after the reset, with no file, a corrupt file or bad input it is silent and exits 0', () => {
+    const p = project();
+    expectOutput(p.watch(), '');
+    writeFileSync(p.file, '{ not json');
+    expectOutput(p.watch(), '');
+    p.usage({ five_hour: win(99, now() - 60) });
+    expectOutput(p.watch(), '');
+    expectOutput(p.run('usage-watch', 'not json'), '');
+  });
+
+  it('AC-3: the status line, the hook, the ignored files and the threshold are configured', () => {
+    const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
+    interface Handler {
+      type?: string;
+      command?: string;
+      timeout?: number;
+    }
+    const settings = JSON.parse(read('.claude/settings.json')) as {
+      statusLine?: Handler;
+      hooks: Record<string, { matcher?: string; hooks: Handler[] }[] | undefined>;
+    };
+    expect(settings.statusLine?.type).toBe('command');
+    expect(settings.statusLine?.command).toMatch(/hooks\/run\.sh.*hooks\/statusline\.ts/);
+    for (const event of ['UserPromptSubmit', 'PostToolUse']) {
+      const group = settings.hooks[event]?.find((g) =>
+        g.hooks.some((h) => /hooks\/run\.sh.*hooks\/usage-watch\.ts/.test(h.command ?? '')),
+      );
+      expect(group, `${event} does not run usage-watch`).toBeDefined();
+      expect(['', '*'], `${event} matcher`).toContain(group!.matcher ?? '');
+      expect(group!.hooks[0]!.timeout, `${event} timeout`).toBe(10);
+    }
+    const ignored = read('.gitignore').split('\n');
+    expect(ignored).toContain('.claude/usage.json');
+    expect(ignored).toContain('.claude/usage-warned.json');
+    expect(readLimit(read('AGENTS.md'), 'Usage handoff threshold')).toBe(85);
+  });
+
+  it('AC-3: without a usable Node, run.sh lets the two new scripts through, not guard-env', () => {
+    // A `node` of the wrong major version first on PATH, and an empty HOME (no fnm).
+    const home = temp();
+    const fake = join(home, 'node');
+    writeFileSync(
+      fake,
+      '#!/bin/sh\ncase "$1" in -v|--version) echo v18.0.0; exit 0;; esac\nexit 1\n',
+    );
+    chmodSync(fake, 0o755);
+    const launch = (script: string) =>
+      sh(
+        ['/bin/sh', join(HOOKS_DIR, 'run.sh'), join(HOOKS_DIR, script)],
+        {},
+        { PATH: `${home}:/usr/bin:/bin`, HOME: home, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        REPO_ROOT,
+      );
+    for (const script of ['statusline.ts', 'usage-watch.ts']) {
+      const res = launch(script);
+      expectOutput(res, '');
+      expect(res.stderr, script).toContain('node not found');
+    }
+    expect(launch('guard-env.ts').status).toBe(2);
+  });
+});

@@ -160,7 +160,7 @@ interface HookGroup {
 }
 
 describe('hooks', () => {
-  it('AC-1: settings.json registers exactly the four events, with existing scripts and fail-closed guards', () => {
+  it('AC-1: settings.json registers exactly the five events, with existing scripts and fail-closed guards', () => {
     const file = join(REPO_ROOT, '.claude', 'settings.json');
     expect(existsSync(file)).toBe(true);
     const settings = JSON.parse(readFileSync(file, 'utf8')) as {
@@ -172,6 +172,7 @@ describe('hooks', () => {
       'PreToolUse',
       'Stop',
       'SubagentStop',
+      'UserPromptSubmit',
     ]);
 
     const expected: Record<string, { matcher?: string; script: string }> = {
@@ -181,7 +182,8 @@ describe('hooks', () => {
     };
     for (const [event, want] of Object.entries(expected)) {
       const groups = hooks[event] ?? [];
-      expect(groups, event).toHaveLength(event === 'PreToolUse' ? 3 : 1);
+      const count = { PreToolUse: 3, PostToolUse: 2 }[event] ?? 1;
+      expect(groups, event).toHaveLength(count);
       const group = groups[0]!;
       if (want.matcher !== undefined) expect(group.matcher, event).toBe(want.matcher);
       expect(group.hooks, event).toHaveLength(1);
@@ -199,6 +201,15 @@ describe('hooks', () => {
     expect(merge.hooks![0]!.onFailure).toBe('block');
     expect(existsSync(join(HOOKS_DIR, 'guard-merge.ts'))).toBe(true);
     expect(hooks.Stop![0]!.matcher).toBeUndefined();
+    // usage-handoff: usage-watch runs on every prompt and after every tool.
+    for (const group of [hooks.UserPromptSubmit?.[0], hooks.PostToolUse?.[1]]) {
+      expect(group?.matcher).toBeUndefined();
+      expect(group?.hooks).toHaveLength(1);
+      expect(group?.hooks![0]!.command).toContain('.claude/hooks/run.sh');
+      expect(group?.hooks![0]!.command).toContain('.claude/hooks/usage-watch.ts');
+    }
+    expect(hooks.UserPromptSubmit).toHaveLength(1);
+    expect(existsSync(join(HOOKS_DIR, 'usage-watch.ts'))).toBe(true);
   });
 
   it('pre-push-review AC-4: review-record on SubagentStop for the reviewer, review-gate on Bash, records ignored', () => {

@@ -2,7 +2,7 @@
 paths:
   - '.claude/hooks/**'
   - '.claude/settings.json'
-  - 'packages/harness/src/{hooks,review-gate,merge-main-before-push}.test.ts'
+  - 'packages/harness/src/{hooks,review-gate,merge-main-before-push,usage-handoff}.test.ts'
 ---
 
 # Hooks
@@ -15,7 +15,12 @@ Detail behind the Hooks section of `AGENTS.md`. Claude Code hooks in `.claude/se
 - `review-record.ts` (on SubagentStop, `reviewer` only): when the reviewer's verdict is `approve` with no blocking finding, records the working tree's hash in `.claude/reviews/<tree>.json` (ignored by git). Otherwise it warns. It never blocks.
 - `review-gate.ts` (before Bash): denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. Commit, merge `main`, run the `reviewer` (spec path and base ref only), commit fixes for blocking findings, then push. New content needs a new review; a message-only amend doesn't. Push one branch: `--all`, `--mirror` and `--tags` are denied, deletions are allowed, and `git -C` and `cd` are followed. Any git error denies. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`; an agent can't set it, because hooks inherit Claude Code's environment. Specs: `pre-push-review`, `merge-main-before-push`.
 - `stop-check.ts` (on Stop): if the tree has uncommitted changes, runs `pnpm check`. It blocks the stop once on failure, then allows it with a warning.
+- `usage-watch.ts` (on UserPromptSubmit and after every tool): when a usage window in `.claude/usage.json` is at or over the `Usage handoff threshold` (AGENTS.md Limits) and hasn't reset, tells the model to update the handoff and end the session, once per session and window (remembered in `.claude/usage-warned.json`). It fails open. Spec: `docs/specs/usage-handoff.md`.
 
-Each hook runs through `.claude/hooks/run.sh`. Claude Code starts hooks in a bare `/bin/sh` without your shell profile, so the launcher uses `node` from PATH or else finds it through fnm and `.nvmrc`. If a hook can't find Node, the `.env` guard blocks every tool: unlock with `! mv .claude/settings.json .claude/settings.json.off`.
+**Status line.** `statusline.ts` is not a hook, but runs through the same launcher. Claude Code gives the usage percentages only to the status line, so it saves them to `.claude/usage.json` for `usage-watch.ts` and prints them.
+
+**Known gaps of the usage warning.** There is none in cloud threads (they run neither script), on API-key or gateway sessions, in subagents, before the first response, or with a personal status line that replaces this one and doesn't feed `statusline.ts` (`docs/setup.md`). Parallel tool calls can repeat it once.
+
+Each hook runs through `.claude/hooks/run.sh`. Claude Code starts hooks in a bare `/bin/sh` without your shell profile, so the launcher uses `node` from PATH or else finds it through fnm and `.nvmrc`. If a hook can't find Node, the `.env` guard blocks every tool: unlock with `! mv .claude/settings.json .claude/settings.json.off`. For `statusline.ts` and `usage-watch.ts` the launcher exits 0 instead, with its message on stderr: exit 2 on UserPromptSubmit would block every prompt.
 
 Run `/hooks` in Claude Code to see them. To disable one, remove it from `.claude/settings.json` (a human decision).

@@ -22,4 +22,8 @@ for fnm in "$(command -v fnm 2>/dev/null)" "${FNM_DIR:-$HOME/.local/share/fnm}/f
 done
 
 echo "run.sh: node not found on PATH or through fnm; cannot run $1" >&2
+# The usage scripts only remind. Exit 2 on UserPromptSubmit would block every prompt.
+case ${script##*/} in
+  statusline.ts | usage-watch.ts) exit 0 ;;
+esac
 exit 2

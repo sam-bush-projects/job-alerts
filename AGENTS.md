@@ -1,8 +1,6 @@
 # AGENTS.md
 
-Job-alerts: users add career-page URLs with include/exclude keywords; a worker polls the pages, extracts postings, and emails deduplicated alerts for new matching jobs. A dashboard shows watch status and health.
-
-Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Read a package's own `AGENTS.md` before you edit it.
+Job-alerts: users add career-page URLs with include/exclude keywords; a worker polls the pages, extracts postings, and emails deduplicated alerts for new matching jobs. A dashboard shows watch status and health. Product and technical source of truth: `job-notification-app-project-plan.md`. Build the **MVP tier only** unless the user or a roadmap gate says otherwise. Read a package's own `AGENTS.md` before you edit it.
 
 ## Status
 
@@ -123,6 +121,7 @@ Subagent turns (`maxTurns` in `.claude/agents/*.md`): planner 40, test-writer 60
 | Acceptance criteria per slice  | `packages/harness/src/specs.ts`          | 5                   |
 | AGENTS.md size                 | `packages/harness/src/context-budget.ts` | 18000               |
 | Trend source max age           | `packages/harness/src/specs.ts`          | 12 months           |
+| Usage handoff threshold        | `.claude/hooks/usage-watch.ts` (percent) | 85                  |
 | Autofix: turns, minutes, PRs   | conflict-autofix.yml/conflict-autofix.ts | 20, 15, 5           |
 
 ## Guardrails
@@ -146,6 +145,7 @@ Scripts in `.claude/hooks/`, set in `.claude/settings.json` (spec: `docs/specs/h
 - `review-record.ts`: records a passing `reviewer` report for the working tree.
 - `review-gate.ts`: denies `git push` if the branch is behind the local `origin/main`, or the pushed tree has no passing review. New content needs a new review. Unlock (a human only): start Claude Code with `JOB_ALERTS_REVIEW_GATE=off`.
 - `stop-check.ts`: with uncommitted changes, runs `pnpm check`; blocks the stop once on failure.
+- `usage-watch.ts`: near a usage limit, says to hand off (`statusline.ts` saves it).
 
 ## Skills
 
@@ -158,13 +158,13 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 
 ## Learning loop
 
-Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: week of <date>" issue with the output of `pnpm retro:collect` (no model runs there). A human runs `/retro` on it, which writes `docs/retros/`. Small fixes go in the retro's own PR, behaviour changes and new tests through `write-spec`. A human approves the PR: the agent queues it only when the human asked. A retro never edits a test to make it pass, weakens a guardrail without the human agreeing, or edits an approved spec's criteria.
+Spec: `docs/specs/learning-loop.md`. Every Monday `retro.yml` opens a "Retro: week of <date>" issue with the output of `pnpm retro:collect` (no model runs there). A human runs `/retro` on it, which writes `docs/retros/`. Small fixes go in the retro's own PR, behaviour changes and new tests through `write-spec`. A human approves the PR: the agent queues it only when the human asked.
 
 ## Connected tools
 
 MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts with them; don't guess. Setup is a human step: `docs/setup.md`, Machines and sessions.
 
-- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Setup: `read -rs GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN` in your own shell; never put the token in a file, not even `~/.bashrc`.
+- `github` (read-only): issues, pull requests and CI runs of this repo. Writes stay with `gh`, within Boundaries. Set `GITHUB_MCP_TOKEN` with `read -rs`; never in a file, not even `~/.bashrc`.
 - `postgres` (read-only): query the local dev database to check what a change wrote. Setup: `pnpm db:readonly-role`.
 - `playwright`: look at UI changes on `localhost`. Serve the page first.
 
