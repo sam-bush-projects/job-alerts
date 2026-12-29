@@ -2,7 +2,7 @@
 // `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's. A
 // handoff for work without a spec (`spec: none`) needs only a `Now:` line in Next session
 // (docs/specs/usage-handoff.md).
-// `session-per-slice.test.ts` runs the check in `pnpm check`.
+// `session-per-slice.test.ts` runs the check in `pnpm check`. `handoffs-cli.ts` lists the open ones.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parseFrontmatter } from './frontmatter.ts';
@@ -14,6 +14,30 @@ const STATES = ['not started', 'in progress', 'in review', 'merged'];
 const SPEC_PATH = /^docs\/specs\/[a-z0-9-]+\.md$/;
 
 type Rows = Record<string, string>[];
+
+/** The handoff file names of the project at `root`, sorted. `_template.md` is not one. */
+export function handoffFiles(root: string): string[] {
+  const dir = join(root, 'docs/handoffs');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.md') && f !== '_template.md')
+    .sort();
+}
+
+/**
+ * The status of the spec at `spec` if it is finished (`implemented` or `superseded`), else
+ * undefined, also when it can't be read. A trailing `# comment` is not part of the status.
+ */
+export function finishedStatus(root: string, spec: string): string | undefined {
+  if (!SPEC_PATH.test(spec)) return undefined;
+  try {
+    const { frontmatter } = parseFrontmatter(spec, readFileSync(join(root, spec), 'utf8'));
+    const status = frontmatter['status']?.replace(/\s+#.*$/, '');
+    return status === 'implemented' || status === 'superseded' ? status : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The problem with a handoff's `spec:`, or undefined. Only the first one is reported. */
 function specProblem(root: string, file: string, spec: string): string | undefined {
@@ -61,13 +85,10 @@ function rowProblems(rows: Rows): string[] {
  * project at `root`. `_template.md` is skipped, and a project with no `docs/handoffs/` passes.
  */
 export function checkHandoffs(root: string): string[] {
-  const dir = join(root, 'docs/handoffs');
-  if (!existsSync(dir)) return [];
   const errors: string[] = [];
-  const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== '_template.md');
-  for (const file of files.sort()) {
+  for (const file of handoffFiles(root)) {
     const fail = (problem: string) => errors.push(`handoffs: docs/handoffs/${file}: ${problem}`);
-    const text = readFileSync(join(dir, file), 'utf8');
+    const text = readFileSync(join(root, 'docs/handoffs', file), 'utf8');
     let spec: string;
     try {
       spec = parseFrontmatter(file, text).frontmatter['spec'] ?? '';

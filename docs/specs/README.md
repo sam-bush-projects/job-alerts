@@ -97,6 +97,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`hooks`](hooks.md) | Foundations | harness | implemented |
 | [`keyword-matching`](keyword-matching.md) | MVP | shared | implemented |
 | [`kubernetes-deploy`](kubernetes-deploy.md) | MVP | api, worker, db, harness | implemented |
+| [`launch-pages`](launch-pages.md) | MVP | web, api, shared | approved (AC-9 pending after deploy) |
 | [`learning-loop`](learning-loop.md) | Foundations | retro, harness | implemented |
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`model-selection`](model-selection.md) | Foundations | harness | implemented |
@@ -119,7 +120,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`template-sync`](template-sync.md) | Foundations | harness | implemented |
 | [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
 | [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | implemented |
-| [`usage-handoff`](usage-handoff.md) | Foundations | harness | approved (slices 1 and 2 of 5 done) |
+| [`usage-handoff`](usage-handoff.md) | Foundations | harness | approved (slices 1 to 3 of 5 done) |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
 | [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |

@@ -52,6 +52,13 @@ function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
       const index = sessions.findIndex((session) => session.tokenHash === tokenHash);
       if (index >= 0) sessions.splice(index, 1);
     },
+    // A user's id is their address here.
+    async deleteUser(userId) {
+      const others = <T extends { email: string }>(list: T[]) =>
+        list.splice(0, list.length, ...list.filter((item) => item.email !== userId));
+      others(rows);
+      others(sessions);
+    },
   };
   const app = buildApp({
     logger,
@@ -68,8 +75,8 @@ function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
     app.inject({ method: 'POST', url: '/auth/sign-in', remoteAddress, payload });
   const wait = (minutes: number) => void (now += minutes * 60_000);
   // A requested link, with the hash the worker would have stored.
-  const link = async () => {
-    await signIn({ email: 'a@example.com' });
+  const link = async (email = 'a@example.com') => {
+    await signIn({ email });
     const token = createAuthToken();
     rows.at(-1)!.tokenHash = await hashAuthToken(token);
     return token;
@@ -91,8 +98,8 @@ function setup(appUrl = `${APP_URL}//`, logger = pino({ enabled: false })) {
     return app.inject({ method: 'POST', url: '/auth/sign-out', headers, ...body });
   };
   // A signed-in browser's `cookie` header.
-  const session = async () => {
-    const response = await press(await link());
+  const session = async (email?: string) => {
+    const response = await press(await link(email));
     return String(response.headers['set-cookie']).split('; ')[0]!;
   };
   // Who the real `authenticate` says a `cookie` header belongs to.
@@ -567,5 +574,72 @@ describe('auth-magic-link', () => {
     // Mapped clients are not lumped together as one IPv6 network.
     await signIn({ email: 'u20@example.com' }, '::ffff:198.51.100.9');
     expect(jobs).toHaveLength(21);
+  });
+});
+
+describe('launch-pages', () => {
+  const account = () => {
+    const context = setup();
+    const deleteUser = vi.spyOn(context.store, 'deleteUser');
+    const remove = (cookie?: string) =>
+      context.app.inject({
+        method: 'DELETE',
+        url: '/auth/account',
+        headers: cookie ? { cookie } : {},
+      });
+    return { ...context, deleteUser, remove };
+  };
+
+  it('AC-6: a valid session deletes exactly that user and clears the cookie', async () => {
+    const { rows, sessions, session, whoIs, deleteUser, remove } = account();
+    const cookie = await session('a@example.com');
+    const other = await session('b@example.com');
+
+    const response = await remove(cookie);
+
+    expect(response.statusCode).toBe(204);
+    const [cleared, ...attributes] = String(response.headers['set-cookie']).split('; ');
+    expect(cleared).toBe('ja_session=');
+    expect(attributes).toEqual(
+      expect.arrayContaining(['Max-Age=0', 'HttpOnly', 'SameSite=Lax', 'Path=/']),
+    );
+    expect(deleteUser.mock.calls).toEqual([['a@example.com']]);
+    expect([...rows, ...sessions].map((item) => item.email)).toEqual([
+      'b@example.com',
+      'b@example.com',
+    ]);
+    expect(await whoIs(other)).toBe('b@example.com');
+  });
+
+  it.each([
+    ['no cookie', () => undefined, 0],
+    ['an unknown token', () => `ja_session=${'A'.repeat(43)}`, 0],
+    ['an expired session', (cookie: string) => cookie, 30 * 24 * 60 + 1],
+  ])('AC-6: %s gets 401 and deletes nothing', async (_label, sent, minutes) => {
+    const { rows, sessions, session, wait, deleteUser, remove } = account();
+    const cookie = await session();
+    wait(minutes);
+
+    const response = await remove(sent(cookie));
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toEqual({
+      error: { code: 'unauthorized', message: expect.any(String) },
+    });
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect([rows.length, sessions.length]).toEqual([1, 1]);
+  });
+
+  it("AC-6: a store failure gets 500 and doesn't clear the cookie", async () => {
+    const { session, deleteUser, remove } = account();
+    const cookie = await session();
+    deleteUser.mockRejectedValue(new Error('auth store: could not delete a user'));
+
+    const response = await remove(cookie);
+
+    expect(response.statusCode).toBe(500);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(deleteUser).toHaveBeenCalledTimes(1);
   });
 });

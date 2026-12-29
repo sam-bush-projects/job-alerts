@@ -110,7 +110,7 @@ Each phase ends at a gate that must pass before the next begins. Dates assume on
 | Foundations and harness | Monorepo, AGENTS.md, CI, local Docker setup, database schema, ten saved career pages as test fixtures | An agent opens a pull request that passes CI with no human edits |
 | MVP: the core loop | Magic-link sign-in, watch create and edit, fetcher, schema.org and selector extractors, hiring-platform feeds, diff, keyword matching, Resend email, dashboard | M1: first real alert from a live page. M2: five users watching twenty pages |
 | v1: coverage and reliability | Embedded hiring-platform lists, Playwright fallback, health alerts, digest, location and remote filters, per-domain rate limits | M3: two clean weeks with at least 90% of new postings detected and under 1% duplicate alerts |
-| Mobile and polish | PWA install, web push, onboarding, accessibility pass, performance budget, privacy policy and unsubscribe audit | M4: launch checklist complete |
+| Mobile and polish | PWA install, web push, onboarding, accessibility pass, performance budget, privacy policy and unsubscribe audit (a first privacy page and introduction shipped with the MVP) | M4: launch checklist complete |
 | Later: AI extraction | LLM-assisted extraction for unknown layouts, browser extension, resume scoring | Chosen from beta usage, not planned in advance |
 
 ## AI-led development harness

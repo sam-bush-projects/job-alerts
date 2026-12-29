@@ -205,3 +205,63 @@ describe('auth-magic-link', () => {
     expect(await store.startSession({ ...input, now, expiresAt: sessionExpiry })).toBe(false);
   });
 });
+
+describe('launch-pages', () => {
+  const { db, close } = createDb(inject('databaseUrl'));
+  afterAll(() => close());
+  const { user, watch, posting, alert, signInToken, session } = schema;
+
+  /** A user with one row in every table that holds their data. */
+  async function seed() {
+    const now = new Date('2026-12-05T10:00:00.000Z');
+    const [owner] = await db
+      .insert(user)
+      .values({ email: `delete-${randomUUID()}@example.com` })
+      .returning();
+    const userId = owner!.id;
+    const [watched] = await db
+      .insert(watch)
+      .values({ userId, url: 'https://example.com/careers' })
+      .returning();
+    const watchId = watched!.id;
+    await db.insert(posting).values({
+      watchId,
+      key: 'job-1',
+      title: 'Engineer',
+      url: 'https://example.com/careers/1',
+      firstSeenAt: now,
+      lastSeenAt: now,
+    });
+    await db.insert(alert).values({ watchId, postingKey: 'job-1' });
+    await db.insert(signInToken).values({ userId, requestIp: randomUUID(), expiresAt: now });
+    await db.insert(session).values({ userId, tokenHash: randomUUID(), expiresAt: now });
+    return { userId, watchId };
+  }
+  /** Every row of one user, table by table. */
+  const rowsOf = async ({ userId, watchId }: { userId: string; watchId: string }) => ({
+    user: await db.select().from(user).where(eq(user.id, userId)),
+    watch: await db.select().from(watch).where(eq(watch.userId, userId)),
+    posting: await db.select().from(posting).where(eq(posting.watchId, watchId)),
+    alert: await db.select().from(alert).where(eq(alert.watchId, watchId)),
+    signInToken: await db.select().from(signInToken).where(eq(signInToken.userId, userId)),
+    session: await db.select().from(session).where(eq(session.userId, userId)),
+  });
+  const counts = (rows: Awaited<ReturnType<typeof rowsOf>>) =>
+    Object.values(rows).map((table) => table.length);
+
+  it("AC-5: deleting a user removes all their rows and leaves another user's unchanged", async () => {
+    const a = await seed();
+    const b = await seed();
+    try {
+      const before = await rowsOf(b);
+      expect(counts(await rowsOf(a))).toEqual([1, 1, 1, 1, 1, 1]);
+
+      await createAuthStore(db).deleteUser(a.userId);
+
+      expect(counts(await rowsOf(a))).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(await rowsOf(b)).toEqual(before);
+    } finally {
+      for (const { userId } of [a, b]) await db.delete(user).where(eq(user.id, userId));
+    }
+  });
+});

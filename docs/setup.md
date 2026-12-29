@@ -67,6 +67,7 @@ The commands and checks are in [`deploy/k8s/README.md`](../deploy/k8s/README.md)
 | Before the first deploy: create the deploy job's Tailscale OIDC login        | CI access, step 4            | done 2026-12-26                                                                             |
 | Set up `production`, with its secret last                                    | CI access, step 5            | done, seen 2026-12-26: see the `production` and `KUBECONFIG` rows under Repository settings |
 | Turn off Cloudflare's Bot Fight Mode for `samuelbush.me`                     | Deploy a version             | done 2026-12-26                                                                             |
+| Delete each hand-made database backup within 30 days (`/privacy` says so)    | Wherever Sam keeps them      | ongoing, from the launch; not checked                                                       |
 
 ## Pending live procedures
 
@@ -86,3 +87,4 @@ A spec stays `approved` until these are recorded in it. This lists shipped slice
 | `platform-feeds`         | AC-15     | A real company on each platform watched: an alert email for a newly published job, whose link opens it                                                                                   | 2026-12-26    | pending                                                                                   |
 | `approval-rules`         | AC-5      | The next approved spec built after this merges, with a slice built by an agent in a cloud thread                                                                                         | after merge   | pending                                                                                   |
 | `usage-handoff`          | AC-6      | A local session on a Pro, Max or Ultra plan, with the Limits threshold set to `1` in an uncommitted edit                                                                                 | after merge   | pending after merge                                                                       |
+| `launch-pages`           | AC-9      | After the deploy: sign in with a second email address you own, add a watch, delete the account, then sign in with that address again                                                     | after merge   | pending after merge                                                                       |
