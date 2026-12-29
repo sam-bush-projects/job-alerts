@@ -99,8 +99,8 @@ Send blocking findings back to `implementer` (or `test-writer` for test gaps) an
 Spec: `docs/specs/session-per-slice.md`.
 
 - One session per task or slice: a spec, one slice, one retro.
-- A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the reviewed plan, the slice states and the `Next session` start line (`pnpm check` checks the file). The next session starts from latest `main`, reads it and builds. The plan is not reviewed again.
-- Hand off when the slice's PR is open (`open-pr` finishes first), after the context was summarized, or when it passes half the window. Finish the current step first.
+- A building session ends at a handoff: `docs/handoffs/<slug>.md` holds the reviewed plan, the slice states and the `Next session` start line. The next session starts from latest `main`, reads it and builds. The plan is not reviewed again.
+- Update the handoff's `Now:` line after every finished step. Hand off at the usage threshold (`usage-watch`), when the slice's PR is open (`open-pr` finishes first), after the context was summarized, or when it passes half the window. Finish the current step first.
 - No session polls, watches or sleeps on CI: report the PR link and CI state, then stop (`open-pr` step 4). A cloud thread woken by its PR's events may fix, queue and report on that PR only. After a local session ends, a red check is a new session's task.
 
 ## Limits
@@ -171,7 +171,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 ## Definition of done
 
 1. Items that apply hold. An approved spec exists in `docs/specs/`, every acceptance criterion has a passing `AC-n:` test, and the spec's status is updated.
-2. `pnpm check` passes. Report the exact commands you ran and their results. Don't claim success before validation is complete.
+2. `pnpm check` passes. Report the exact commands you ran and their results.
 3. Schema changes have a new migration, flagged for human review.
 4. Watch-loop changes test the baseline, no-change, new-posting, keyword match/exclude, duplicate and page-failure paths.
 5. The diff contains no secrets, `.env` files, generated noise or unrelated edits.
@@ -189,7 +189,7 @@ MCP servers in `.mcp.json` (spec: `docs/specs/connected-tools.md`). Check facts 
 
 ## Pull requests
 
-Explain what behaviour changed and why, with test evidence and migration details. The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
+The PR body follows `.github/pull_request_template.md`. Spec: `docs/specs/pr-loop.md`.
 
 The loop: the agent opens the PR with `open-pr`; CI runs `check`, `e2e`, `integration` and `review-verdicts`; the reviewer posts one comment; the agent queues its own PR with `pnpm pr:queue <n>` once every check has passed, unless `open-pr` step 6 stops it. A human merges any PR an agent may not queue, or asks the agent to queue it. Agents never merge, approve or push to `main`, and enable auto-merge only through `pnpm pr:queue <n>`. GitHub may still hold a `queued` result.
 

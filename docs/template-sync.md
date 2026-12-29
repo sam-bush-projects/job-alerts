@@ -93,6 +93,7 @@ Since: 2026-12-13
 | #109        | adapted | #216 | `commit-conventions` slice 2. Not required, no `merge_group`, skips Dependabot.   |
 | #110        | skipped |      | Not needed: the `pr-title` check isn't required here.                             |
 | #111        | adapted | #232 | `usage-handoff` slice 1, with #114. TypeScript hooks.                             |
+| #112        | adapted | #233 | `usage-handoff` slice 2.                                                          |
 | #114        | adapted | #232 | `usage-handoff` slice 1: `run.sh` exits 0 for the two usage scripts.              |
 | #115        | adapted | #202 | `evidence-based-recommendations` slice 1. The 11 exempt specs are this repo's.    |
 | #116        | adapted | #207 | `evidence-based-recommendations` slice 2. `Basis:` ends each numbered finding.    |
