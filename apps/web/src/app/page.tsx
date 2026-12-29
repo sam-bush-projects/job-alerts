@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Dashboard } from '../dashboard/dashboard.tsx';
 import { SignOutButton } from '../dashboard/sign-out-button.tsx';
 
@@ -9,6 +10,11 @@ export default function Page() {
         <SignOutButton />
       </div>
       <Dashboard />
+      <footer className="mt-8">
+        <Link href="/privacy" className="underline">
+          Privacy
+        </Link>
+      </footer>
     </main>
   );
 }
