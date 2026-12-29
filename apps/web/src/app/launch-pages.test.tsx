@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { SESSION_TTL_MS, type Watch } from '@job-alerts/shared';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as Shared from '@job-alerts/shared';
 import type { ReactNode } from 'react';
@@ -162,5 +162,94 @@ describe('launch-pages', () => {
     expect(privacyLink().getAttribute('href')).toBe('/privacy');
     // At the bottom of the page.
     expect(follows(privacyLink(), content)).toBe(true);
+  });
+
+  const QUESTION =
+    "Delete your account? Your watches and their history are deleted too. This can't be undone.";
+  const button = (name: string) => screen.getByRole('button', { name });
+  const asked = () => plain(document.body.textContent ?? '').includes(QUESTION);
+  const opened = () => [...router.push.mock.calls, ...router.replace.mock.calls];
+
+  /** The dashboard with 1 watch; `remove` answers `DELETE /auth/account`. */
+  async function openAccount(remove: () => Promise<Response>) {
+    router.push.mockClear();
+    router.replace.mockClear();
+    const sent: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        const request = `${init?.method ?? 'GET'} ${String(input)}`;
+        sent.push(request);
+        return request === 'DELETE /auth/account' ? remove() : Response.json([watch]);
+      }),
+    );
+    render(
+      <Providers>
+        <DashboardPage />
+      </Providers>,
+    );
+    await screen.findByRole('link', { name: watch.url });
+    return { sent, user: userEvent.setup() };
+  }
+
+  it('AC-7: "Delete account" asks first, and cancelling sends nothing', async () => {
+    const { sent, user } = await openAccount(async () => new Response(null, { status: 204 }));
+    expect(asked()).toBe(false);
+
+    await user.click(button('Delete account'));
+
+    expect(asked()).toBe(true);
+    expect(document.activeElement).toBe(button('Cancel'));
+    expect(sent).toEqual(['GET /watches']);
+
+    await user.click(button('Cancel'));
+
+    expect(asked()).toBe(false);
+    expect(document.activeElement).toBe(button('Delete account'));
+    expect(sent).toEqual(['GET /watches']);
+  });
+
+  it('AC-7: confirming twice quickly sends 1 DELETE /auth/account', async () => {
+    const answer = Promise.withResolvers<Response>();
+    const { sent, user } = await openAccount(() => answer.promise);
+    await user.click(button('Delete account'));
+
+    // Both clicks land before React renders again.
+    const confirm = button('Yes, delete account');
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+
+    expect(sent).toEqual(['GET /watches', 'DELETE /auth/account']);
+    await act(async () => answer.resolve(new Response(null, { status: 204 })));
+    await waitFor(() => expect(opened()).toEqual([['/sign-in']]));
+    expect(sent).toHaveLength(2);
+  });
+
+  it.each([
+    ['a 500', async () => new Response(null, { status: 500 })],
+    ['a network failure', async () => Promise.reject(new TypeError('fetch failed'))],
+  ])('AC-7: after %s, stays on the dashboard, says so and can retry', async (_case, fail) => {
+    let answer: () => Promise<Response> = fail;
+    const { sent, user } = await openAccount(() => answer());
+    await user.click(button('Delete account'));
+
+    await user.click(button('Yes, delete account'));
+
+    const alert = await screen.findByRole('alert');
+    expect(plain(alert.textContent ?? '')).toBe("We couldn't delete your account. Try again.");
+    expect(opened()).toEqual([]);
+    expect(screen.getByRole('link', { name: watch.url })).toBeTruthy();
+
+    answer = async () => new Response(null, { status: 204 });
+    // The confirmation may have stayed open or closed.
+    if (!screen.queryByRole('button', { name: 'Yes, delete account' })) {
+      await user.click(button('Delete account'));
+    }
+    await user.click(button('Yes, delete account'));
+
+    await waitFor(() => expect(opened()).toEqual([['/sign-in']]));
+    expect(sent.filter((request) => request.startsWith('DELETE'))).toHaveLength(2);
   });
 });

@@ -44,6 +44,7 @@ function setup() {
     },
     findSession: async (hash) => sessions.get(hash) ?? null,
     endSession: async (hash) => void sessions.delete(hash),
+    deleteUser: async () => {},
   };
   const watchStore: WatchStore = {
     list: async (userId) => (userId === USER_ID ? [WATCH] : []),

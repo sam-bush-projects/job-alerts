@@ -43,6 +43,9 @@ export interface AuthStore {
 
   /** Deletes the session with this hash, if there is one. */
   endSession(tokenHash: string): Promise<void>;
+
+  /** Deletes the user's row. The cascades delete everything stored for them. */
+  deleteUser(userId: string): Promise<void>;
 }
 
 export type EnqueueSignInLink = (payload: SendSignInLinkPayload) => Promise<void>;

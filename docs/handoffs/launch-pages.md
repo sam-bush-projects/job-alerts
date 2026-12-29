@@ -62,24 +62,24 @@ Size signs: Wide context (6 source files): stays. It is one action's path from b
 
 ## Slices
 
-| #   | State       | Branch                              | PR  |
-| --- | ----------- | ----------------------------------- | --- |
-| 1   | in review   | claude/launch-pages-179858083114500 |     |
-| 2   | not started |                                     |     |
+| #   | State     | Branch                              | PR   |
+| --- | --------- | ----------------------------------- | ---- |
+| 1   | merged    | claude/launch-pages-179858083114500 | #241 |
+| 2   | in review | claude/project-thread-xrbayj        |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/launch-pages.md`, in a new session, after slice 1's pull request has merged.
+Start line: None. Every slice is built. What is left is AC-9, which Sam runs after deploying: record its result in the spec, `docs/setup.md` and the index, and set the spec to `implemented`.
 
-Now: branch claude/launch-pages-179858083114500, uncommitted none, last `pnpm check` passed, next action: merge slice 1's pull request.
+Now: branch claude/project-thread-xrbayj, uncommitted none, last `pnpm check` passed, next action: merge slice 2's pull request, then approve the deploy that contains it.
 
-Read: the spec, this file, `apps/web/src/app/launch-pages.test.tsx`, `apps/web/src/dashboard/sign-out-button.tsx`.
+Read: the spec, and `docs/setup.md`, Pending live procedures.
 
 Lessons:
 
 - In the cloud, `node` is version 22. Install Node 26 from nodejs.org and put it first on `PATH`.
-- The repository is public (checked 2026-12-29), so the issues link works for signed-out visitors.
 - Playwright in the cloud: the repository's version wants another browser build. Use a temporary config outside the repository that spreads `playwright.config.ts` and sets `launchOptions.executablePath` to `/opt/pw-browsers/chromium`.
-- The privacy page already names "Delete account", so no deploy may be approved between slice 1 and slice 2.
+- `pnpm test:int` in the cloud, without Docker: start the installed Postgres 16 and Redis, and create a `uuidv7()` function in `template1`, which Postgres 18 has built in. CI still runs the real version.
+- The privacy page already names "Delete account", so no deploy may be approved that contains slice 1 without slice 2.
