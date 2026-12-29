@@ -1,5 +1,5 @@
 ---
-status: draft # draft | approved | implemented | superseded
+status: approved # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [web, api, shared]
 evidence-date: 2026-12-29
@@ -26,7 +26,7 @@ A person who opens the site for the first time sees an email field and nothing e
 - Reading a company's own careers page that embeds a platform's list: its own spec, next after launch (`platform-feeds`, Scope).
 - Database backups: a later spec (`auto-deploy`, Scope). Until then Sam takes them by hand.
 - Removing old sign-in requests and expired sessions on a schedule: v1 (`auth-magic-link`, Open questions).
-- Limiting who may sign up: not planned (question 1).
+- Limiting who may sign up: not planned. The launch is for a few people Sam sends the link to, and sign-up stays open.
 
 ## Behaviour
 
@@ -44,14 +44,14 @@ Below the form is a "Privacy" link to `/privacy`. The dashboard has the same lin
 
 `/privacy` is a static page in `apps/web` that needs no sign-in and sends no request to the API. It states only what the code does:
 
-| Topic     | What it says                                                                                                                                                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Stored    | Your email address, your watches and keywords, the jobs found on your pages, the alerts sent to you, and when you signed in. Each request for a sign-in link is stored with your IP address (for IPv6, only the network part).             |
-| Used for  | Signing you in, checking your pages, sending your alerts, and stopping abuse of the sign-in form. No ads and no analytics, and nothing is sold.                                                                                            |
-| Shared    | Resend delivers the emails, so it handles your address and what the emails say. Cloudflare carries the traffic to this site, so it handles your IP address. The career pages you watch are read by our server and aren't told who you are. |
-| Cookie    | One cookie, `ja_session`, keeps you signed in for 30 days.                                                                                                                                                                                 |
-| Kept      | Until you delete your account. Deleting a watch deletes its jobs and alerts at once. Backup copies can hold deleted data for up to 30 days, and Resend keeps its own record of sent emails.                                                |
-| Your ways | Stop one watch with the link in any alert email. Delete everything with "Delete account" on your dashboard. Ask questions through the contact in question 2.                                                                               |
+| Topic     | What it says                                                                                                                                                                                                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored    | Your email address, your watches and keywords, the jobs found on your pages, the alerts sent to you, and when you signed in. Each request for a sign-in link is stored with your IP address (for IPv6, only the network part).                                                            |
+| Used for  | Signing you in, checking your pages, sending your alerts, and stopping abuse of the sign-in form. No ads and no analytics, and nothing is sold.                                                                                                                                           |
+| Shared    | Resend delivers the emails, so it handles your address and what the emails say. Cloudflare carries the traffic to this site, so it handles your IP address. The career pages you watch are read by our server and aren't told who you are.                                                |
+| Cookie    | One cookie, `ja_session`, keeps you signed in for 30 days.                                                                                                                                                                                                                                |
+| Kept      | Until you delete your account. Deleting a watch deletes its jobs and alerts at once. Backup copies can hold deleted data for up to 30 days, and Resend keeps its own record of sent emails.                                                                                               |
+| Your ways | Stop one watch with the link in any alert email. Delete everything with "Delete account" on your dashboard. Ask questions in the repository's GitHub issues (`https://github.com/sam-bush-projects/job-alerts/issues`), which are public, so the page says to leave personal details out. |
 
 The page shows the date it was last changed. A later change to what is stored updates this page in the same pull request.
 
@@ -97,20 +97,9 @@ Until slice 2 ships, the privacy page must not promise the "Delete account" butt
 
 ## Open questions
 
-- **Who is the launch for?** Default: A.
+None open.
 
-  | Option                                                                      | Basis    | Evidence                                                                                                             | Source                                     |
-  | --------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-  | **A. A few people Sam sends the link to; sign-up stays open (recommended)** | data     | The plan's MVP gate is five users watching twenty pages, and sign-up is open today, so nothing more has to be built. | `job-notification-app-project-plan.md:111` |
-  | B. Anyone, announced in public                                              | judgment | Resend's current plan stops at 100 emails a day, sign-in links included, and there are no automatic backups yet.     |                                            |
-  | C. Only Sam                                                                 | judgment | The app already works for Sam, so this spec can wait.                                                                |                                            |
-
-- **How can a user ask about their data?** Default: A.
-
-  | Option                                                 | Basis    | Evidence                                                                                                                       | Source |
-  | ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ |
-  | **A. A link to the repository's issues (recommended)** | judgment | It needs no new inbox and publishes no private address. Issues are public, so the page says not to put personal details there. |        |
-  | B. An email address that Sam chooses                   | judgment | Private, and what most people expect, but Sam has to name an address to publish.                                               |        |
+Sam approved the spec on 2026-12-29 with both defaults. The launch is for a few people Sam sends the link to: that matches the plan's M2 gate, and a public launch would need automatic backups and more than Resend's 100 emails a day. The contact on the privacy page is the repository's issues, which needs no new inbox and publishes no private address.
 
 ## Dependencies
 

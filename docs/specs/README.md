@@ -97,7 +97,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`hooks`](hooks.md) | Foundations | harness | implemented |
 | [`keyword-matching`](keyword-matching.md) | MVP | shared | implemented |
 | [`kubernetes-deploy`](kubernetes-deploy.md) | MVP | api, worker, db, harness | implemented |
-| [`launch-pages`](launch-pages.md) | MVP | web, api, shared | draft |
+| [`launch-pages`](launch-pages.md) | MVP | web, api, shared | approved |
 | [`learning-loop`](learning-loop.md) | Foundations | retro, harness | implemented |
 | [`merge-main-before-push`](merge-main-before-push.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`model-selection`](model-selection.md) | Foundations | harness | implemented |
