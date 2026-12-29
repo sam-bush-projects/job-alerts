@@ -70,7 +70,7 @@ Read each handoff in full, and move follow-ups that are still open to the PR's R
 | 1   | merged      | claude/project-thread-togo71 | #232 |
 | 2   | merged      | claude/project-thread-gi5w0h | #233 |
 | 3   | merged      | claude/project-thread-8liwt2 | #239 |
-| 4   | in review   | claude/project-thread-0n2eja |      |
+| 4   | in review   | claude/project-thread-0n2eja | #245 |
 | 5   | not started |                              |      |
 
 ## Next session
