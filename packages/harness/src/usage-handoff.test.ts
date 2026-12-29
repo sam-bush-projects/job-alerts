@@ -346,4 +346,32 @@ describe('usage-handoff', () => {
       'handoffs: docs/handoffs/other.md: spec file docs/specs/missing.md does not exist',
     ]);
   });
+
+  it('AC-10: the resume skill picks up from the Now: line on the branch and deletes with -d', () => {
+    const skill = readRepo('.claude/skills/resume/SKILL.md');
+    const steps = section(skill, 'Steps');
+    expect.soft(steps).toContain('pnpm handoffs');
+    expect.soft(steps).toContain('`Now:`');
+    expect.soft(steps).toContain('git branch -d');
+    expect
+      .soft(steps.replace(/\s+/g, ' '), 'reads the handoff again after switching branch')
+      .toMatch(/\bswitch\b.*\bread(ing)? (the |that )?handoff\b[^.]*\bagain\b/i);
+  });
+
+  it('AC-10: resume never runs -D, deletes a remote branch or reviews a plan again', () => {
+    const never = section(readRepo('.claude/skills/resume/SKILL.md'), 'Never');
+    const rules = never.split('\n').filter((line) => /\bnever\b/i.test(line));
+    const forbids = (pattern: RegExp) => rules.some((line) => pattern.test(line));
+    expect.soft(forbids(/git branch -D\b/), 'git branch -D').toBe(true);
+    expect.soft(forbids(/\bremote branch/i), 'remote branches').toBe(true);
+    expect
+      .soft(forbids(/\breview\b[^.]*\bplan\b[^.]*\bagain\b/i), 'reviewing a plan again')
+      .toBe(true);
+  });
+
+  it('AC-10: AGENTS.md lists the resume skill and the pnpm handoffs command', () => {
+    const agents = readRepo('AGENTS.md');
+    expect.soft(section(agents, 'Skills')).toContain('`resume`');
+    expect.soft(section(agents, 'Commands')).toMatch(/^pnpm handoffs\b/m);
+  });
 });

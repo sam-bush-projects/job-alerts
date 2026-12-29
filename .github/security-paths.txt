@@ -35,6 +35,9 @@ packages/harness/src/pr-verdicts.ts
 packages/harness/src/security-paths.ts
 packages/harness/src/refactor-check.ts
 packages/harness/src/commit-subject.ts
+packages/harness/src/handoffs-cli.ts
+packages/harness/src/handoffs.ts
+packages/harness/src/frontmatter.ts
 
 # Sign-in
 **/auth/**
