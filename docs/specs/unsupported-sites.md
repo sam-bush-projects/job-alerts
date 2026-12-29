@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [db, worker, shared, api, web]
 ---
@@ -101,3 +101,12 @@ None open. Sam approved the spec on 2026-12-25 with every default below. The rev
 - `watch-dashboard` (implemented): gains one row in its state table, and its delayed rule (AC-8 there) gets the exception.
 - `posting-extraction` (implemented): supplies `unsupported-page`. Slice 1 adds the reason `extraction-error` to it.
 - `platform-feeds` (approved): independent. Either can be built first.
+
+## Results
+
+Live-procedure results, recorded after merge.
+
+- **AC-8:** passed, except that the 2-minute limit wasn't timed, 2026-12-26 to 2026-12-29 UTC. Sam ran it on the cluster, starting on version 6bda464, and pasted what the dashboard showed.
+  - The page was <https://www.python.org/jobs/>. Its robots.txt allows our bot to read it, and its legal page says nothing about automated reading.
+  - 2026-12-26 07:51: "Not supported yet" with the full help text, "Last checked" less than a minute ago. When the watch was added wasn't noted; Sam had the go-ahead at 07:45.
+  - 2026-12-29 00:16: the same label and text, "Last checked" 16 hours ago, seen on the third day, not the next one. That check ran about 48 hours after the first, which fits a daily schedule. AC-6's test proves the 24 hours.

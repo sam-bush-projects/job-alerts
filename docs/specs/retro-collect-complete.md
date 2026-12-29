@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 phase: Foundations
 packages: [retro]
 evidence-date: 2026-12-28
@@ -52,18 +52,19 @@ Test file: `packages/retro/src/complete.test.ts`. All offline, with a fake `gh`.
 | 1   | AC-1, AC-2, AC-3, AC-4 | Walking skeleton: every PR of the range read through `gh api`, printed in today's table. | 300             |
 | 2   | AC-5, AC-6, AC-7       | Honest counts: failed attempts and the totals line.                                      | 180             |
 
+Slice 2 joins two small changes to the same printed counts, so it stays one slice.
+
 ## Open questions
 
-- **Which failures should the CI column count?** Default: A.
+None open.
 
-  | Option                                    | Basis    | Evidence                                                                                                 | Source                       |
-  | ----------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------- |
-  | **A. Every failed attempt (recommended)** | data     | Re-runs hid seven failed attempts on #171, #212 and #213 in the week of 2026-12-21.                      | `docs/retros/2026-W52.md:34` |
-  | B. Only the last attempt, as now          | judgment | Keeps the numbers comparable with older retros, but a red run that somebody had to restart stays hidden. |                              |
+## Decisions
+
+1. **The CI column counts every failed attempt** (Sam, 2026-12-29, with the approval of this spec). Re-runs hid seven failed attempts on #171, #212 and #213 in the week of 2026-12-21 (`docs/retros/2026-W52.md`). The alternative was the last attempt only, which keeps older retros comparable.
 
 ## Dependencies
 
-- `learning-loop`: the command, the table and the Monday issue. Its AC-5 names the `gh pr list` call, so slice 1 updates that criterion and its test.
+- `learning-loop`: the command, the table and the Monday issue. Its AC-5 names the `gh pr list` call, so slice 1 updates that criterion and its test. The CLI tests of its AC-1 and AC-2 in `packages/retro/src/collect.test.ts` use the same fake, so they move to `gh api` with their fixtures.
 - `retro-collect-accuracy`: AC-4 is removed. The tests of AC-1 and AC-7 fake `gh run list`, so slice 1 moves them to `gh api`; what they prove stays.
 - `agent-commits`: how agent commits are recognised stays. Its AC-3 names the `gh pr view` call, so slice 1 updates that criterion and its test.
 - `vertical-slices`: AC-11 stays. Its test in `packages/retro/src/core-lines.test.ts` fakes `gh pr view`, so slice 1 moves it to `gh api`.
