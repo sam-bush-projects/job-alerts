@@ -355,7 +355,7 @@ describe('usage-handoff', () => {
     expect.soft(steps).toContain('git branch -d');
     expect
       .soft(steps.replace(/\s+/g, ' '), 'reads the handoff again after switching branch')
-      .toMatch(/\bswitch\b.*\bread(ing)? (the |that )?handoff\b[^.]*\bagain\b/i);
+      .toMatch(/\bswitch to the branch\b.*\bread(ing)? (the |that )?handoff\b[^.]*\bagain\b/i);
   });
 
   it('AC-10: resume never runs -D, deletes a remote branch or reviews a plan again', () => {

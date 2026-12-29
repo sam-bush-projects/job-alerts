@@ -68,7 +68,7 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-togo71 | #232 |
 | 2   | merged      | claude/project-thread-gi5w0h | #233 |
-| 3   | in review   | claude/project-thread-8liwt2 |      |
+| 3   | in review   | claude/project-thread-8liwt2 | #239 |
 | 4   | not started |                              |      |
 | 5   | not started |                              |      |
 
