@@ -40,10 +40,10 @@ One home per rule: valid usage windows and file paths in `.claude/hooks/statusli
 
 ### Before slice 4: two docs-only PRs (ai-bootstrap #119)
 
-Read each handoff in full, and move follow-ups that are still open to the PR's Risks. Listed again on 2026-12-29: 14 were finished, with `unsupported-sites` new since the plan. List them once more before PR B.
+Read each handoff in full, and move follow-ups that are still open to the PR's Risks. Listed again on 2026-12-29: 14 were finished, with `unsupported-sites` new since the plan.
 
 - A (done, branch `claude/project-thread-qvwag7`): `agent-queue`, `conflict-autofix`, `context-budget`, `review-verdicts`. The known parser gaps moved into `docs/specs/review-verdicts.md`.
-- B: `auth-magic-link`, `commit-conventions`, `cross-pr-conflicts`, `evidence-based-recommendations`, `network-policies`, `refactor-step`, `setup-check`, `unsupported-sites`, `watch-dashboard`, `worker-egress`.
+- B (done, branch `claude/project-thread-hul3gl`; the list was still right): `auth-magic-link`, `commit-conventions`, `cross-pr-conflicts`, `evidence-based-recommendations`, `network-policies`, `refactor-step`, `setup-check`, `unsupported-sites`, `watch-dashboard`, `worker-egress`.
 
 ### Slice 4 (AC-9; ai-bootstrap #121, part of #124)
 
@@ -75,11 +75,11 @@ Read each handoff in full, and move follow-ups that are still open to the PR's R
 
 ## Next session
 
-Start line: `Delete the finished handoffs of docs/handoffs/usage-handoff.md, "Before slice 4", PR B`, in a new session, after PR A has merged. Then `Build slice 4 of docs/specs/usage-handoff.md`, in its own session after PR B has merged.
+Start line: `Build slice 4 of docs/specs/usage-handoff.md`, in a new session, after PR B has merged.
 
-Now: branch claude/project-thread-qvwag7, PR A built, nothing uncommitted, last `pnpm check` passed, next action: once PR A has merged, from latest `main`, list the finished handoffs again and delete those of PR B.
+Now: branch claude/project-thread-hul3gl, PR B built, nothing uncommitted, last `pnpm check` passed, next action: once PR B has merged, build slice 4 from latest `main`.
 
-Read: the spec, and "Before slice 4" above.
+Read: the spec, and slice 4 of the plan above. List the finished handoffs first: one that finished since PR B fails the new check.
 
 Lessons:
 
