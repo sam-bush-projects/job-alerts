@@ -1,5 +1,7 @@
 // Handoff rules (docs/specs/session-per-slice.md): each `docs/handoffs/<slug>.md` names the spec
-// `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's.
+// `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's. A
+// handoff for work without a spec (`spec: none`) needs only a `Now:` line in Next session
+// (docs/specs/usage-handoff.md).
 // `session-per-slice.test.ts` runs the check in `pnpm check`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -20,6 +22,15 @@ function specProblem(root: string, file: string, spec: string): string | undefin
   if (!existsSync(join(root, spec))) return `spec file ${spec} does not exist`;
   if (posix.basename(spec) !== file) return `file name differs from its spec's, ${spec}`;
   return undefined;
+}
+
+/** A placeholder of `_template.md`'s `Now:` line that nobody replaced. */
+const NOW_PLACEHOLDER = /<(name|files or none|result|one step)>/;
+
+/** The text of a handoff's `Now:` line in Next session, or undefined if none is filled. */
+export function nowLine(text: string): string | undefined {
+  const now = /^Now:[ \t]*(\S.*)$/m.exec(section(text, 'Next session'))?.[1]?.trim();
+  return now && !NOW_PLACEHOLDER.test(now) ? now : undefined;
 }
 
 const numbers = (rows: Rows) =>
@@ -63,6 +74,10 @@ export function checkHandoffs(root: string): string[] {
     } catch {
       // Without frontmatter the file isn't a handoff yet, so report only that.
       fail('frontmatter is missing or is not flat `key: value` lines');
+      continue;
+    }
+    if (spec === 'none') {
+      if (!nowLine(text)) fail('spec: none needs a Now: line in Next session');
       continue;
     }
     const problem = specProblem(root, file, spec);
