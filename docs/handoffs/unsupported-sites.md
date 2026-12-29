@@ -99,18 +99,16 @@ Files, in order (red, green, docs):
 
 ## Slices
 
-| #   | State     | Branch                       | PR   |
-| --- | --------- | ---------------------------- | ---- |
-| 1   | merged    | claude/project-thread-fv3o7d | #168 |
-| 2   | in review | claude/project-thread-nr2ixq |      |
+| #   | State  | Branch                       | PR   |
+| --- | ------ | ---------------------------- | ---- |
+| 1   | merged | claude/project-thread-fv3o7d | #168 |
+| 2   | merged | claude/project-thread-nr2ixq | #174 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: none. Every slice is built.
-
-Once slice 2 is deployed, a human runs AC-8 (`docs/setup.md`, Pending live procedures) and records it in the spec, which then becomes `implemented`.
+None: every slice is built, and AC-8 passed on 2026-12-29 (see the spec's Results).
 
 Lessons:
 
