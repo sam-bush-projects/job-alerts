@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Dashboard } from '../dashboard/dashboard.tsx';
+import { DeleteAccount } from '../dashboard/delete-account.tsx';
 import { SignOutButton } from '../dashboard/sign-out-button.tsx';
 
 export default function Page() {
@@ -10,8 +11,9 @@ export default function Page() {
         <SignOutButton />
       </div>
       <Dashboard />
-      <footer className="mt-8">
-        <Link href="/privacy" className="underline">
+      <footer className="mt-8 space-y-4">
+        <DeleteAccount />
+        <Link href="/privacy" className="inline-block underline">
           Privacy
         </Link>
       </footer>

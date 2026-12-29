@@ -16,6 +16,7 @@ import {
   type AuthStore,
   type EnqueueSignInLink,
 } from './auth.ts';
+import { createAuthenticate } from './authenticate.ts';
 import { clearedSessionCookie, readSessionToken, sessionCookie } from './cookie.ts';
 import { renderConfirmPage, renderInvalidPage, renderSpentPage } from './pages.ts';
 
@@ -81,20 +82,32 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
       .redirect(homeUrl, 303);
   });
 
+  const authenticate = createAuthenticate({ store, clock });
+
   // The body is never read, so an empty one sent as JSON is fine. Other types get 415, so a
   // cross-site form can't sign anyone out.
-  app.register(async (signOut) => {
-    signOut.removeAllContentTypeParsers();
-    signOut.addContentTypeParser(
+  app.register(async (bodiless) => {
+    bodiless.removeAllContentTypeParsers();
+    bodiless.addContentTypeParser(
       'application/json',
       { parseAs: 'string', bodyLimit: 1024 },
       (_request, _body, done) => done(null),
     );
 
     // The answer is the same whether or not there was a session.
-    signOut.post('/auth/sign-out', async (request, reply) => {
+    bodiless.post('/auth/sign-out', async (request, reply) => {
       const token = readSessionToken(request.headers.cookie);
       if (token) await store.endSession(await hashAuthToken(token));
+      return reply.code(204).header('set-cookie', clearedSessionCookie(secure)).send();
+    });
+
+    // The SameSite=Lax cookie isn't sent with a cross-site DELETE.
+    bodiless.delete('/auth/account', async (request, reply) => {
+      const userId = await authenticate(request);
+      if (!userId)
+        return reply.code(401).send(errorBody('unauthorized', 'Sign in to delete your account.'));
+      await store.deleteUser(userId);
+      // Only after the delete: a failure leaves the user signed in.
       return reply.code(204).header('set-cookie', clearedSessionCookie(secure)).send();
     });
   });

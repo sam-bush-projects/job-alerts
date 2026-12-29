@@ -105,5 +105,13 @@ export function createAuthStore(db: Db): AuthStore {
         throw new Error('auth store: could not end a session');
       }
     },
+
+    async deleteUser(userId) {
+      try {
+        await db.delete(user).where(eq(user.id, userId));
+      } catch {
+        throw new Error('auth store: could not delete a user');
+      }
+    },
   };
 }
