@@ -70,16 +70,16 @@ Read each handoff in full, and move follow-ups that are still open to the PR's R
 | 1   | merged      | claude/project-thread-togo71 | #232 |
 | 2   | merged      | claude/project-thread-gi5w0h | #233 |
 | 3   | merged      | claude/project-thread-8liwt2 | #239 |
-| 4   | not started |                              |      |
+| 4   | in review   | claude/project-thread-0n2eja |      |
 | 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 4 of docs/specs/usage-handoff.md`, in a new session, after PR B has merged.
+Start line: `Build slice 5 of docs/specs/usage-handoff.md`, in a new session, after slice 4's PR has merged.
 
-Now: branch claude/project-thread-hul3gl, PR B built, nothing uncommitted, last `pnpm check` passed, next action: once PR B has merged, build slice 4 from latest `main`.
+Now: branch claude/project-thread-0n2eja, slice 4 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged, build slice 5 from latest `main`.
 
-Read: the spec, and slice 4 of the plan above. List the finished handoffs first: one that finished since PR B fails the new check.
+Read: the spec, and slice 5 of the plan above.
 
 Lessons:
 
@@ -89,7 +89,9 @@ Lessons:
 - `pnpm check` fails on an `adapted` ledger row with no PR number: commit it as `pending`, then fill it in once the PR exists.
 - Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.
 - `connected-tools` AC-8 wants Connected tools to say how to set `GITHUB_MCP_TOKEN`, which this plan had missed.
-- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read: slice 4 uses it. `handoffFiles()` is the one list of handoff files.
+- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read. `checkHandoffs()` uses it, and slice 5 does for its first `cleanup:` line. `handoffFiles()` is the one list of handoff files.
 - `pnpm handoffs` lists a handoff with broken frontmatter as open, so its work isn't hidden.
 - The tests of `pnpm handoffs` look only at its `open:` lines, so slice 5 can print more. Its `resume` skill already describes the `cleanup:` lines.
 - Still open from slice 1: a window counts as already warned only when `resets_at` is exactly the same, so a reset time that shifts by a second would warn again. Not seen so far.
+- Slice 5 leaves AC-6 (live) open, so its PR keeps this handoff and the spec `approved`. The PR that records AC-6 sets `implemented` and deletes this file (`implement-spec` step 14).
+- The ledger's ai-bootstrap #124 row stays `pending` until slice 5 ports the rest: slice 5 sets it to `adapted`, with its PR.

@@ -1,7 +1,7 @@
 // Handoff rules (docs/specs/session-per-slice.md): each `docs/handoffs/<slug>.md` names the spec
 // `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's. A
-// handoff for work without a spec (`spec: none`) needs only a `Now:` line in Next session
-// (docs/specs/usage-handoff.md).
+// handoff for work without a spec (`spec: none`) needs only a `Now:` line in Next session, and a
+// handoff whose spec is finished has to be deleted (docs/specs/usage-handoff.md).
 // `session-per-slice.test.ts` runs the check in `pnpm check`. `handoffs-cli.ts` lists the open ones.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -83,6 +83,7 @@ function rowProblems(rows: Rows): string[] {
 /**
  * One `handoffs: docs/handoffs/<file>: <problem>` message per problem in the handoffs of the
  * project at `root`. `_template.md` is skipped, and a project with no `docs/handoffs/` passes.
+ * A handoff whose spec is finished gets only the message to delete it.
  */
 export function checkHandoffs(root: string): string[] {
   const errors: string[] = [];
@@ -99,6 +100,11 @@ export function checkHandoffs(root: string): string[] {
     }
     if (spec === 'none') {
       if (!nowLine(text)) fail('spec: none needs a Now: line in Next session');
+      continue;
+    }
+    const status = finishedStatus(root, spec);
+    if (status) {
+      fail(`spec is ${status}; delete this handoff`);
       continue;
     }
     const problem = specProblem(root, file, spec);
