@@ -17,11 +17,11 @@ pnpm test  # unit + fixture tiers (no network); pnpm test:int: *.int.test.ts on 
 pnpm exec vitest run <path>  # one test file; one package's script: pnpm --filter @job-alerts/<pkg> <script>
 docker compose up -d --wait  # local Postgres (host port 5433) + Redis (6379)
 pnpm db:generate  # create a migration from schema changes (no database needed); pnpm db:migrate applies them (local only)
-pnpm db:readonly-role  # create/update the SELECT-only role for the postgres MCP server (local only)
 pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fixture (live request; check the site's terms first)
 pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` login)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
+pnpm handoffs  # open handoffs, each with its next action
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
 pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (guards tests, specs etc.)
@@ -154,7 +154,7 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 - `write-spec` drafts a spec for a human to approve; `implement-spec` builds one slice per session; `add-migration` and `add-extractor` cover schema changes and career pages (`add-extractor` waits for `posting-extraction`).
 - `open-pr`: opens the PR, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
-- `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`.
+- `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`. `resume`: picks up open work from its handoff.
 
 ## Learning loop
 

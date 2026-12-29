@@ -10,7 +10,7 @@ Reviewed 2026-12-28 by the main session. A port: read the named ai-bootstrap PRs
 
 One home per rule: valid usage windows and file paths in `.claude/hooks/statusline.ts` (imported by `usage-watch.ts`); a filled `Now:` line in `nowLine()` and a finished spec in `finishedStatus()`, both in `handoffs.ts`; a merged branch in `addsNothing()` in `merge-tree.ts`.
 
-`AGENTS.md` starts at 17,996 bytes and 199 lines (limits 18,000 and under 200), so each slice shortens it first. It is at 17,931 bytes and 199 lines after slice 2. Check with `pnpm check` that no test pins a text before you count on removing it.
+`AGENTS.md` starts at 17,996 bytes and 199 lines (limits 18,000 and under 200), so each slice shortens it first. It is at 17,935 bytes and 199 lines after slice 3. Check with `pnpm check` that no test pins a text before you count on removing it.
 
 ### Slice 1 (AC-1, AC-2, AC-3, AC-6; ai-bootstrap #111, #114)
 
@@ -67,18 +67,18 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 | #   | State       | Branch                       | PR   |
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-togo71 | #232 |
-| 2   | in review   | claude/project-thread-gi5w0h | #233 |
-| 3   | not started |                              |      |
+| 2   | merged      | claude/project-thread-gi5w0h | #233 |
+| 3   | in review   | claude/project-thread-8liwt2 | #239 |
 | 4   | not started |                              |      |
 | 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Build slice 3 of docs/specs/usage-handoff.md`, in a new session, after slice 2's PR has merged.
+Start line: `Delete the finished handoffs of docs/handoffs/usage-handoff.md, "Before slice 4", PR A`, in a new session, after slice 3's PR has merged. Then PR B, and after both `Build slice 4 of docs/specs/usage-handoff.md`, each in its own session.
 
-Now: branch claude/project-thread-gi5w0h, slice 2 built and in review, nothing uncommitted, last `pnpm check` passed, next action: from latest `main`, set slice 2 to `merged` with its PR, then write slice 3's failing tests.
+Now: branch claude/project-thread-8liwt2, slice 3 built and in review, nothing uncommitted, last `pnpm check` passed, next action: from latest `main`, set slice 3 to `merged` with its PR, then list the finished handoffs again and delete those of PR A.
 
-Read: the spec and "Slice 3" above.
+Read: the spec, and "Before slice 4" above.
 
 Lessons:
 
@@ -88,4 +88,7 @@ Lessons:
 - `pnpm check` fails on an `adapted` ledger row with no PR number: commit it as `pending`, then fill it in once the PR exists.
 - Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.
 - `connected-tools` AC-8 wants Connected tools to say how to set `GITHUB_MCP_TOKEN`, which this plan had missed.
+- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read: slice 4 uses it. `handoffFiles()` is the one list of handoff files.
+- `pnpm handoffs` lists a handoff with broken frontmatter as open, so its work isn't hidden.
+- The tests of `pnpm handoffs` look only at its `open:` lines, so slice 5 can print more. Its `resume` skill already describes the `cleanup:` lines.
 - Still open from slice 1: a window counts as already warned only when `resets_at` is exactly the same, so a reset time that shifts by a second would warn again. Not seen so far.

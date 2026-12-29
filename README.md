@@ -333,7 +333,7 @@ How this repository expects work to flow (details in [AGENTS.md](AGENTS.md)):
 2. **Build it with subagents.** Ask Claude to implement an approved spec, for example "Implement `docs/specs/posting-extraction.md` using the planner, test-writer, implementer, refactorer and reviewer subagents." It plans, writes failing tests named `AC-n: …`, writes the code until `pnpm check` passes, cleans it up, and reviews its own diff. It reviews its own plan before it builds, and asks you only if the plan would change the spec or break a rule.
 3. **Open a pull request** with `/open-pr`. CI runs the checks, an AI reviewer posts a comment, and Claude adds its own PR to the merge queue once its checks pass. Changes to its own limits wait for you. Claude never merges directly.
 
-Other skills: `/add-migration` (database schema changes), `/add-extractor` (career-page parsers), `/retro` (the weekly retro).
+Other skills: `/add-migration` (database schema changes), `/add-extractor` (career-page parsers), `/retro` (the weekly retro), `/resume` (pick up open work from its handoff).
 
 ### 10. Safety rails you'll run into
 

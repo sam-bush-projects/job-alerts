@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @job-alerts/db migrate",
     "db:readonly-role": "pnpm --filter @job-alerts/db readonly-role",
     "fixture:capture": "pnpm --filter @job-alerts/worker capture-fixture",
+    "handoffs": "node packages/harness/src/bin/handoffs.ts",
     "pr:conflicts": "node packages/harness/src/bin/pr-conflicts.ts",
     "pr:queue": "node packages/harness/src/bin/pr-queue.ts",
     "review:verdicts": "node packages/harness/src/bin/review-verdicts.ts",
