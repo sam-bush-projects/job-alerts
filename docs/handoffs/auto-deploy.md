@@ -59,7 +59,7 @@ Built with slice 4, then split off. Applied to `main` from a patch on 2026-12-27
 - **Clock.** `deploy.sh` reads the time only from `date +%s`. In the tests, a `date` stand-in prints a number that `sleep` and slow calls advance, so every limit is tested without real waiting.
 - **Migration.** Polled every 5 seconds with `kubectl get job`, up to 270 seconds. A failed read stops the deploy, like every other failed call. `jobs/migrate.yaml` gets `activeDeadlineSeconds: 300`.
 - **Rollouts** share one budget of 300 seconds, never `0s`, which kubectl reads as no limit. **`/healthz`** stops at 60 seconds in total; 12 hanging tries take 115 seconds now.
-- **AC-8:** a runbook section, and a row in `docs/setup.md`.
+- **AC-8:** a runbook section. The live check is recorded in the spec's Results.
 - The last `/healthz` try starts at 55 seconds at most, so the check ends within 60.
 
 ### Risks
@@ -78,15 +78,15 @@ Built with slice 4, then split off. Applied to `main` from a patch on 2026-12-27
 | 3   | merged      | claude/project-thread-n1tboe | 172 |
 | 4   | merged      | claude/project-thread-njuzlo | 212 |
 | 5   | not started |                              |     |
-| 6   | in review   | claude/project-thread-uouyem |     |
+| 6   | merged      | claude/project-thread-uouyem | 220 |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/auto-deploy.md`, in a new session, after slice 6's pull request has merged. It needs Sam's yes to correcting one line of `network-policies` in the same pull request, and the manifest from the control node, without passwords.
+Start line: `Build slice 5 of docs/specs/auto-deploy.md`, in a new session. It needs Sam's yes to correcting one line of `network-policies` in the same pull request, and the manifest from the control node, without passwords.
 
-What is left of AC-5 is in the spec's Results. AC-8 is a live check for Sam after slice 6 merges (`docs/setup.md`).
+What is left of AC-5 is in the spec's Results. AC-8 passed on 2026-12-29.
 
 Read: the spec, this file, `deploy/k8s/deploy.sh` and `packages/harness/src/auto-deploy.test.ts`.
 

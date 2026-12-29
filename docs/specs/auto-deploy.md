@@ -133,6 +133,14 @@ Changes after Sam's approval: one click instead of automatic deploys, the `chang
   - Sam ran `kubectl -n job-alerts get deploy -o wide` on the control node after it, at about 20:20 UTC. The API, web and worker each showed 2/2 ready, with the image tag `b8a4c1531c2e23ae4b9fa5790de86045634a54c2b87d76276abaa30305d1a792`.
   - Left: a green job for a merge that itself changes the API, web or worker, and the output of `kubectl -n job-alerts get deploy -o wide` after it.
 
+2026-12-29 UTC, from the log of the `images` run on GitHub and Sam's terminal on the control node.
+
+- **AC-4:** the first deploy with the time limits, run 52245171584 (`003f468`), was green in 1 minute 2 seconds. No limit was reached, so the limits themselves are proven only by the tests.
+- **AC-8:** passed. Sam ran the runbook's "Check: a broken worker keeps the old one running" at about 04:35 UTC, with no deploy running or waiting.
+  - `kubectl set image` to the tag `no-such-tag`, then `kubectl rollout status --timeout=60s`: `error: timed out waiting for the condition`.
+  - The new pod showed `ImagePullBackOff`. The two old pods stayed `1/1 Running` with 0 restarts, and `/healthz` returned 200.
+  - `kubectl rollout undo`: `rolled back`, then `successfully rolled out`. kubectl also warned that the undo doesn't update its `last-applied-configuration` annotation. The next deploy sets every image again.
+
 ## Dependencies
 
 - `kubernetes-deploy` (implemented): the manifests, images and runbook this builds on. Its "applying stays a human step" and its Out item on Postgres and Redis are replaced by this spec.

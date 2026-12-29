@@ -761,6 +761,7 @@ describe('auto-deploy', { timeout: 30_000 }, () => {
     expect(run.changes).toEqual(['delete']);
     expect(run.output).toContain('POD-STATUS');
     expect(run.output).toMatch(LOG_COMMAND);
+    expect(run.end - run.call('delete').at).toBe(60);
   });
 
   it.each([
@@ -943,7 +944,5 @@ describe('auto-deploy', { timeout: 30_000 }, () => {
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     expect(section).toMatch(/get pods/);
     expect(section).toContain('https://jobs.samuelbush.me/healthz');
-    const setup = fs.readFileSync(join(REPO_ROOT, 'docs/setup.md'), 'utf8');
-    expect(setup).toMatch(/^\| *`auto-deploy` *\| *AC-8 *\|/m);
   });
 });
