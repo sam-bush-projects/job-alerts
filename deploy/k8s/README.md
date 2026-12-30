@@ -247,7 +247,7 @@ Known limit: Kubernetes always allows traffic between a pod and its own node, so
 
 ## Network policies
 
-Spec: [`docs/specs/network-policies.md`](../../docs/specs/network-policies.md). `network-policies.yaml` blocks every connection to and from pods in `job-alerts`, then allows what the API, Postgres, Redis and the migration Job need. A pod without a rule, such as a throwaway test pod or a backup job, has no network.
+Spec: [`docs/specs/network-policies.md`](../../docs/specs/network-policies.md). `network-policies.yaml` blocks every connection to and from pods in `job-alerts`, then allows what the API, Postgres, Redis and the migration Job need. A pod without a rule, such as a throwaway test pod, has no network. The daily backup pod has its own rules in `backup/network-policies.yaml` (see [Backups](#backups)).
 
 Apply [Worker egress](#worker-egress) first and check it, or the default deny cuts the worker off. Then do these steps before your next [deploy](#deploy-a-version), which includes these policies.
 
@@ -300,15 +300,217 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
 
    Both rollouts finish, `healthz` prints `200`, the sign-in email arrives within 5 minutes and the Job logs `Migrations applied.`
 
-5. To undo, take two steps, which leave the worker's policy in place. First delete the policies on the cluster, which works at once (new connections can fail for a moment while it runs):
+5. To undo, take two steps, which leave the worker's policy in place. First delete the policies on the cluster, which works at once (new connections can fail for a moment while it runs). The backup's Postgres policy goes first: it also selects Postgres, so left alone it would let only the backup pod reach the database. Once `network-policies.yaml` is on the cluster again, and not before, run `kubectl apply -k deploy/k8s/backup`: it brings that policy back, and backups fail without it.
 
    ```bash
+   kubectl -n job-alerts delete networkpolicy job-alerts-postgres-backup --ignore-not-found
    kubectl delete -f deploy/k8s/network-policies.yaml
    ```
 
    Then remove the file from `kustomization.yaml` on `main` before you approve another deploy. CI can't create a deleted policy, so until then the `deploy` job fails, possibly after it has migrated and started the new version, and a run of `deploy.sh` by hand brings the policies back. That pull request must also take the policies' names out of `deployer.yaml` and change the tests that expect them.
 
 As with the worker's policy, anything running directly on a node can still reach the pods on that node.
+
+## Backups
+
+Spec: [`docs/specs/database-backups.md`](../../docs/specs/database-backups.md). The CronJob in `backup/` copies the whole database to a private Cloudflare R2 bucket every day at 09:17 UTC. Each file is deleted after 28 days. Healthchecks.io emails you when a backup doesn't arrive.
+
+Do the steps in this order. **Don't apply the folder** before `/privacy` shows the new text, the bucket has both rules and the Secret exists.
+
+### Set up
+
+1. Approve the deploy of the merge that added backups (see [Deploy a version](#deploy-a-version)). It puts the new privacy text live. It doesn't apply `backup/`.
+
+2. Open `https://jobs.samuelbush.me/privacy`. It says "Last changed 30 December 2026", and under "Shared" that Cloudflare stores the backup copies.
+
+3. Turn on R2 in the Cloudflare dashboard, under **Storage & databases** > **R2** > **Overview**. This goes through a checkout. The first 10 GB a month of Standard storage are free, and use over that is billed. Other R2 use on your account counts towards the same 10 GB.
+
+4. Set a warning: **Manage Account** > **Billing** > **Billable Usage** > **Create budget alert**, at $1. It covers all usage-based spend on the account. It sends an email and stops nothing.
+
+5. Create a bucket, for example `job-alerts-backups`:
+
+   - Keep the default storage class **Standard**. The free amount doesn't cover Infrequent Access.
+   - Keep the bucket private: don't turn on any public access.
+   - In its **Settings** tab, under **Object lifecycle rules**, add a rule that deletes files after 28 days. Keep the default rule that ends unfinished uploads after 7 days.
+   - In the same tab, under **Bucket lock rules**, add a rule that locks every file for 14 days. Nobody can delete or overwrite a file that is younger, even with a stolen key.
+
+6. Create a key for this bucket only. On the R2 overview, choose **Manage** next to API Tokens, then **Create Account API token**. Choose **Object Read & Write** and **Apply to specific buckets only**, with your bucket. Keep the page open: you need the Access Key ID and the Secret Access Key in step 8. The endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+
+7. Create a free account at [Healthchecks.io](https://healthchecks.io/), and a check in it. Give it a simple schedule: **Period** 1 day, **Grace Time** 3 hours. See that its email notification is on. Copy its ping address, and keep it private. The check starts watching at its first call, so go on until you have seen one.
+
+8. Create the Secret from a file **outside the repository**:
+
+   ```bash
+   install -m 600 /dev/null ~/job-alerts-backup.env
+   "$EDITOR" ~/job-alerts-backup.env
+   ```
+
+   Put these five lines in it, with your values and without quotes. `BUCKET` is the bucket's name, without a path:
+
+   ```text
+   BUCKET=<bucket name>
+   RCLONE_CONFIG_R2_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+   RCLONE_CONFIG_R2_ACCESS_KEY_ID=<Access Key ID>
+   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<Secret Access Key>
+   HEALTHCHECK_URL=<ping address>
+   ```
+
+   ```bash
+   kubectl create secret generic job-alerts-backup -n job-alerts \
+     --from-env-file="$HOME/job-alerts-backup.env" --dry-run=client -o yaml | kubectl apply -f -
+   kubectl -n job-alerts describe secret job-alerts-backup
+   ```
+
+   The first command prints `secret/job-alerts-backup created`. The second lists the five names, each with a size and no value. The file holds real secrets: keep it somewhere safe, or delete it with `rm ~/job-alerts-backup.env`.
+
+### First backup (AC-5)
+
+In a checkout of the newest `main`:
+
+```bash
+kubectl apply -k deploy/k8s/backup
+kubectl -n job-alerts create job --from=cronjob/job-alerts-backup backup-first
+kubectl -n job-alerts wait --for=condition=complete job/backup-first --timeout=16m
+kubectl -n job-alerts logs job/backup-first --all-containers
+curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
+```
+
+- `apply` names a ConfigMap, the CronJob and two NetworkPolicies as `created`.
+- `wait` prints `job.batch/backup-first condition met`.
+- The log has `uploaded job_alerts-<UTC time>.dump (<size> bytes)`. A notice from rclone that it has no config file is harmless.
+- A line that starts `upload: Healthchecks.io was not told` means that `HEALTHCHECK_URL` is missing or wrong. The backup itself is stored.
+- `curl` prints `200`.
+- The bucket holds one new `.dump` file of more than 0 bytes, and the check on Healthchecks.io shows a call.
+
+If the job fails or the wait times out, read the logs at once. After 15 minutes Kubernetes ends the job, and can delete its pod with the log:
+
+```bash
+kubectl -n job-alerts get pods -l job-name=backup-first
+kubectl -n job-alerts logs <pod> --all-containers
+```
+
+Fix the cause. Then delete the job, and run the lines above again:
+
+```bash
+kubectl -n job-alerts delete job backup-first
+```
+
+The deploy job never applies `backup/`. After a later change to this folder, run `kubectl apply -k deploy/k8s/backup` by hand, but never while the [network policies](#network-policies) are undone: the API and worker would lose the database.
+
+### Test the missing-backup email (AC-7)
+
+1. After the check has had one good call, set its **Period** to 1 minute and its **Grace Time** to 1 minute.
+2. Within 10 minutes an email says that the check is down.
+3. Set **Period** back to 1 day and **Grace Time** to 3 hours. If the check still shows as down, the next good backup brings it up.
+
+### When the limit is hit
+
+The job never lets the bucket grow over 5 GB (5,000,000,000 bytes). Over that, nothing is uploaded, the job fails, and the missing-backup email arrives. The log says `upload: <bytes> bytes stored plus <size> is over 5000000000, nothing uploaded`. Find out why the bucket grew, from the sizes and names of its files, before you change anything. Other R2 use on the account isn't counted by the job, but it counts towards the same free 10 GB.
+
+### Restore
+
+A restore brings back accounts that people deleted after the backup was made. People can also get some alerts a second time.
+
+#### Drill (AC-8)
+
+Run this on your own computer, with Docker, in an empty folder outside the repository:
+
+```bash
+mkdir -p -m 700 ~/restore && cd ~/restore
+```
+
+Download the newest good file from the R2 dashboard into this folder as `backup.dump`. If it doesn't restore, take the one before.
+
+```bash
+docker run -d --name restore-drill --network none -e POSTGRES_USER=job_alerts \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-alpine
+until docker exec restore-drill pg_isready -h 127.0.0.1 -U job_alerts; do sleep 1; done
+docker exec -i restore-drill pg_restore -U job_alerts -d job_alerts --exit-on-error < backup.dump
+counts='select (select count(*) from "user") as users, (select count(*) from watch) as watches'
+docker exec restore-drill psql -U job_alerts -d job_alerts -c "$counts"
+kubectl -n job-alerts exec deploy/postgres -- psql -U job_alerts -d job_alerts -c "$counts"
+docker rm -fv restore-drill && rm backup.dump
+```
+
+`pg_isready` ends with `accepting connections`, and `pg_restore` prints nothing. The two tables of `users` and `watches` match, apart from changes made since the backup. The last line deletes the throwaway database and the file. If a command fails, run `docker rm -fv restore-drill` before you try again.
+
+#### Live restore (not tried yet)
+
+This replaces the live database. The old one is kept until you have checked the new one. Don't approve a deploy until you are done, because a deploy starts the apps again.
+
+1. Do the drill first. It deletes its file, so download the same file again as `~/restore/backup.dump`. Then go back to your checkout of the newest `main`.
+
+2. Pause the backups, then stop the API and the worker. The site is down until step 6.
+
+   ```bash
+   kubectl -n job-alerts patch cronjob job-alerts-backup -p '{"spec":{"suspend":true}}'
+   kubectl -n job-alerts scale deploy/job-alerts-api deploy/job-alerts-worker --replicas=0
+   kubectl -n job-alerts wait --for=delete pod -l 'app.kubernetes.io/component in (api,worker)' --timeout=120s
+   ```
+
+3. Restore into a new database:
+
+   ```bash
+   kubectl -n job-alerts exec deploy/postgres -- createdb -U job_alerts job_alerts_restored
+   kubectl -n job-alerts exec -i deploy/postgres -- pg_restore -U job_alerts -d job_alerts_restored --exit-on-error < ~/restore/backup.dump
+   counts='select (select count(*) from "user") as users, (select count(*) from watch) as watches'
+   kubectl -n job-alerts exec deploy/postgres -- psql -U job_alerts -d job_alerts_restored -c "$counts"
+   ```
+
+   `pg_restore` prints nothing, and the counts are those of the drill. If not, stop here: the live database is unchanged. Delete the new one with `kubectl -n job-alerts exec deploy/postgres -- dropdb -U job_alerts job_alerts_restored`, then do step 6.
+
+4. Swap the names. Each command prints `ALTER DATABASE`:
+
+   ```bash
+   kubectl -n job-alerts exec deploy/postgres -- psql -U job_alerts -d postgres -v ON_ERROR_STOP=1 \
+     -c 'alter database job_alerts rename to job_alerts_old' \
+     -c 'alter database job_alerts_restored rename to job_alerts'
+   ```
+
+   If one says that the database is being accessed by other users, close your `psql` sessions and port-forwards. If only the first rename worked, run the command again with only the second `-c`.
+
+5. Run the migrations, in case the file is older than the newest one. The log ends with `Migrations applied.`
+
+   ```bash
+   image=$(kubectl -n job-alerts get deploy job-alerts-worker -o jsonpath='{.spec.template.spec.containers[0].image}')
+   kubectl -n job-alerts delete job job-alerts-migrate --ignore-not-found
+   sed "s|image: .*job-alerts-worker:main$|image: ${image:?}|" deploy/k8s/jobs/migrate.yaml | kubectl apply -f -
+   kubectl -n job-alerts wait --for=condition=complete job/job-alerts-migrate --timeout=270s
+   kubectl -n job-alerts logs job/job-alerts-migrate
+   ```
+
+6. Start the apps and the backups again. Both rollouts finish and `curl` prints `200`:
+
+   ```bash
+   kubectl -n job-alerts scale deploy/job-alerts-api deploy/job-alerts-worker --replicas=2
+   kubectl -n job-alerts rollout status deploy/job-alerts-api
+   kubectl -n job-alerts rollout status deploy/job-alerts-worker
+   kubectl -n job-alerts patch cronjob job-alerts-backup -p '{"spec":{"suspend":false}}'
+   curl -sS -o /dev/null -w '%{http_code}\n' https://jobs.samuelbush.me/healthz
+   ```
+
+7. Sign in and check your watches. To go back to the old database, do step 2, swap the names back and do step 6:
+
+   ```bash
+   kubectl -n job-alerts exec deploy/postgres -- psql -U job_alerts -d postgres -v ON_ERROR_STOP=1 \
+     -c 'alter database job_alerts rename to job_alerts_restored' \
+     -c 'alter database job_alerts_old rename to job_alerts'
+   ```
+
+   Once you are sure that the restored one is right, delete the old database and the file:
+
+   ```bash
+   kubectl -n job-alerts exec deploy/postgres -- dropdb -U job_alerts job_alerts_old
+   rm ~/restore/backup.dump
+   ```
+
+### Stop the backups
+
+```bash
+kubectl delete -k deploy/k8s/backup
+```
+
+Then pause the check on Healthchecks.io, or it emails you. The Secret, the key and the bucket stay. The files in the bucket are still deleted after 28 days.
 
 ## Check the deploy (AC-9)
 

@@ -40,6 +40,15 @@ Invariant: the blocked private ranges are defined in `apps/worker/src/fetch/url-
 4. `deploy/k8s/README.md`: a "Backups" section, in this order: approve the deploy, check `/privacy` shows the new text, turn on R2, set the $1 budget alert, create the bucket, 28-day lifecycle rule, 14-day lock rule and key, create the Healthchecks.io check, create the Secret from a file outside the repository, the AC-5 commands, the AC-7 test, and "Restore". Say that a later change to this folder needs `kubectl apply -k` by hand. Correct the "Network policies" introduction, which says a backup job has no network, and its undo step (see Risks).
 5. `docs/setup.md` rows (R2 and budget alert, bucket, Healthchecks.io, Secret, applying the folder, pending AC-5, AC-7 and AC-8), `packages/harness/AGENTS.md`, this file.
 
+Added at the start of slice 2, 2026-12-30 (from slice 1's review and the vendors' docs, read that day):
+
+- Two more tests in `H`, for behaviour that slice 1 shipped. AC-1: `upload`'s plain settings are exactly `RCLONE_CONFIG_R2_TYPE=s3`, `_PROVIDER=Cloudflare`, `_REGION=auto` and `_NO_CHECK_BUCKET=true`. AC-3: with an empty or unset `BUCKET`, `upload` exits non-zero and never calls `rclone`. These pass from the start.
+- The fifth value in Secret `job-alerts-backup` is `HEALTHCHECK_URL`, the check's ping address.
+- R2: the free amount covers Standard storage only, so the bucket's default storage class is **Standard**. Menus: Storage & databases > R2 > Overview; the bucket's **Settings** tab holds **Object lifecycle rules** and **Bucket lock rules**; API Tokens > **Manage** > **Create Account API token**, **Object Read & Write**, **Apply to specific buckets only**. Keep the default rule that ends unfinished uploads after 7 days. The endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+- Budget alert: Manage Account > Billing > Billable Usage > **Create budget alert**. It covers the whole account's usage-based spend.
+- Healthchecks.io: a simple schedule with **Period** and **Grace Time**; both can be 1 minute. The free plan is enough.
+- The runbook text checks look for commands and values, not for prose.
+
 ### Answers to the plan's questions
 
 - **The key in Secret `data-auth`:** `postgres-password`. It is in the manifests that run on the cluster (first deploy, `POSTGRES_PASSWORD` from `secretKeyRef`), not a guess.
@@ -58,25 +67,26 @@ Size signs: slice 2 has more than one intent (privacy text, alert, runbook). It 
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/backup-job-1798655381 |     |
-| 2   | not started |                              |     |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/backup-job-1798655381 | #258 |
+| 2   | in review | claude/project-thread-fwkp0r |      |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/database-backups.md`, in a new session, after slice 1's pull request has merged.
+Every slice is built. Start line: `Record the live runs of docs/specs/database-backups.md`, once Sam has done them.
 
-Now: branch claude/backup-job-1798655381, uncommitted none, last `pnpm check` passed, next action: merge slice 1's pull request.
+Now: branch claude/project-thread-fwkp0r, uncommitted none, last `pnpm check` passed, next action: merge slice 2's pull request, give Sam the setup steps, then mark slice 2 merged, record AC-5, AC-7 and AC-8 in the spec, set it to `implemented` and delete this file.
 
-Read: the spec, this file, `deploy/k8s/backup/`, `packages/harness/src/database-backups.test.ts`, `deploy/k8s/README.md`, `docs/setup.md`.
+Read: the spec, `deploy/k8s/README.md` (Backups), the `database-backups` rows in `docs/setup.md`.
 
 Lessons:
 
-- In the cloud, `node` is version 22. Install Node 26 from nodejs.org and put it first on `PATH`.
-- The Secret `job-alerts-backup` holds `BUCKET`, `RCLONE_CONFIG_R2_ENDPOINT`, `RCLONE_CONFIG_R2_ACCESS_KEY_ID` and `RCLONE_CONFIG_R2_SECRET_ACCESS_KEY`. The bucket and the Secret must exist before the first run.
-- Checked by hand on 2026-12-30: `kustomize build deploy/k8s/backup` (5.8.0) renders, and `upload.sh` works with the real rclone 1.76.1 against a local folder (a good upload, over the limit, a missing bucket). To repeat it, set `RCLONE_CONFIG_R2_TYPE=alias` and `RCLONE_CONFIG_R2_REMOTE` to a folder.
-- rclone prints a notice that it has no config file. It is harmless; the runbook should say so.
-- Not proved until AC-5: `rclone size` on an empty R2 bucket, and busybox `sh` in the real images.
+- Slice 2's pull request changes `packages/harness/`, so Sam must ask before it is queued.
+- Sam does the runbook's Backups steps in order, and applies `deploy/k8s/backup` only when `/privacy` shows the new text and the bucket and the Secret exist.
+- In the cloud, `node` is version 22. Install Node 26 with nvm (`docs/setup.md`, Machines and sessions).
+- Checked by hand on 2026-12-30: `kustomize build deploy/k8s/backup` (5.8.0) renders, and `upload.sh` works with the real rclone 1.76.1 against a local folder. To repeat it, set `RCLONE_CONFIG_R2_TYPE=alias` and `RCLONE_CONFIG_R2_REMOTE` to a folder.
+- Not proved until AC-5: `rclone size` on an empty R2 bucket, busybox `sh` and `wget` in the real images.
+- The runbook's live restore has not been tried. The drill (AC-8) proves only the file.

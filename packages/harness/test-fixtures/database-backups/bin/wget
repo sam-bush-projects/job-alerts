@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stand-in: like a failing wget, names the address in its output, always. WGET_FAIL also fails.
+echo "wget $*" >> "$STATE/calls"
+for arg in "$@"; do
+  case $arg in
+    http*) echo "saved $arg"; echo "wget: can't connect to $arg" >&2 ;;
+  esac
+done
+[ -z "$WGET_FAIL" ] || exit 1

@@ -1,4 +1,4 @@
-/** docs/specs/database-backups.md: the manifests parsed; dump.sh and upload.sh run with stand-ins. */
+/** docs/specs/database-backups.md: the manifests parsed; dump.sh and upload.sh run with stand-ins; the runbook. */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -78,13 +78,32 @@ const PASSWORD = 'pg-password-value';
 const KEY = 'r2-secret-key-value';
 const LISTING = readFileSync(join(FIXTURES, 'pg_restore-list.txt'), 'utf8');
 const total = (bytes: number) => JSON.stringify({ count: 3, bytes, sizeless: 0 });
+// `.invalid` never resolves, so no call can leave the machine.
+const PING_ID = 'private-ping-id';
+const PING = `https://hc.invalid/${PING_ID}`;
+
+const text = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
+const trimmed = (lines: string) => lines.replace(/^[ \t]+/gm, '');
+/** A level-2 section of the Kubernetes README, without indentation. */
+function runbook(title = 'Backups') {
+  const [, after = ''] = text(`${K8S}/README.md`).split(`\n## ${title}\n`);
+  expect(after, `a "## ${title}" section`).not.toBe('');
+  return trimmed(after.split('\n## ')[0]!);
+}
+/** The lines of the spec's shell block that follows `intro`. */
+function specCommands(intro: string) {
+  const [, after = ''] = text('docs/specs/database-backups.md').split(`\n${intro}`);
+  const block = /```bash\n([\s\S]*?)```/.exec(after)?.[1] ?? '';
+  expect(block, `a shell block after "${intro}"`).not.toBe('');
+  return trimmed(block).trim().split('\n');
+}
 
 /** A shared working directory, and stand-ins on PATH that log their calls in `state`. */
 function sandbox(listing = LISTING) {
   const [work, state] = [temp(), temp()];
   writeFileSync(join(state, 'calls'), '');
   writeFileSync(join(state, 'listing'), listing);
-  const run = (script: 'dump' | 'upload', over: Record<string, string> = {}) => {
+  const run = (script: 'dump' | 'upload', over: Record<string, string | undefined> = {}) => {
     const path = join(REPO_ROOT, BACKUP, `${script}.sh`);
     expect(existsSync(path), `${BACKUP}/${script}.sh exists`).toBe(true);
     const res = spawnSync('sh', [path], {
@@ -96,6 +115,7 @@ function sandbox(listing = LISTING) {
         PATH: `${join(FIXTURES, 'bin')}:${env.PATH}`,
         TZ: 'XXX+07', // a local time would show up in the file name
         STATE: state,
+        HEALTHCHECK_URL: undefined,
         LISTING: join(state, 'listing'),
         DUMP_TEXT,
         SIZE_JSON: total(20_000),
@@ -181,6 +201,17 @@ describe('database-backups', () => {
     });
     const [main] = yaml(`${K8S}/kustomization.yaml`);
     expect(JSON.stringify(main)).not.toContain('backup');
+  });
+
+  it("AC-1: `upload`'s plain settings are exactly the four for the R2 remote", () => {
+    const settings = cronJob().pod.containers[0].env;
+    expect(settings).toHaveLength(4);
+    expect(Object.fromEntries(settings.map((e: Yaml) => [e.name, e.value]))).toEqual({
+      RCLONE_CONFIG_R2_TYPE: 's3',
+      RCLONE_CONFIG_R2_PROVIDER: 'Cloudflare',
+      RCLONE_CONFIG_R2_REGION: 'auto',
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true',
+    });
   });
 
   it('AC-2: the backup pod reaches only Postgres, DNS and public HTTPS, and nothing reaches it', () => {
@@ -322,5 +353,99 @@ describe('database-backups', () => {
     const res = box.run('upload', { SIZE_JSON: total(LIMIT - SIZE) });
     expect(res.status, res.output).toBe(0);
     expect(box.copies()).toHaveLength(1);
+  });
+
+  it.each([[''], [undefined]])('AC-3: with BUCKET %j, `upload` never calls rclone', (BUCKET) => {
+    const box = dumped();
+    const res = box.run('upload', { BUCKET });
+    expect(res.status, res.output).toBeGreaterThan(0);
+    expect(box.calls('rclone')).toEqual([]);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['succeeds', {}],
+    ['fails', { WGET_FAIL: '1' }],
+  ])('AC-6: a good upload calls the address once and exits 0 when the call %s', (_, over) => {
+    const box = dumped();
+    const res = box.run('upload', { HEALTHCHECK_URL: PING, ...over });
+    expect(res.status, res.output).toBe(0);
+    expect(box.copies()).toHaveLength(1);
+    expect(box.calls('wget')).toHaveLength(1);
+    const [call] = box.calls('wget');
+    expect(call).toContain(PING);
+    expect(call, 'a hung call must not fail the job').toMatch(/ (-T ?|--timeout[= ])\d+/);
+    expect(call, 'the call carries no data').not.toMatch(/--(post|body)/);
+    expect(res.output).not.toContain(PING_ID);
+    if (over.WGET_FAIL) expect(res.output.trim().split('\n'), 'says so').toHaveLength(2);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['the upload fails', { COPY_FAIL: '1' }],
+    ['the stored size differs', { STORED_OFFSET: '-1' }],
+    ['the stored size cannot be read', { LSF_FAIL: '1' }],
+    ['the bucket is over the limit', { SIZE_JSON: total(LIMIT) }],
+  ])('AC-6: no call when %s, then one after a good run', (_, over) => {
+    const box = dumped();
+    const failed = box.run('upload', { HEALTHCHECK_URL: PING, ...over });
+    expect(failed.status, failed.output).toBeGreaterThan(0);
+    expect(box.calls('wget')).toEqual([]);
+    expect(failed.output).not.toContain(PING_ID);
+    const good = box.run('upload', { HEALTHCHECK_URL: PING });
+    expect(good.status, good.output).toBe(0);
+    expect(box.calls('wget')).toHaveLength(1);
+  });
+
+  it.each([[''], [undefined]])('AC-6: with address %j, exits 0, no call, says so', (url) => {
+    const box = dumped();
+    const res = box.run('upload', { HEALTHCHECK_URL: url });
+    expect(res.status, res.output).toBe(0);
+    expect(box.calls('wget')).toEqual([]);
+    expect(res.output.trim().split('\n'), res.output).toHaveLength(2);
+  });
+
+  it('AC-5: the runbook sets up the bucket and Secret, then has the commands of the spec', () => {
+    const steps = runbook();
+    for (const line of specCommands('For AC-5')) expect(steps).toContain(line);
+    for (const value of [
+      '28 days',
+      '14 days',
+      '$1',
+      'Standard',
+      'Object Read & Write',
+      '.r2.cloudflarestorage.com',
+      'create secret generic job-alerts-backup',
+      '--from-env-file',
+      'BUCKET',
+      'RCLONE_CONFIG_R2_ENDPOINT',
+      'RCLONE_CONFIG_R2_ACCESS_KEY_ID',
+      'RCLONE_CONFIG_R2_SECRET_ACCESS_KEY',
+      'HEALTHCHECK_URL',
+    ]) {
+      expect(steps.replace(/\s+/g, ' ')).toContain(value);
+    }
+    const apply = steps.indexOf('kubectl apply -k deploy/k8s/backup');
+    expect(steps.slice(0, apply), 'the new text is checked first').toContain('/privacy');
+  });
+
+  it("AC-5: undoing the network policies removes the backup's Postgres policy first", () => {
+    const steps = runbook('Network policies');
+    const added = steps.search(/delete .*job-alerts-postgres-backup/);
+    expect(added, 'or only the backup pod could reach Postgres').toBeGreaterThanOrEqual(0);
+    expect(added).toBeLessThan(steps.indexOf('delete -f deploy/k8s/network-policies.yaml'));
+  });
+
+  it('AC-7: the runbook has the 1 minute test, then the reset to 1 day and 3 hours', () => {
+    const steps = runbook().replace(/\s+/g, ' ');
+    for (const value of ['Period', 'Grace', '1 minute', '10 minutes', '1 day']) {
+      expect(steps).toContain(value);
+    }
+    expect(steps.lastIndexOf('3 hours')).toBeGreaterThan(steps.indexOf('1 minute'));
+    expect(steps.lastIndexOf('1 day')).toBeGreaterThan(steps.indexOf('1 minute'));
+  });
+
+  it('AC-8: the runbook restores the newest good file with the commands of the spec', () => {
+    const steps = runbook();
+    for (const line of specCommands('For AC-8')) expect(steps).toContain(line);
+    expect(steps).toMatch(/newest good file/i);
   });
 });

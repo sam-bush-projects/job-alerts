@@ -51,8 +51,8 @@ spec:
               workingDir: /work
               # Replaces the image's `rclone` entrypoint.
               command: ['sh', '/scripts/upload.sh']
-              # The remote `r2:` is set up by these and by the Secret, which holds BUCKET and
-              # RCLONE_CONFIG_R2_ENDPOINT, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY.
+              # The remote `r2:` is set up by these and by the Secret, which holds BUCKET,
+              # RCLONE_CONFIG_R2_ENDPOINT, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY, and HEALTHCHECK_URL.
               env:
                 - { name: RCLONE_CONFIG_R2_TYPE, value: s3 }
                 - { name: RCLONE_CONFIG_R2_PROVIDER, value: Cloudflare }

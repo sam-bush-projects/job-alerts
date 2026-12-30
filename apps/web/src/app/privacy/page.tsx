@@ -22,7 +22,7 @@ export default function Page() {
     <main className="mx-auto max-w-2xl p-4 break-words">
       <h1 className="text-2xl font-semibold">Privacy</h1>
       <p className="mt-2">
-        Last changed <time dateTime="2026-12-29">29 December 2026</time>
+        Last changed <time dateTime="2026-12-30">30 December 2026</time>
       </p>
       <Section title="Stored">
         We store your email address, your watches and keywords, the jobs found on your pages, the
@@ -35,8 +35,8 @@ export default function Page() {
       </Section>
       <Section title="Shared">
         Resend delivers the emails, so it handles your address and what the emails say. Cloudflare
-        carries the traffic to this site, so it handles your IP address. The career pages you watch
-        are read by our server and aren’t told who you are.
+        carries the traffic to this site, so it handles your IP address, and it stores our backup
+        copies. The career pages you watch are read by our server and aren’t told who you are.
       </Section>
       <Section title="Cookie">
         One cookie, <code>ja_session</code>, keeps you signed in for {SESSION_DAYS} days.
