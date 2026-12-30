@@ -103,6 +103,7 @@ Since: 2026-12-13
 | #119        | adapted | #243 | Docs only: finished handoffs deleted, here in #243 and #244.                      |
 | #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
 | #121        | adapted | #245 | `usage-handoff` slice 4.                                                          |
+| #123        | skipped |      | Template-only record: the commit-conventions AC-7 result.                         |
 | #124        | adapted | #246 | `usage-handoff` slice 5; slice 4 (#245) ported the check on finished handoffs.    |
 | #125        | skipped |      | Template-only record: the usage-handoff AC-6 result.                              |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
@@ -116,5 +117,7 @@ Since: 2026-12-13
 | #134        | skipped |      | Template-only: `harness-eval` slice 2, and its spec says it isn't ported.         |
 | #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
 | #136        | skipped |      | Template-only: `harness-eval` slice 2, part 2, and its spec says it isn't ported. |
-| #138        | pending |      | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
+| #138        | adapted | #247 | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
 | #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
+| #141        | skipped |      | Not needed: rounds here are CI review comments, not read from a description.      |
+| #145        | skipped |      | Template-only record: the retro-collect-week AC-5 result.                         |
