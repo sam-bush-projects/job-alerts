@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stand-in: writes DUMP_TEXT to the -f/--file path, or to stdout. DUMP_FAIL fails after writing.
+echo "pg_dump $*" >> "$STATE/calls"
+out=/dev/stdout
+next=
+for arg in "$@"; do
+  if [ -n "$next" ]; then out=$arg; next=; continue; fi
+  case $arg in
+    -f | --file) next=1 ;;
+    --file=*) out=${arg#--file=} ;;
+    -f?*) out=${arg#-f} ;;
+  esac
+done
+printf '%s' "$DUMP_TEXT" > "$out"
+[ -z "$DUMP_FAIL" ] || { echo 'pg_dump: error: connection failed' >&2; exit 1; }

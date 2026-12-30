@@ -1,0 +1,15 @@
+# Applied by hand (`kubectl apply -k deploy/k8s/backup`), and left out of ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: job-alerts
+resources:
+  - cronjob.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: job-alerts-backup-scripts
+    files:
+      - dump.sh
+      - upload.sh
+# A fixed name, so applying a change leaves no old ConfigMaps behind.
+generatorOptions:
+  disableNameSuffixHash: true
