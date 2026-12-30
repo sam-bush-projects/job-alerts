@@ -38,23 +38,24 @@ Docs: `learning-loop` ("Failed runs", the totals line); `retro-collect-accuracy`
 
 ## Slices
 
-| #   | State       | Branch                       | PR  |
-| --- | ----------- | ---------------------------- | --- |
-| 1   | in review   | claude/project-thread-rjcyu3 |     |
-| 2   | not started |                              |     |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-rjcyu3 | #248 |
+| 2   | in review | claude/project-thread-tneqjc |      |
 
 ## Next session
 
-Start line: `Build slice 2 of docs/specs/retro-collect-complete.md`, in a new session, after slice 1's PR has merged.
+Every slice is built. What is left is AC-7, the live procedure, after slice 2's PR has merged.
 
-Now: branch claude/project-thread-rjcyu3, slice 1 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged, build slice 2 from latest `main`.
+Start line: `Record AC-7 of docs/specs/retro-collect-complete.md`, in a new session, from latest `main`.
 
-Read: the spec, and slice 2 of the plan above.
+Now: branch claude/project-thread-tneqjc, slice 2 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged, run AC-7, record it under "Live procedure results", set the spec to `implemented` and delete this file.
+
+Read: AC-7 in the spec, and its row in `docs/setup.md`.
 
 Lessons:
 
-- A live run on 2026-12-30 for 2026-12-21 to 2026-12-27 listed 127 PRs in 3 min 48 s from a cloud thread, about 510 calls. #212 still shows 0 CI failures: slice 2 fixes that. `retro.yml` stops after 10 minutes, so watch the time that attempts add.
-- The fake refuses any flag and any endpoint it doesn't know, so slice 2 adds the attempts endpoint to `fake-gh.ts` first.
-- `pnpm slice:size` counts tests, docs and this handoff, and exits 1 on more than one spec. Slice 2 also corrects two older specs, so it needs Sam's yes for its PR.
+- A live run of slice 2 before its merge, on 2026-12-30 for 2026-12-21 to 2026-12-27 from a cloud thread, listed 127 PRs in 3 min 33 s, with 4 CI failures on #212 and 15 in total. Slice 1's run took 3 min 48 s, so attempts add no noticeable time. `retro.yml` stops after 10 minutes. AC-7 still needs a run after the merge.
+- `pnpm slice:size` counts tests, docs and this handoff, and exits 1 on more than one spec. Slice 2 corrects the Behaviour text of two older specs, so its PR needs Sam's yes.
 - `pnpm check` needs Node 26. A cloud container has 22: install `node@26` outside the repo and put it first on `PATH`.
 - Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.

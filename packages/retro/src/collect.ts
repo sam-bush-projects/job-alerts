@@ -70,6 +70,11 @@ function isMerge(commit: PrCommit): boolean {
   );
 }
 
+/** A branch name can be reused by later PRs, so only CI runs on the PR's own commits count. */
+export function isOwnCiRun(run: PrData['runs'][number], oids: ReadonlySet<string>): boolean {
+  return CI_WORKFLOWS.has(run.workflowName) && run.headSha !== undefined && oids.has(run.headSha);
+}
+
 export function summarizePr(pr: PrData): PrSummary {
   const commits = pr.commits.filter((c) => !isMerge(c));
   const agentCommits = commits.filter(isAgentCommit).length;
@@ -82,14 +87,9 @@ export function summarizePr(pr: PrData): PrSummary {
     c.body.toLowerCase().includes('**verdict:** changes requested'),
   ).length;
 
-  // A branch name can be reused by later PRs, so count only runs on this PR's own commits.
   const oids = new Set(pr.commits.map((c) => c.oid));
   const ciFailures = pr.runs.filter(
-    (r) =>
-      r.conclusion === 'failure' &&
-      CI_WORKFLOWS.has(r.workflowName) &&
-      r.headSha !== undefined &&
-      oids.has(r.headSha),
+    (r) => r.conclusion === 'failure' && isOwnCiRun(r, oids),
   ).length;
 
   const flags: Flag[] = [];
@@ -117,11 +117,19 @@ export function summarizePr(pr: PrData): PrSummary {
 const cell = (text: string): string =>
   text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 
+/** Every count column added up. A PR with `?` core lines is left out of that sum. */
+function totalsLine(prs: PrSummary[]): string {
+  const sum = (count: (p: PrSummary) => number): number => prs.reduce((n, p) => n + count(p), 0);
+  return `Totals: ${sum((p) => p.agentCommits)} agent commits, ${sum((p) => p.humanCommits)} human commits, ${sum((p) => p.reviewRounds)} review rounds (${sum((p) => p.blockingRounds)} blocking), ${sum((p) => p.ciFailures)} CI failures, ${sum((p) => (p.coreLines === '?' ? 0 : p.coreLines))} core lines.`;
+}
+
 export function renderSummary(prs: PrSummary[], range: { since: string; until: string }): string {
   const flagged = prs.filter((p) => p.flags.length > 0);
   const sorted = [...flagged, ...prs.filter((p) => p.flags.length === 0)];
   const lines = [
     `${prs.length} merged PR${prs.length === 1 ? '' : 's'} from ${range.since} to ${range.until}, ${flagged.length} flagged.`,
+    '',
+    totalsLine(prs),
     '',
     '| PR | Title | Agent commits | Human commits | Review rounds (blocking) | CI failures | Core lines | Flags |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
