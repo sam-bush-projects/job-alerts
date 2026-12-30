@@ -44,7 +44,7 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
    gh api -X GET search/issues -f q='repo:sam-bush-projects/job-alerts is:pr in:body "<upstream>#<n>"' --jq '.items[] | [.number, .state, .pull_request.merged_at, .title] | @tsv'
    ```
 
-   The search also finds spec-only PRs and mentions, and ports before #246 often lack the line. Check that the PR finished the port; if none fits, find the commit that added the row with `git log -S'| #<n> ' -- docs/template-sync.md`.
+   The search also finds spec-only PRs and mentions, and ports up to #246 often lack the line. Check that the PR finished the port; if none fits, find the commit that added the row with `git log -S'| #<n> ' -- docs/template-sync.md`.
 
    `pnpm check` fails on a `ported` or `adapted` row with no port PR. The last port's row stays `pending` until another port comes: `pnpm template:sync` doesn't report a PR that has a row.
 
