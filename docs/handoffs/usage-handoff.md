@@ -71,7 +71,7 @@ Read each handoff in full, and move follow-ups that are still open to the PR's R
 | 2   | merged    | claude/project-thread-gi5w0h | #233 |
 | 3   | merged    | claude/project-thread-8liwt2 | #239 |
 | 4   | merged    | claude/project-thread-0n2eja | #245 |
-| 5   | in review | claude/project-thread-i2akj0 |      |
+| 5   | in review | claude/project-thread-i2akj0 | #246 |
 
 ## Next session
 
