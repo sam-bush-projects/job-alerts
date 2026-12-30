@@ -36,3 +36,4 @@ Advice only: the human picks the model when starting a session.
 - The main session passes no `model` or `effort` when it starts an agent, because either overrides the agent file.
 - One exception: the `implementer` or `test-writer` run that fixes a review's blocking findings gets `model: opus`.
 - The limit of 2 review rounds doesn't change.
+- A cloud thread that has several repos may load another repo's agents. Tell each agent to follow this repo's `.claude/agents/<name>.md`.

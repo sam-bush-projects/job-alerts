@@ -33,7 +33,7 @@ In a cloud session, the preinstalled Chromium is another build than the repo's P
 1. `cp .env.example .env` (once), then `docker compose up -d --wait`.
 2. `pnpm test:int`. A global setup (`vitest.int.setup.ts`) drops and recreates a separate database named `<dev database>_test`, runs the migrations on it, and hands its URL to tests with `inject('databaseUrl')` (also `inject('devDatabaseName')` and `inject('redisUrl')`). It never touches the dev database named in `.env`.
 3. The container Postgres listens on host port 5433, so a Postgres installed locally on 5432 doesn't clash. Set `POSTGRES_PORT` (and the port in `DATABASE_URL`) to change it.
-4. In a cloud session without Docker, start the installed Postgres 16 and Redis, create a stand-in `uuidv7()` function in `template1` (built in only from Postgres 18), and set `DATABASE_URL` and `REDIS_URL` in the environment. CI still runs Postgres 18.
+4. In a cloud session without Docker, start the installed Postgres 16 and Redis, create a stand-in `uuidv7()` function in `template1` (built in only from Postgres 18; it must return version-7 UUIDs, which tests check), and set `DATABASE_URL` and `REDIS_URL` in the environment. CI still runs Postgres 18.
 
 ## No network in unit and fixture tests
 
