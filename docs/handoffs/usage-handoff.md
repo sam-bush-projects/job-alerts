@@ -40,10 +40,10 @@ One home per rule: valid usage windows and file paths in `.claude/hooks/statusli
 
 ### Before slice 4: two docs-only PRs (ai-bootstrap #119)
 
-List the finished handoffs again first. On 2026-12-28 there were 13. Read each in full, and move follow-ups that are still open to the PR's Risks.
+Read each handoff in full, and move follow-ups that are still open to the PR's Risks. Listed again on 2026-12-29: 14 were finished, with `unsupported-sites` new since the plan.
 
-- A: `agent-queue`, `conflict-autofix`, `context-budget`, `review-verdicts`. `docs/specs/review-verdicts.md` points at its handoff for the known parser gaps: move them into that spec.
-- B: `auth-magic-link`, `commit-conventions`, `cross-pr-conflicts`, `evidence-based-recommendations`, `network-policies`, `refactor-step`, `setup-check`, `watch-dashboard`, `worker-egress`.
+- A (done, branch `claude/project-thread-qvwag7`): `agent-queue`, `conflict-autofix`, `context-budget`, `review-verdicts`. The known parser gaps moved into `docs/specs/review-verdicts.md`.
+- B (done, branch `claude/project-thread-hul3gl`; the list was still right): `auth-magic-link`, `commit-conventions`, `cross-pr-conflicts`, `evidence-based-recommendations`, `network-policies`, `refactor-step`, `setup-check`, `unsupported-sites`, `watch-dashboard`, `worker-egress`.
 
 ### Slice 4 (AC-9; ai-bootstrap #121, part of #124)
 
@@ -56,6 +56,7 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 1. `merge-tree.ts`: `addsNothing(cwd, base, baseTree, ref)` with `--allow-unrelated-histories`. Exit 1 means no, above 1 throws. Leave the other exports alone.
 2. `handoffs-cli.ts`: the `cleanup:` lines, with full ref names, all computed before anything is printed. Test a conflicting branch, an orphan branch, a tag with the branch's name and a run from a linked worktree.
 3. `AGENTS.md`: ", cleanup due" on the `pnpm handoffs` line.
+4. Left from slice 3: an unreadable handoff file gives a stack trace instead of one `handoffs:` line.
 
 ### Answers
 
@@ -68,17 +69,17 @@ List the finished handoffs again first. On 2026-12-28 there were 13. Read each i
 | --- | ----------- | ---------------------------- | ---- |
 | 1   | merged      | claude/project-thread-togo71 | #232 |
 | 2   | merged      | claude/project-thread-gi5w0h | #233 |
-| 3   | in review   | claude/project-thread-8liwt2 | #239 |
-| 4   | not started |                              |      |
+| 3   | merged      | claude/project-thread-8liwt2 | #239 |
+| 4   | in review   | claude/project-thread-0n2eja | #245 |
 | 5   | not started |                              |      |
 
 ## Next session
 
-Start line: `Delete the finished handoffs of docs/handoffs/usage-handoff.md, "Before slice 4", PR A`, in a new session, after slice 3's PR has merged. Then PR B, and after both `Build slice 4 of docs/specs/usage-handoff.md`, each in its own session.
+Start line: `Build slice 5 of docs/specs/usage-handoff.md`, in a new session, after slice 4's PR has merged.
 
-Now: branch claude/project-thread-8liwt2, slice 3 built and in review, nothing uncommitted, last `pnpm check` passed, next action: from latest `main`, set slice 3 to `merged` with its PR, then list the finished handoffs again and delete those of PR A.
+Now: branch claude/project-thread-0n2eja, slice 4 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged, build slice 5 from latest `main`.
 
-Read: the spec, and "Before slice 4" above.
+Read: the spec, and slice 5 of the plan above.
 
 Lessons:
 
@@ -88,7 +89,9 @@ Lessons:
 - `pnpm check` fails on an `adapted` ledger row with no PR number: commit it as `pending`, then fill it in once the PR exists.
 - Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.
 - `connected-tools` AC-8 wants Connected tools to say how to set `GITHUB_MCP_TOKEN`, which this plan had missed.
-- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read: slice 4 uses it. `handoffFiles()` is the one list of handoff files.
+- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read. `checkHandoffs()` uses it, and slice 5 does for its first `cleanup:` line. `handoffFiles()` is the one list of handoff files.
 - `pnpm handoffs` lists a handoff with broken frontmatter as open, so its work isn't hidden.
 - The tests of `pnpm handoffs` look only at its `open:` lines, so slice 5 can print more. Its `resume` skill already describes the `cleanup:` lines.
 - Still open from slice 1: a window counts as already warned only when `resets_at` is exactly the same, so a reset time that shifts by a second would warn again. Not seen so far.
+- Slice 5 leaves AC-6 (live) open, so its PR keeps this handoff and the spec `approved`. The PR that records AC-6 sets `implemented` and deletes this file (`implement-spec` step 14).
+- The ledger's ai-bootstrap #124 row stays `pending` until slice 5 ports the rest: slice 5 sets it to `adapted`, with its PR.

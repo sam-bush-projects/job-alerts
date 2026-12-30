@@ -86,11 +86,9 @@ function expectOne(messages: string[], name: string, file: string, ...rules: Reg
 }
 
 describe('session-per-slice', () => {
-  it("AC-1: the template and this spec's handoff exist and the repo passes", async () => {
+  it('AC-1: the template exists and the repo passes', async () => {
     const { checkHandoffs } = await load();
-    for (const file of ['_template.md', 'session-per-slice.md']) {
-      expect(existsSync(join(REPO_ROOT, 'docs/handoffs', file)), file).toBe(true);
-    }
+    expect(existsSync(join(REPO_ROOT, 'docs/handoffs/_template.md'))).toBe(true);
     expect(checkHandoffs(REPO_ROOT)).toEqual([]);
   });
 

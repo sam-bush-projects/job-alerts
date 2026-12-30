@@ -102,6 +102,11 @@ function handoff(spec: string, sections: Record<string, string>): string {
 const NOW = 'Now: branch claude/fix-ci, nothing uncommitted, pnpm check passed; re-run CI.';
 const needsNow = (file: string) =>
   `handoffs: docs/handoffs/${file}: spec: none needs a Now: line in Next session`;
+const deleteIt = (file: string, status: string) =>
+  `handoffs: docs/handoffs/${file}: spec is ${status}; delete this handoff`;
+/** A handoff's slice table with one slice. */
+const slices = (state: string, n = 1) =>
+  `| # | State | Branch | PR |\n| - | - | - | - |\n| ${n} | ${state} | feat/one | |`;
 
 describe('usage-handoff', () => {
   it('AC-1: statusline saves the windows it is given to .claude/usage.json and prints them', () => {
@@ -345,6 +350,66 @@ describe('usage-handoff', () => {
       'handoffs: docs/handoffs/demo.md: missing section "Plan"',
       'handoffs: docs/handoffs/other.md: spec file docs/specs/missing.md does not exist',
     ]);
+  });
+
+  it('AC-9: a handoff of an implemented or superseded spec must be deleted', () => {
+    // The status line of a real spec can carry a trailing `# comment`.
+    const statuses = {
+      done: 'implemented # draft | approved | implemented | superseded',
+      old: 'superseded',
+      open: 'approved # draft | approved | implemented | superseded',
+      new: 'draft',
+    };
+    const sections = { Plan: 'Reviewed.', Slices: slices('merged'), 'Next session': NOW };
+    const names = Object.keys(statuses);
+    const root = handoffRoot(
+      Object.fromEntries(
+        names.map((name) => [`${name}.md`, handoff(`docs/specs/${name}.md`, sections)]),
+      ),
+    );
+    for (const [name, status] of Object.entries(statuses)) {
+      writeFileSync(join(root, `docs/specs/${name}.md`), `---\nstatus: ${status}\n---\n`);
+    }
+    // The approved and draft specs' handoffs pass.
+    expect(checkHandoffs(root)).toEqual([
+      deleteIt('done.md', 'implemented'),
+      deleteIt('old.md', 'superseded'),
+    ]);
+  });
+
+  it('AC-9: a finished handoff that is broken in other ways gets only the delete message', () => {
+    const spec = 'docs/specs/demo.md';
+    const cases: [string, Record<string, string>][] = [
+      ['missing sections', { Plan: 'Reviewed.' }],
+      ['bad slice rows', { Plan: 'x', Slices: slices('someday'), 'Next session': NOW }],
+      ['wrong slice numbers', { Plan: 'x', Slices: slices('merged', 7), 'Next session': NOW }],
+    ];
+    for (const [name, sections] of cases) {
+      const root = handoffRoot({ 'demo.md': handoff(spec, sections) });
+      writeFileSync(
+        join(root, spec),
+        `---\nstatus: implemented\n---\n\n## Slices\n\n| # | ACs |\n| - | - |\n| 1 | AC-1 |\n`,
+      );
+      expect.soft(checkHandoffs(root), name).toEqual([deleteIt('demo.md', 'implemented')]);
+    }
+  });
+
+  it('AC-9: the workflow and implement-spec say to delete a finished handoff', () => {
+    /** The one numbered step under `heading` of `path` that has the number `n`. */
+    const step = (path: string, heading: string, n: number) => {
+      const found = section(readRepo(path), heading)
+        .split(/^(?=\d+\. |- )/m)
+        .filter((text) => text.startsWith(`${n}. `));
+      expect(found, `${path}: step ${n} under ${heading}`).toHaveLength(1);
+      return found[0]!.replace(/\s+/g, ' ');
+    };
+    const deletes = /\bdelet(e|es|ing)\b[^.]*\bhandoff\b/i;
+    expect.soft(step('docs/specs/README.md', 'Workflow', 6), 'README step 6').toMatch(deletes);
+    const skill = step('.claude/skills/implement-spec/SKILL.md', 'Steps', 14);
+    expect.soft(skill, 'implement-spec step 14').toMatch(deletes);
+    expect.soft(skill, 'implement-spec step 14 names the PR').toMatch(/\bPR\b[^.]*\bfinishes\b/i);
+    // No handoff in this repo is left over from a finished spec.
+    expect(checkHandoffs(REPO_ROOT)).toEqual([]);
   });
 
   it('AC-10: the resume skill picks up from the Now: line on the branch and deletes with -d', () => {

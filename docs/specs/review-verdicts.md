@@ -98,7 +98,15 @@ It is not a required check. `pnpm pr:queue` already refuses a PR with any red or
 - The check starts only on a PR's next event. A PR that is open when this merges has no check until then, and `pnpm pr:queue` doesn't ask for one (slice 3 changes that). After that, a description in the old wording is red until its two lines are corrected.
 - A draft's skipped run counts as passed until the run that starts on "ready" exists. `open-pr` says to wait for the new runs; slice 3 makes `pnpm pr:queue` refuse.
 - The workflow runs the PR's own copy of the script, so a PR can weaken its own check. The token is read-only, and the workflow and the script are on the sensitive list.
-- Unusual Markdown or HTML in a description can still be read differently from GitHub. The known cases are in `docs/handoffs/review-verdicts.md`.
+- Unusual Markdown or HTML in a description can still be read differently from GitHub. The known cases, which the template has too:
+  - A tag left open across a blank line, then a fence or heading, can hide a second line.
+  - After a quoted value that stays open (`<div title="`, a blank line), a second line counts although GitHub may hide it. This is on purpose: hiding it could miss a real one.
+  - An underlined heading does not end the Commands run section.
+  - A second line whose name holds a tag with a `>` in a quoted value, a link, an HTML entity or a `<1>` that is no tag does not count.
+  - A `<!--` inside inline code or HTML that spans lines can hide a second line.
+  - A backtick inside inline `<? ??>` or `<![CDATA[ ]]]>` (an extra `?` or `]` before the end), or after `--->` in a comment that really ends later, can hide a second line.
+  - After a comment that ends at `--!>`, a second comment on the line counts as text up to the next `-->`. This can only make the check fail, not pass.
+  - One 64,000-character line of unclosed `<?` or `<!X ` takes about a second to read.
 
 ### The CI review's verdict (slice 3)
 
