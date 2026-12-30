@@ -108,10 +108,13 @@ Since: 2026-12-13
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |
+| #129        | skipped |      | Not needed: this repo is already on Node 26.                                      |
 | #130        | adapted | #222 | Follow-up to #120. TypeScript; `--!>` also ends a comment in HTML (CodeQL).       |
 | #131        | skipped |      | Template-only: `harness-eval` measures the template, and its spec says so.        |
 | #132        | skipped |      | Template-only: `harness-eval` slice 1, and its spec says it isn't ported.         |
 | #133        | adapted | #223 | Fix to `review-verdicts` slice 2. TypeScript; #222 already had part of it.        |
 | #134        | skipped |      | Template-only: `harness-eval` slice 2, and its spec says it isn't ported.         |
 | #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
+| #136        | skipped |      | Template-only: `harness-eval` slice 2, part 2, and its spec says it isn't ported. |
+| #138        | pending |      | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
 | #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |

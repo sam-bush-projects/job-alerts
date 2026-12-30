@@ -34,7 +34,7 @@ Test file: `<path/to/file.test.ts>` (override per criterion if needed)
 
 ## Slices
 
-Group the criteria into thin end-to-end slices, one PR each. Every criterion (not struck through) is in exactly one slice. Slice 1 is the walking skeleton. Budgets: see Slice rules in `docs/specs/README.md`.
+Group the criteria into thin end-to-end slices, one PR each. Every criterion (not struck through) is in exactly one slice. Slice 1 is the walking skeleton. Estimates include tests. Budgets: see Slice rules in `docs/specs/README.md`.
 
 | #   | ACs  | What ships                                      | Est. core lines |
 | --- | ---- | ----------------------------------------------- | --------------- |
