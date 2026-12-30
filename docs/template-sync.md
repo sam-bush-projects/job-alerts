@@ -103,7 +103,6 @@ Since: 2026-12-13
 | #119        | adapted | #243 | Docs only: finished handoffs deleted, here in #243 and #244.                      |
 | #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
 | #121        | adapted | #245 | `usage-handoff` slice 4.                                                          |
-| #123        | skipped |      | Template-only record: the `commit-conventions` AC-7 result.                       |
 | #124        | pending |      | `usage-handoff` slice 4 ports part; slice 5 ports the rest.                       |
 | #125        | skipped |      | Template-only record: the usage-handoff AC-6 result.                              |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |

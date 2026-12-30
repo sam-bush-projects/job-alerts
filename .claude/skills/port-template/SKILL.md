@@ -44,6 +44,8 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
    gh api -X GET search/issues -f q='repo:sam-bush-projects/job-alerts is:pr in:body "<upstream>#<n>"' --jq '.items[] | [.number, .state, .pull_request.merged_at, .title] | @tsv'
    ```
 
+   The search also finds spec-only PRs and mentions, and ports before #246 often lack the line. Check that the PR finished the port; if none fits, find the commit that added the row with `git log -S'| #<n> ' -- docs/template-sync.md`.
+
    `pnpm check` fails on a `ported` or `adapted` row with no port PR. The last port's row stays `pending` until another port comes: `pnpm template:sync` doesn't report a PR that has a row.
 
 8. A gap you find in the template's own code is not fixed only here. Tell the human or the coordinator which template file and what input. The template fixes one script's gaps in one PR, after every open port of that script has reported: fixing one script after each port cost six fix PRs and 26 port PRs in two days.
