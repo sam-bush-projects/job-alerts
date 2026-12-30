@@ -34,7 +34,7 @@ The maintainer wants every change merged into the template (sam-bush-projects/ai
 - A missing ledger is an error, not "nothing to do". The template has no ledger and must stay quiet; this repo always has one, and a daily job that passes while doing nothing would hide the problem.
 - `pnpm check` also checks this repo's own ledger (AC-9).
 
-**Ledger.** `Upstream: owner/name`, `Since: YYYY-MM-DD`, then a table with `Template PR`, `Status`, `Port` and `Notes`. `Status` is `ported`, `adapted`, `skipped` (reason in Notes) or `pending` (the port is not merged). A PR with a row is never reported again. The dates are UTC.
+**Ledger.** `Upstream: owner/name`, `Since: YYYY-MM-DD`, then a table with `Template PR`, `Status`, `Port` and `Notes`. `Status` is `ported`, `adapted`, `skipped` (reason in Notes) or `pending` (the port is not merged or not finished, or it is merged and the next port has not filled in its row yet: a port leaves its own PR number out). A PR with a row is never reported again. The dates are UTC.
 
 It starts at `Since: 2026-12-13`, the day the template took in this repo's retro lessons (ai-bootstrap #21). It records what is already settled:
 

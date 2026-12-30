@@ -35,10 +35,17 @@ Purpose: take one `template-sync` issue, which names one merged template PR, and
    - `ported`: applied as is.
    - `adapted`: applied with changes. Say what differs in `Notes`.
    - `skipped`: the reason goes in `Notes`, and `Port` stays empty.
-   - `pending`: the port isn't merged yet, or it isn't finished, for example this PR ships only its spec. `Notes` says what is still missing.
+   - `pending`: the port isn't merged yet, or it isn't finished, for example this PR ships only its spec. For an unfinished one, `Notes` starts with `Unfinished:` and what is still missing.
 5. Keep to one template PR per port PR. A skip changes no code, but its row still needs a PR: its own, or the next port's.
 6. Open the PR with `open-pr`. Its body has a line `Closes #<issue>` and a line `Template: <upstream>#<n>`, plus a `Closes #<issue>` line for each skip riding along. A PR that doesn't finish the port has no `Closes #` line for it, so the issue stays open.
-7. Leave this PR's own number out of the ledger: it doesn't exist before the PR is open, and a second commit costs another push, CI run and review. In the same commit as this PR's own row, finish the row of each earlier port that is still `pending` though its port is merged and complete: set `ported` or `adapted`, and its PR in `Port` (its description has the line `Template: <upstream>#<n>`, and a `Closes #` line if there was an issue). `pnpm check` fails on a `ported` or `adapted` row with no port PR. The last port's row stays `pending` until another port comes: `pnpm template:sync` doesn't report a PR that has a row.
+7. Leave this PR's own number out of the ledger: it doesn't exist before the PR is open, and a second commit costs another push, CI run and review. In the same commit as this PR's own row, finish the row of each earlier port that is still `pending` though its port is merged and complete: set `ported` or `adapted`, and its PR in `Port` (its description has the line `Template: <upstream>#<n>`, and a `Closes #` line if there was an issue). This lists the PRs with that line:
+
+   ```bash
+   gh api -X GET search/issues -f q='repo:sam-bush-projects/job-alerts is:pr in:body "<upstream>#<n>"' --jq '.items[] | [.number, .state, .pull_request.merged_at, .title] | @tsv'
+   ```
+
+   `pnpm check` fails on a `ported` or `adapted` row with no port PR. The last port's row stays `pending` until another port comes: `pnpm template:sync` doesn't report a PR that has a row.
+
 8. A gap you find in the template's own code is not fixed only here. Tell the human or the coordinator which template file and what input. The template fixes one script's gaps in one PR, after every open port of that script has reported: fixing one script after each port cost six fix PRs and 26 port PRs in two days.
 
 ## Never
