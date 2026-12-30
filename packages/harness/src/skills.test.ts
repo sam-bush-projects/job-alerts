@@ -11,6 +11,7 @@ const EXPECTED = [
   'implement-spec',
   'open-pr',
   'port-template',
+  'resume',
   'retro',
   'write-spec',
 ];
@@ -101,7 +102,7 @@ describe('skills', () => {
     return found;
   };
 
-  it('AC-1: defines exactly add-extractor, add-migration, grill-me, implement-spec, open-pr, port-template, retro and write-spec', () => {
+  it('AC-1: defines exactly add-extractor, add-migration, grill-me, implement-spec, open-pr, port-template, resume, retro and write-spec', () => {
     expect(skills().map((s) => s.dir)).toEqual(EXPECTED);
   });
 

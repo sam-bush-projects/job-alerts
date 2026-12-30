@@ -43,3 +43,5 @@ export const deleteWatch = (id: string) => send('DELETE', `/watches/${id}`);
 export const requestSignInLink = (email: string) => send('POST', '/auth/sign-in', { email });
 
 export const signOut = () => send('POST', '/auth/sign-out');
+
+export const deleteAccount = () => send('DELETE', '/auth/account');

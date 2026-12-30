@@ -1,5 +1,5 @@
 // Simulates merges in memory with `git merge-tree --write-tree` (git 2.38 or later): no working
-// tree, index or ref changes. Used by pr-conflicts.ts. Node built-ins only.
+// tree, index or ref changes. Used by pr-conflicts.ts, and its git helpers by handoffs-cli.ts. Node built-ins only.
 import { spawnSync } from 'node:child_process';
 
 export class MergeTreeError extends Error {}
