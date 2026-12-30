@@ -37,8 +37,8 @@ pnpm --filter @job-alerts/harness typecheck
 - `vertical-slices.test.ts`: the `vertical-slices` spec's criteria (AC-8 is in `slice-size.test.ts`); fixtures in `test-fixtures/slices/` and `test-fixtures/golden-slice/` (one project root per case; its README lists them).
 - `approval-rules.test.ts`: the `approval-rules` spec's AC-1 to AC-4: the rule texts that say who reviews a plan and when to commit, push and open a PR (AC-5 is a live procedure).
 - `handoffs.ts`: `checkHandoffs`, the check of `docs/handoffs/*.md` (`spec:`, the three sections and the slice table; `spec: none` needs only a filled `Now:` line; a handoff of an `implemented` or `superseded` spec must be deleted; `_template.md` is skipped); `nowLine`, the text of that line; `handoffFiles` and `finishedStatus`.
-- `handoffs-cli.ts`: `handoffs()`, run by `src/bin/handoffs.ts` (`pnpm handoffs`): the open handoffs, each with its next slice and `Now:` line.
-- `handoffs-cli.test.ts`: the `usage-handoff` spec's AC-7, against temp git repos.
+- `handoffs-cli.ts`: `handoffs()`, run by `src/bin/handoffs.ts` (`pnpm handoffs`): the open handoffs, each with its next slice and `Now:` line, then a `cleanup:` line for each finished handoff, merged local branch and worktree on one.
+- `handoffs-cli.test.ts`: the `usage-handoff` spec's AC-7 and AC-8, against temp git repos.
 - `session-per-slice.test.ts`: the `session-per-slice` spec's AC-1 to AC-5: the handoff check, the `implement-spec` and `open-pr` skills and the `AGENTS.md` Sessions section (AC-6 is a live procedure).
 - `slice-size.ts`: the core-lines rule (`isCoreFile`, imported from `packages/retro/src/core-lines.ts`; `coreLines`, `specsTouched`) and `sliceSize()`, run by `src/bin/slice-size.ts` (`pnpm slice:size`).
 - `slice-size.test.ts`: the `vertical-slices` spec's AC-8: `pnpm slice:size` run as a child process against temp git repos.
@@ -58,7 +58,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `gh.ts`: `gh`, the runner for the `gh` CLI used by `src/bin/template-sync.ts`, `src/bin/pr-queue.ts` and `src/bin/setup-check.ts`.
 - `pr-queue.ts`: `notReadyReasons` (may this PR be queued?) and `run`, with `gh` injected; checks a PR, then turns on auto-merge so the merge queue takes it. Run by `src/bin/pr-queue.ts` (`pnpm pr:queue`). Agents run it on their own PR once its checks pass, and on any other only when the human asked for that PR (`open-pr` step 6).
 - `pr-queue.test.ts`: the `agent-queue` spec's AC-1 to AC-4 and the `review-verdicts` spec's AC-14, with a fake `gh`.
-- `merge-tree.ts`: the simulated merge (`git merge-tree --write-tree`, git 2.38 or later) and the git version check. Node built-ins only.
+- `merge-tree.ts`: the simulated merge (`git merge-tree --write-tree`, git 2.38 or later), the git version check, and `addsNothing` (would merging a branch change anything?). Node built-ins only.
 - `pr-conflicts.ts`: `prConflicts()`, run by `src/bin/pr-conflicts.ts` (`pnpm pr:conflicts`): does this branch conflict with other open PRs' heads? With `--all --json`, which pairs of them conflict (`.github/workflows/pr-conflicts.yml`). Node built-ins only.
 - `pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-1, AC-2 and AC-4, against a temp git repo.
 - `cross-pr-conflicts.test.ts`: the `cross-pr-conflicts` spec's AC-3 and AC-5: the `open-pr` skill, `package.json`, `AGENTS.md` and the `pr-conflicts` workflow (AC-6 is a live procedure).

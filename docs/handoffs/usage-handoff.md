@@ -65,33 +65,26 @@ Read each handoff in full, and move follow-ups that are still open to the PR's R
 
 ## Slices
 
-| #   | State       | Branch                       | PR   |
-| --- | ----------- | ---------------------------- | ---- |
-| 1   | merged      | claude/project-thread-togo71 | #232 |
-| 2   | merged      | claude/project-thread-gi5w0h | #233 |
-| 3   | merged      | claude/project-thread-8liwt2 | #239 |
-| 4   | in review   | claude/project-thread-0n2eja | #245 |
-| 5   | not started |                              |      |
+| #   | State     | Branch                       | PR   |
+| --- | --------- | ---------------------------- | ---- |
+| 1   | merged    | claude/project-thread-togo71 | #232 |
+| 2   | merged    | claude/project-thread-gi5w0h | #233 |
+| 3   | merged    | claude/project-thread-8liwt2 | #239 |
+| 4   | merged    | claude/project-thread-0n2eja | #245 |
+| 5   | in review | claude/project-thread-i2akj0 |      |
 
 ## Next session
 
-Start line: `Build slice 5 of docs/specs/usage-handoff.md`, in a new session, after slice 4's PR has merged.
+Every slice is built. What is left is AC-6, the live check, which a human runs on their own machine (spec, AC-6; `docs/setup.md`).
 
-Now: branch claude/project-thread-0n2eja, slice 4 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged, build slice 5 from latest `main`.
+Start line: `Record usage-handoff AC-6`, in a new session from latest `main`, after slice 5's PR has merged and the check has run.
 
-Read: the spec, and slice 5 of the plan above.
+Now: branch claude/project-thread-i2akj0, slice 5 built, nothing uncommitted, last `pnpm check` passed, next action: once its PR has merged and Sam has run AC-6, record the result.
+
+Read: the spec's AC-6 and Live procedure results.
 
 Lessons:
 
-- Slices 2 to 5 change the agents' own limits, so each needs Sam's ask before its PR is queued (`open-pr` step 6). Sam's ask of 2026-12-28 covered slice 1 only.
-- `nowLine()` takes the whole handoff text and returns the text after `Now:`, or undefined (a line that still has a template placeholder counts as unfilled). Only `spec: none` requires the line, so `pnpm handoffs` prints `Now: none` for a handoff without it.
-- `pnpm check` needs Node 26. A cloud container has 22: install `node@26` outside the repo and put it first on `PATH`.
-- `pnpm check` fails on an `adapted` ledger row with no PR number: commit it as `pending`, then fill it in once the PR exists.
-- Cloud threads may load another repo's agents. Tell each one to follow this repo's `.claude/agents/<name>.md`.
-- `connected-tools` AC-8 wants Connected tools to say how to set `GITHUB_MCP_TOKEN`, which this plan had missed.
-- `finishedStatus(root, spec)` in `handoffs.ts` returns `implemented`, `superseded` or undefined, also when the spec can't be read. `checkHandoffs()` uses it, and slice 5 does for its first `cleanup:` line. `handoffFiles()` is the one list of handoff files.
-- `pnpm handoffs` lists a handoff with broken frontmatter as open, so its work isn't hidden.
-- The tests of `pnpm handoffs` look only at its `open:` lines, so slice 5 can print more. Its `resume` skill already describes the `cleanup:` lines.
+- The PR that records AC-6 writes the result in the spec, sets it to `implemented`, updates its row in `docs/specs/README.md` and `docs/setup.md`, and deletes this file (`implement-spec` step 14).
 - Still open from slice 1: a window counts as already warned only when `resets_at` is exactly the same, so a reset time that shifts by a second would warn again. Not seen so far.
-- Slice 5 leaves AC-6 (live) open, so its PR keeps this handoff and the spec `approved`. The PR that records AC-6 sets `implemented` and deletes this file (`implement-spec` step 14).
-- The ledger's ai-bootstrap #124 row stays `pending` until slice 5 ports the rest: slice 5 sets it to `adapted`, with its PR.
+- `pnpm check` needs Node 26. A cloud container has 22: install `node@26` outside the repo and put it first on `PATH`.

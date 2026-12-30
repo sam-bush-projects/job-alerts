@@ -1,4 +1,4 @@
-/** Spec: docs/specs/usage-handoff.md (AC-7). `pnpm handoffs` against temp git repos. */
+/** Spec: docs/specs/usage-handoff.md (AC-7, AC-8). `pnpm handoffs` against temp git repos. */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -104,6 +104,53 @@ const AB = {
 const A_LINE = 'open: docs/handoffs/a.md · slice 2 in progress · Now: run the AC-3 test';
 const B_LINE = 'open: docs/handoffs/b.md · no slices · Now: re-run CI';
 
+type Repo = ReturnType<typeof repo>;
+
+const NOTHING_DUE = 'handoffs: nothing to clean up';
+const branchLine = (name: string) => `cleanup: branch ${name} (merged into origin/main)`;
+const worktreeLine = (path: string, branch: string) =>
+  `cleanup: worktree ${path} (branch ${branch} merged)`;
+const cleanupLines = (cwd: string) => lines(cwd).filter((line) => line.startsWith('cleanup:'));
+
+function commit({ dir, git }: Repo, file: string, text = file): void {
+  write(dir, { [file]: text });
+  git('add', file);
+  git('commit', '-q', '--no-verify', '-m', `change ${file}`);
+}
+
+/** Branch `name` off main with one commit. Leaves main checked out. */
+function branch(r: Repo, name: string, file = `${name}.txt`): void {
+  r.git('switch', '-q', '-c', name, 'main');
+  commit(r, file);
+  r.git('switch', '-q', 'main');
+}
+
+/** Two commits on `name`, squash-merged into main and origin/main, so its tip is in neither. */
+function squashMerged(r: Repo, name: string): void {
+  branch(r, name);
+  r.git('switch', '-q', name);
+  commit(r, `${name}-2.txt`);
+  r.git('switch', '-q', 'main');
+  r.git('merge', '-q', '--squash', name);
+  r.git('commit', '-q', '--no-verify', '-m', `squash ${name}`);
+  r.git('update-ref', 'refs/remotes/origin/main', 'main');
+}
+
+/** Adds a worktree at `path` in the repo and returns the path as git prints it. */
+function worktree({ dir, git }: Repo, path: string, ...rest: string[]): string {
+  git('worktree', 'add', '-q', path, ...rest);
+  return join(dir, path);
+}
+
+/** A run that must fail with one `handoffs:` line on stderr and no stdout. */
+function expectFailure(cwd: string, reason: RegExp, extra: Record<string, string> = {}): void {
+  const res = run(cwd, extra);
+  expect(res.stderr).toMatch(/^handoffs: [^\n]+\n$/);
+  expect(res.stderr).toMatch(reason);
+  expect(res.stdout).toBe('');
+  expect(res.status).toBe(1);
+}
+
 describe('usage-handoff', () => {
   it('AC-7: lists each open handoff by file name with its first unmerged slice and Now: line', () => {
     const { dir, git } = repo(AB);
@@ -198,5 +245,98 @@ describe('usage-handoff', () => {
       scripts: Record<string, string>;
     };
     expect(scripts['handoffs']).toBe('node packages/harness/src/bin/handoffs.ts');
+  });
+
+  it('AC-8: prints a cleanup line for a finished handoff, a merged branch and its worktree', () => {
+    const r = repo({ ...AB, ...specced('done', 'implemented # a comment', 'x', ['merged']) });
+    squashMerged(r, 'squashed');
+    // main moves on, so the branch's tree differs from origin/main's.
+    commit(r, 'later.txt');
+    r.git('update-ref', 'refs/remotes/origin/main', 'main');
+    branch(r, 'wip');
+    // `current` and main would change nothing too, and neither is listed.
+    r.git('switch', '-q', '-c', 'current');
+    const path = worktree(r, '.claude/worktrees/squashed', 'squashed');
+    const state = () => [
+      r.git('for-each-ref'),
+      r.git('worktree', 'list', '--porcelain'),
+      r.git('status', '--porcelain'),
+    ];
+    const before = state();
+    expect(lines(r.dir)).toEqual([
+      A_LINE,
+      B_LINE,
+      'cleanup: docs/handoffs/done.md (spec implemented)',
+      branchLine('squashed'),
+      worktreeLine(path, 'squashed'),
+      '',
+    ]);
+    expect(state(), 'read-only').toEqual(before);
+  });
+
+  it('AC-8: a handoff of a superseded spec is due for cleanup, after the open lines', () => {
+    const { dir } = repo({ ...AB, ...specced('old', 'superseded', 'x', ['in progress']) });
+    const due = 'cleanup: docs/handoffs/old.md (spec superseded)';
+    expect(lines(dir)).toEqual([A_LINE, B_LINE, due, '']);
+  });
+
+  it('AC-8: says there is nothing to clean up when nothing is due', () => {
+    expect(lines(repo({}).dir)).toEqual([NOTHING, NOTHING_DUE, '']);
+    const r = repo(AB);
+    branch(r, 'wip');
+    worktree(r, '.claude/worktrees/wip', 'wip');
+    expect(lines(r.dir)).toEqual([A_LINE, B_LINE, NOTHING_DUE, '']);
+  });
+
+  it('AC-8: from a linked worktree, lists only worktrees under .claude/worktrees/', () => {
+    const r = repo({});
+    squashMerged(r, 'finished');
+    squashMerged(r, 'elsewhere');
+    const finished = worktree(r, '.claude/worktrees/finished', 'finished');
+    worktree(r, 'outside', 'elsewhere');
+    worktree(r, '.claude/worktrees/detached', '--detach', 'main');
+    const here = worktree(r, '.claude/worktrees/here', '-b', 'here', 'main');
+    expect(cleanupLines(here)).toEqual([
+      branchLine('elsewhere'),
+      branchLine('finished'),
+      worktreeLine(finished, 'finished'),
+    ]);
+  });
+
+  it('AC-8: a conflicting branch and an orphan branch are not listed and do not fail', () => {
+    const r = repo({});
+    squashMerged(r, 'finished');
+    branch(r, 'clash', 'same.txt');
+    commit(r, 'same.txt', 'from main');
+    r.git('update-ref', 'refs/remotes/origin/main', 'main');
+    r.git('switch', '-q', '--orphan', 'gh-pages');
+    commit(r, 'index.html');
+    r.git('switch', '-q', 'main');
+    expect(cleanupLines(r.dir)).toEqual([branchLine('finished')]);
+  });
+
+  it("AC-8: a tag with the branch's name does not change the name it prints", () => {
+    const r = repo({});
+    squashMerged(r, 'finished');
+    const path = worktree(r, '.claude/worktrees/finished', 'finished');
+    r.git('tag', 'finished', 'main');
+    expect(cleanupLines(r.dir)).toEqual([branchLine('finished'), worktreeLine(path, 'finished')]);
+  });
+
+  it('AC-8: without origin/main, or outside git, prints one handoffs: line and exits 1', () => {
+    const files = { ...AB, ...specced('done', 'implemented', 'x', ['merged']) };
+    const r = repo(files);
+    r.git('update-ref', '-d', 'refs/remotes/origin/main');
+    expectFailure(r.dir, /origin\/main/);
+    const dir = temp();
+    write(dir, files);
+    expectFailure(dir, /not a git repository/, { GIT_CEILING_DIRECTORIES: dirname(dir) });
+  });
+
+  it('AC-8: an unreadable handoff file gives one handoffs: line that names it', () => {
+    const { dir } = repo(AB);
+    // A directory can't be read as a file, also not by root.
+    mkdirSync(join(dir, 'docs/handoffs/x.md'));
+    expectFailure(dir, /x\.md/);
   });
 });

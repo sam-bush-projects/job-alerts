@@ -1,4 +1,5 @@
-// `pnpm handoffs`: the open handoffs with the next action of each (src/handoffs-cli.ts).
+// `pnpm handoffs`: the open handoffs, each with its next action, and the cleanup due
+// (src/handoffs-cli.ts).
 import { handoffs } from '../handoffs-cli.ts';
 
 const result = handoffs(process.cwd());
