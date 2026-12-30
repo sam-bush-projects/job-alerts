@@ -299,6 +299,18 @@ describe('usage-handoff', () => {
     ] as const) {
       expect.soft(item(skill, heading, start), `${skill} ${start}`).toContain('`Now:`');
     }
+    // The review part of these two steps may name the line too, so only the part before it counts.
+    for (const [skill, start] of [
+      ['implement-spec', '9. '],
+      ['open-pr', '2. '],
+    ] as const) {
+      const [handoff, review] = (item(skill, 'Steps', start) ?? '').split(
+        /\brun (?:the )?`reviewer`/,
+      );
+      expect(review, `${skill} ${start} updates the handoff, then reviews`).toBeDefined();
+      expect.soft(handoff, `${skill} ${start} before the review`).toContain('Next session');
+      expect.soft(handoff, `${skill} ${start} before the review`).toContain('`Now:`');
+    }
   });
 
   it('AC-5: a spec: none handoff needs only a Next session with a Now: line', () => {
