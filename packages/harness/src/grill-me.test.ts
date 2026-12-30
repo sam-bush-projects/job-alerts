@@ -136,4 +136,120 @@ describe('grill-me', () => {
     expect(step, 'README has a "Spec first" step').not.toBe('');
     expect(step).toContain('/grill-me');
   });
+
+  it('AC-6: write-spec runs grill-me before the spec file for a new idea with no agreed brief', () => {
+    const checklist = section(read(WRITE_SPEC), 'Checklist');
+    const rules: [string, RegExp[]][] = [
+      [
+        'run grill-me before creating the spec file',
+        [/\bnew idea\b/i, /\bruns?\b/i, /grill-me/, /\bbefore\b/i, /\bspec file\b/i],
+      ],
+      [
+        'it does so when there is no agreed brief',
+        [/\b(no|without)( an?| such)? agreed brief\b/i, /\bnew idea\b/i],
+      ],
+      [
+        "a plan row alone doesn't settle an idea",
+        [/\bplan row\b/i, /\balone\b/i, /\b(doesn't|does not|never)\b/i, /\bsettle/i],
+      ],
+      [
+        'an unclear case is a new idea',
+        [/\b(unclear|can't tell|cannot tell|in doubt)\b/i, /\bnew\b/i],
+      ],
+      [
+        'only the person can skip the interview',
+        [/\bonly\b/i, /\b(person|human|user)\b/i, /\bskip/i],
+      ],
+    ];
+    for (const [rule, patterns] of rules) {
+      expect.soft(sentenceWith(checklist, ...patterns), `Checklist says: ${rule}`).toBe(true);
+    }
+  });
+
+  it('AC-6: write-spec names the requests that are not new ideas', () => {
+    // Split at full stops only: the kinds may be listed in one sentence with semicolons.
+    const sentences = section(read(WRITE_SPEC), 'Checklist').split(/(?<=[.!?])\s+|\n/);
+    const notNew =
+      sentences.find((s) => /\bnot new ideas?\b|\b(isn't|is not) a new idea\b/i.test(s)) ?? '';
+    const kinds: [string, RegExp][] = [
+      ['a fix', /\bfix(es)?\b/i],
+      ['a change to something a spec covers', /\bchanges?\b.*\bspec\b.*\bcover/i],
+      ['a template port', /\btemplate ports?\b/i],
+      ['a lesson from a retro', /\blessons?\b.*\bretro\b/i],
+    ];
+    for (const [kind, pattern] of kinds) {
+      expect.soft(notNew, `not a new idea: ${kind}`).toMatch(pattern);
+    }
+  });
+
+  it('AC-6: write-spec no longer suggests grill-me once', () => {
+    const checklist = section(read(WRITE_SPEC), 'Checklist');
+    expect(checklist, 'write-spec has a Checklist').not.toBe('');
+    expect(checklist).not.toMatch(/\bsuggest\b[^.\n]*grill-me[^.\n]*\bonce\b/i);
+  });
+
+  it("AC-7: grill-me's description says to use it when a human brings a new idea", () => {
+    const { frontmatter } = parseFrontmatter(GRILL_ME, read(GRILL_ME));
+    expect(
+      sentenceWith(
+        frontmatter['description'] ?? '',
+        /\buse\b/i,
+        /\b(human|person)\b/i,
+        /\bbrings?\b.*\bnew idea\b/i,
+      ),
+      'description names a human who brings a new idea',
+    ).toBe(true);
+  });
+
+  it('AC-7: grill-me Steps restate and ask for the final yes even when the idea is clear', () => {
+    const steps = section(read(GRILL_ME), 'Steps');
+    const evenWhenClear = [/\bclear\b/i, /\b(always|even|still|never skip)\b/i];
+    expect
+      .soft(sentenceWith(steps, ...evenWhenClear, /\brestat/i), 'a clear idea is still restated')
+      .toBe(true);
+    expect
+      .soft(
+        sentenceWith(steps, ...evenWhenClear, /\bfinal (yes|question)\b|what you want to build/i),
+        'a clear idea still gets the final yes',
+      )
+      .toBe(true);
+  });
+
+  it('AC-7: grill-me Steps go back to write-spec, without asking, when it started the interview', () => {
+    const steps = section(read(GRILL_ME), 'Steps');
+    const startedByWriteSpec = [/write-spec/, /\b(started|began)\b/i];
+    expect
+      .soft(
+        sentenceWith(steps, ...startedByWriteSpec, /\b(back|return)/i, /\bagreed brief\b/i),
+        'go back to write-spec with the agreed brief',
+      )
+      .toBe(true);
+    expect
+      .soft(
+        sentenceWith(steps, ...startedByWriteSpec, /\bwithout asking\b/i),
+        'go back without asking whether to go on',
+      )
+      .toBe(true);
+  });
+
+  it('AC-8: the AGENTS.md Skills section says a new idea starts with grill-me', () => {
+    expect(
+      sentenceWith(
+        section(read('AGENTS.md'), 'Skills'),
+        /grill-me/,
+        /\bnew idea\b/i,
+        /\b(starts?|begins?|first)\b/i,
+      ),
+      'a new idea starts with grill-me',
+    ).toBe(true);
+  });
+
+  it('AC-8: the README "Spec first" step says a new idea starts with grill-me', () => {
+    const step = /^\d+\. \*\*Spec first\b.*$/m.exec(read('README.md'))?.[0] ?? '';
+    expect(step, 'README has a "Spec first" step').not.toBe('');
+    expect(
+      sentenceWith(step, /grill-me/, /\bnew idea\b/i, /\b(starts?|begins?|first)\b/i),
+      'a new idea starts with grill-me',
+    ).toBe(true);
+  });
 });

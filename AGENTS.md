@@ -154,7 +154,7 @@ Procedures in `.claude/skills/<name>/SKILL.md`; each skill's description says wh
 - `write-spec` drafts a spec for a human to approve; `implement-spec` builds one slice per session; `add-migration` and `add-extractor` cover schema changes and career pages (`add-extractor` waits for `posting-extraction`).
 - `open-pr`: opens the PR, and queues its own PR once its checks pass, or hands it to a human. Before a push, `pnpm review:verdicts` says if /security-review is needed.
 - `port-template`: ports one template PR per PR, or records why not, in the ledger `docs/template-sync.md`.
-- `retro`: the weekly retro (Learning loop). `grill-me`: interviews a person about an idea and writes a brief for `write-spec`. `resume`: picks up open work from its handoff.
+- `retro`: the weekly retro (Learning loop). `grill-me`: a new idea starts with this interview, which writes a `write-spec` brief. `resume`: picks up open work from its handoff.
 
 ## Learning loop
 

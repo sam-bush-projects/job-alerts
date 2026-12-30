@@ -126,3 +126,4 @@ Since: 2026-12-13
 | #148        | adapted | #255 | `cross-pr-conflicts` slice 3: only the fetch; runs queued already.                |
 | #149        | skipped |      | Not needed: `open-pr` already updates the handoff first; fixes write no note.     |
 | #150        | skipped |      | Not needed, as #146: rounds here are counted from comments, not read from a line. |
+| #152        | pending |      | `grill-me` slice 2. A plan row alone still gets the interview.                    |
