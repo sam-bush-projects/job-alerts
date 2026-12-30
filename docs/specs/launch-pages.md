@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [web, api, shared]
 evidence-date: 2026-12-29
@@ -107,3 +107,7 @@ Sam approved the spec on 2026-12-29 with both defaults. The launch is for a few 
 - `watch-dashboard` (implemented): both slices add to its pages. Its sign-in and sign-out rules don't change.
 - `platform-feeds` and `unsupported-sites`: the introduction names the sites they support. A new platform updates that sentence.
 - The project plan: slice 1's pull request notes in the Mobile and polish row that a first privacy page and introduction shipped with the MVP.
+
+## Results
+
+- **AC-9 (live check), 2026-12-29:** passed. The deploy of `caef2ea`, which contains slice 2 (#242), succeeded that evening. Signed out, `/privacy` answered 200 and `DELETE /auth/account` answered 401. Sam then ran the check with a `+test` form of their own address, which the app treats as a separate account, and reported that deleting it worked. Sam didn't describe the second sign-in separately.
