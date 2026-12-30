@@ -114,4 +114,4 @@ Since: 2026-12-13
 | #133        | adapted | #223 | Fix to `review-verdicts` slice 2. TypeScript; #222 already had part of it.        |
 | #134        | skipped |      | Template-only: `harness-eval` slice 2, and its spec says it isn't ported.         |
 | #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
-| #140        | pending |      | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
+| #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
