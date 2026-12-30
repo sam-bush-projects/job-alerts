@@ -12,6 +12,8 @@ pnpm --filter @job-alerts/retro test
 pnpm --filter @job-alerts/retro typecheck
 ```
 
+A week of 127 PRs takes about 3.5 minutes. Give the command a timeout over that; `retro.yml` stops after 10 minutes.
+
 ## Map
 
 - `src/github.ts`: `readMergedPrs` reads the range's PRs with `gh api`, every list page by page (no `--paginate`: it can stop after the first page in a cloud thread). The run list holds only a run's last attempt, so it also reads each earlier one of a re-run that counts, one request each.
