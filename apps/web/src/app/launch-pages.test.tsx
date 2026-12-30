@@ -253,3 +253,19 @@ describe('launch-pages', () => {
     expect(sent.filter((request) => request.startsWith('DELETE'))).toHaveLength(2);
   });
 });
+
+describe('database-backups', () => {
+  afterEach(cleanup);
+
+  it('AC-4: /privacy says Cloudflare stores the backup copies, with the day of the change', async () => {
+    await renderPrivacyPage();
+
+    expect(sectionText('Shared')).toMatch(
+      /Cloudflare[^.]*stores[^.]*backup cop|backup cop[^.]*stored[^.]*Cloudflare/i,
+    );
+    expect(sectionText('Kept')).toContain('up to 30 days');
+    const date = document.querySelector('time');
+    expect(date?.getAttribute('dateTime')).toBe('2026-12-30');
+    expect(date?.textContent).toBe('30 December 2026');
+  });
+});

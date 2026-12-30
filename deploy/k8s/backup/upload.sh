@@ -23,3 +23,10 @@ stored=$(rclone lsf --format s "r2:$BUCKET/$name")
 [ "$stored" = "$size" ] ||
   { echo "upload: $name has $stored bytes in the bucket, expected $size" >&2; exit 1; }
 echo "uploaded $name ($size bytes)"
+
+# Tells Healthchecks.io, which emails when this call stops coming. A failed call must not fail the
+# job, or a good backup would run again. The address is private, so wget's output is discarded.
+if [ -z "${HEALTHCHECK_URL:-}" ] ||
+  ! wget -q -T 10 -O /dev/null "$HEALTHCHECK_URL" >/dev/null 2>&1; then
+  echo 'upload: Healthchecks.io was not told: HEALTHCHECK_URL is not set, or the call failed' >&2
+fi
