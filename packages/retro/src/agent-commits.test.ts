@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from './cli.ts';
 import { summarizePr, type PrCommit, type PrData } from './collect.ts';
+import { fakeGh, restCommit, restPull } from './fake-gh.ts';
 
 const AGENT = { name: 'Claude', email: 'noreply@anthropic.com' };
 const HUMAN = { name: 'Sam', email: 'sam@example.com' };
@@ -51,40 +52,13 @@ describe('agent-commits', () => {
   });
 
   it('AC-3: the CLI asks gh for commit authors and counts an author-only agent commit', async () => {
-    const calls: string[][] = [];
-    const gh = async (args: string[]): Promise<string> => {
-      calls.push(args);
-      if (args[0] === 'pr' && args[1] === 'list') {
-        return JSON.stringify([
-          {
-            number: 7,
-            title: 'feat: author only',
-            url: 'https://github.com/o/r/pull/7',
-            mergedAt: '2026-12-17T00:00:00Z',
-            headRefName: 'feat/author-only',
-          },
-        ]);
-      }
-      if (args[0] === 'pr' && args[1] === 'view') {
-        return JSON.stringify({
-          commits: [
-            {
-              oid: 'c1',
-              messageHeadline: 'feat: author only',
-              messageBody: '',
-              authors: [{ name: 'Claude', email: 'noreply@anthropic.com', login: '' }],
-            },
-          ],
-          comments: [],
-        });
-      }
-      if (args[0] === 'run') return '[]';
-      throw new Error(`unexpected gh call: ${args.join(' ')}`);
-    };
+    const { gh, requests } = fakeGh({
+      pulls: [restPull(7, { title: 'feat: author only', mergedAt: '2026-12-17T00:00:00Z' })],
+      commits: { 7: [restCommit('c1', 'feat: author only', 'noreply@anthropic.com')] },
+    });
     const result = await run(['--since', '2026-12-17', '--until', '2026-12-17'], gh);
-    expect(result.code).toBe(0);
-    const view = calls.find((c) => c[0] === 'pr' && c[1] === 'view') ?? [];
-    expect(view[view.indexOf('--json') + 1]?.split(',')).toContain('commits');
+    expect(result.code, result.stderr).toBe(0);
+    expect(requests.some((r) => r.list === 'commits' && r.pr === 7)).toBe(true);
     const row = result.stdout.split('\n').find((l) => l.includes('feat: author only')) ?? '';
     const cells = row.split('|').map((c) => c.trim());
     // | PR | Title | Agent commits | Human commits | ...

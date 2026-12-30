@@ -51,7 +51,7 @@ A PR with any signal is **flagged**. The summary lists every PR with its counts,
 
 **`pnpm retro:collect --since YYYY-MM-DD [--until YYYY-MM-DD]`** (default: the 7 days before today, today excluded, so weekly windows never overlap):
 
-- calls `gh pr list --state merged --search "merged:<since>..<until>" --json …`, `gh pr view <n> --json commits,comments` and `gh run list --branch <head> --json …`;
+- reads closed PRs, keeps those merged in the range, and reads each one's commits, comments, files and CI runs, all with `gh api` GET requests (`retro-collect-complete.md`);
 - needs `gh` to be logged in; it only reads.
 - prints markdown: a totals line, then a table (PR, title, agent commits, human commits, review rounds (blocking), CI failures, flags).
 
@@ -75,7 +75,7 @@ Test file: `packages/retro/src/collect.test.ts` unless noted. All offline.
 - **AC-2:** Given bot comments with verdicts "approve", "changes requested" and "changes requested", plus a comment from a human, then the PR has 3 review rounds, 2 of them blocking, and the limit-hit flag.
 - **AC-3:** Given CI runs on the head branch with conclusions failure, failure and success, from the workflows `CI` and `PR review`, then the PR has 2 CI failures and the limit-hit flag. Runs of other workflows (CodeQL) don't count.
 - **AC-4:** Given a week with one clean PR and one flagged PR, then the markdown has the totals line and both rows, with the flagged PR first. A merged PR titled `fix…` is flagged as a fix follow-up.
-- **AC-5:** Given the CLI with `--since 2026-12-01 --until 2026-12-07` and a fake `gh` runner, then it calls `gh pr list` with `merged:2026-12-01..2026-12-07` and no write command. Invalid dates exit 2 with a message. No network in the test.
+- **AC-5:** Given the CLI with `--since 2026-12-01 --until 2026-12-07` and a fake `gh` runner, then it reads PRs with `gh api` GET requests only, lists only PRs merged in that range and makes no write. Invalid dates exit 2 with a message. No network in the test.
 - **AC-6:** Given `.claude/skills/retro/SKILL.md`, then it loads with the other skills, names `pnpm retro:collect`, `docs/retros/_template.md`, `write-spec` and `open-pr`, and has the "Never in a retro" rules. Test file: `packages/harness/src/learning-loop.test.ts`, and skills AC-1 expects five skills.
 - **AC-7:** Given `docs/retros/_template.md` and `docs/retros/README.md`, then the template has the five sections and the README has a lessons log table (date, lesson, encoded in, link). Test file: `packages/harness/src/learning-loop.test.ts`.
 - **AC-8:** Given `AGENTS.md`, then it has a "Learning loop" section naming the skill, the weekly cadence and the human approval, plus `pnpm retro:collect` in Commands. Test file: `packages/harness/src/learning-loop.test.ts`.

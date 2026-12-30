@@ -1,0 +1,28 @@
+{
+  "commits": [
+    {
+      "sha": "b1",
+      "commit": {
+        "message": "fix: repair hook\n\nCo-Authored-By: Claude Sonnet <noreply@anthropic.com>",
+        "author": { "name": "Sam", "email": "sam@example.com" }
+      },
+      "author": null,
+      "parents": [{ "sha": "b0" }]
+    },
+    {
+      "sha": "b2",
+      "commit": {
+        "message": "tweak by hand",
+        "author": { "name": "Sam", "email": "sam@example.com" }
+      },
+      "author": null,
+      "parents": [{ "sha": "b1" }]
+    }
+  ],
+  "comments": [
+    {
+      "user": { "login": "github-actions[bot]" },
+      "body": "## Review: round 1\n\n**Verdict:** changes requested"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "total_count": 2,
+  "workflow_runs": [
+    { "name": "CI", "conclusion": "success", "head_branch": "feat/clean", "head_sha": "a1" },
+    { "name": "CI", "conclusion": "failure", "head_branch": "fix/hook", "head_sha": "b1" }
+  ]
+}

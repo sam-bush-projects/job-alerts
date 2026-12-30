@@ -1,0 +1,6 @@
+[
+  { "filename": "src/a.ts", "additions": 30, "deletions": 10 },
+  { "filename": "pnpm-lock.yaml", "additions": 900, "deletions": 100 },
+  { "filename": "packages/x/test-fixtures/page.html", "additions": 200, "deletions": 0 },
+  { "filename": "packages/db/migrations/meta/0001_snapshot.json", "additions": 400, "deletions": 0 }
+]

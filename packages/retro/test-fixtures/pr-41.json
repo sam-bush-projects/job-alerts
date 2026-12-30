@@ -1,0 +1,25 @@
+{
+  "commits": [
+    {
+      "sha": "a1",
+      "commit": {
+        "message": "feat: add thing\n\nCo-Authored-By: Claude Sonnet <noreply@anthropic.com>",
+        "author": { "name": "Sam", "email": "sam@example.com" }
+      },
+      "author": null,
+      "parents": [{ "sha": "a0" }]
+    },
+    {
+      "sha": "a2",
+      "commit": {
+        "message": "Merge branch 'main' into feat/clean",
+        "author": { "name": "Sam", "email": "sam@example.com" }
+      },
+      "author": null,
+      "parents": [{ "sha": "a1" }]
+    }
+  ],
+  "comments": [
+    { "user": { "login": "github-actions[bot]" }, "body": "## Review: approve\n\n**Verdict:** approve" }
+  ]
+}
