@@ -9,7 +9,7 @@ Every feature starts here: **spec → tests → code**. A spec says what the fea
 3. A human reviews it and sets `status: approved`. **Don't implement a draft spec.**
 4. Write tests from the acceptance criteria first. They should fail.
 5. Implement until the tests pass and `pnpm check` is green.
-6. Set `status: implemented`. The PR that sets `implemented` or `superseded` deletes the spec's handoff (`docs/handoffs/<slug>.md`) in the same PR; git history keeps it. If later work changes the behaviour, update the spec in the same PR.
+6. Set `status: implemented`. The PR that sets `implemented` or `superseded` deletes the spec's handoff (`docs/handoffs/<slug>.md`) in the same PR; git history keeps it. First move each lesson in it that still applies to the rule, skill or package `AGENTS.md` it belongs in, and each open follow-up to another open handoff (or a new one with `spec: none`). If later work changes the behaviour, update the spec in the same PR.
 
 Small fixes that don't change behaviour (refactors, typos, dependency bumps) need no spec.
 
@@ -110,7 +110,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
 | [`refactor-step`](refactor-step.md) | Foundations | harness | implemented |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
-| [`retro-collect-complete`](retro-collect-complete.md) | Foundations | retro | approved (slice 1 of 2 built) |
+| [`retro-collect-complete`](retro-collect-complete.md) | Foundations | retro | approved (slice 2 of 2 built, AC-7 pending after merge) |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |

@@ -43,7 +43,7 @@ This project already has lessons that only exist in session history:
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Human commits  | Non-merge commits on the PR that aren't agent commits (`agent-commits.md`: an agent author email or the `Co-Authored-By: Claude` trailer). Merge commits ("Update branch") don't count. |
 | Review rounds  | `github-actions[bot]` comments starting `## Review:`. A round with verdict "changes requested" is blocking.                                                                             |
-| CI failures    | Failed runs of the `CI` and `PR review` workflows on the PR's head branch.                                                                                                              |
+| CI failures    | Failed attempts of the `CI` and `PR review` workflows on the PR's own commits, re-run ones included (`retro-collect-complete.md`).                                                      |
 | Fix follow-ups | Merged PRs titled `fix…` in the same week.                                                                                                                                              |
 | Limit hits     | 2 or more blocking review rounds, or 2 or more CI failures: the round limit was reached.                                                                                                |
 
@@ -53,11 +53,11 @@ A PR with any signal is **flagged**. The summary lists every PR with its counts,
 
 - reads closed PRs, keeps those merged in the range, and reads each one's commits, comments, files and CI runs, all with `gh api` GET requests (`retro-collect-complete.md`);
 - needs `gh` to be logged in; it only reads.
-- prints markdown: a totals line, then a table (PR, title, agent commits, human commits, review rounds (blocking), CI failures, flags).
+- prints markdown: a first line with the PR counts, a `Totals:` line (`retro-collect-complete.md`), then a table (PR, title, agent commits, human commits, review rounds (blocking), CI failures, core lines, flags).
 
 **The `retro` skill**, run once a week:
 
-1. Run `pnpm retro:collect` for the week.
+1. Run `pnpm retro:collect` with `--since` and `--until` for the week (`retro-collect-accuracy` AC-5).
 2. Ask the human which tasks they fixed or steered by hand. Nothing else records these: a hook lockout, a rejected plan, a correction in chat.
 3. For each flagged PR and each item from step 2, find the root cause: read the review comment, the CI log, the human commits' diff. Name the missing rule, skill step or test, not just the symptom.
 4. Write `docs/retros/<YYYY>-W<ww>.md` from the template: data, what needed a human, root causes, changes, carried over.
@@ -94,7 +94,7 @@ Test file: `packages/retro/src/collect.test.ts` unless noted. All offline.
 
 Resolved with the product owner on 2026-12-07.
 
-1. **A Monday GitHub issue starts the retro.** A scheduled workflow, `.github/workflows/retro.yml`, runs every Monday. It runs `pnpm retro:collect` for the previous 7 days and opens an issue titled "Retro: week of <date>" with the summary. Its permissions are `contents: read`, `issues: write`, `pull-requests: read` and `actions: read`. No model runs. The human then runs `/retro` in a session, reading the issue.
+1. **A Monday GitHub issue starts the retro.** A scheduled workflow, `.github/workflows/retro.yml`, runs every Monday. It runs `pnpm retro:collect` for the last full Monday to Sunday (`retro-collect-accuracy` AC-5; first decided as the previous 7 days) and opens an issue titled "Retro: week of <date>" with the summary. Its permissions are `contents: read`, `issues: write`, `pull-requests: read` and `actions: read`. No model runs. The human then runs `/retro` in a session, reading the issue.
 2. **Small fixes go in the retro's own PR.** One PR per week: the retro write-up plus its small text fixes. Behaviour changes and new tests get their own spec.
 3. **The first retro covers everything since 2026-11-30**, the start of the harness work (AC-9).
 
