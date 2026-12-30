@@ -8,19 +8,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { run, type Gh } from './cli.ts';
+import { run } from './cli.ts';
 import { isCoreFile, prCoreLines } from './core-lines.ts';
+import { fakeGh, restCommit, restPull, type RestFile } from './fake-gh.ts';
 
 const FIXTURES = join(import.meta.dirname, '../test-fixtures');
-const viewWithFiles = readFileSync(join(FIXTURES, 'pr-view-files.json'), 'utf8');
-
-const listed = (number: number, title: string) => ({
-  number,
-  title,
-  url: `https://github.com/o/r/pull/${number}`,
-  mergedAt: '2026-12-17T00:00:00Z',
-  headRefName: `feat/pr-${number}`,
-});
+const restFiles = JSON.parse(
+  readFileSync(join(FIXTURES, 'pr-51-files.json'), 'utf8'),
+) as RestFile[];
 
 /** The cells of a Markdown table row, trimmed. */
 const cells = (line: string): string[] =>
@@ -38,39 +33,30 @@ describe('vertical-slices', () => {
     expect(isCoreFile('packages/x/test-fixtures/page.html')).toBe(false);
     expect(isCoreFile('packages/db/migrations/meta/0001_snapshot.json')).toBe(false);
     expect(isCoreFile('packages/db/migrations/0001_init.sql')).toBe(true);
-    const { files } = JSON.parse(viewWithFiles) as {
-      files: { path: string; additions: number; deletions: number }[];
-    };
+    const files = restFiles.map(({ filename, additions, deletions }) => ({
+      path: filename,
+      additions,
+      deletions,
+    }));
     expect(prCoreLines(files)).toBe(40);
     expect(prCoreLines(undefined)).toBe('?');
     expect(prCoreLines([])).toBe('?');
   });
 
   it('AC-11: the CLI asks gh for files and the table has a Core lines column', async () => {
-    const calls: string[][] = [];
-    const gh: Gh = async (args) => {
-      calls.push(args);
-      if (args[0] === 'pr' && args[1] === 'list') {
-        return JSON.stringify([listed(51, 'feat: sized change'), listed(52, 'feat: no stats')]);
-      }
-      if (args[0] === 'pr' && args[1] === 'view') {
-        if (args[2] === '51') return viewWithFiles;
-        return JSON.stringify({
-          commits: [{ oid: 'n1', messageHeadline: 'feat: no stats', messageBody: '' }],
-          comments: [],
-        });
-      }
-      if (args[0] === 'run') return '[]';
-      throw new Error(`unexpected gh call: ${args.join(' ')}`);
-    };
+    const { gh, requests } = fakeGh({
+      pulls: [
+        restPull(51, { title: 'feat: sized change', mergedAt: '2026-12-17T00:00:00Z' }),
+        restPull(52, { title: 'feat: no stats', mergedAt: '2026-12-17T00:00:00Z' }),
+      ],
+      commits: { 51: [restCommit('f1')], 52: [restCommit('n1')] },
+      files: { 51: restFiles },
+    });
     const result = await run(['--since', '2026-12-17', '--until', '2026-12-17'], gh);
     expect(result.code, result.stderr).toBe(0);
 
-    const views = calls.filter((c) => c[0] === 'pr' && c[1] === 'view');
-    expect(views).toHaveLength(2);
-    for (const view of views) {
-      expect(view[view.indexOf('--json') + 1]?.split(',')).toContain('files');
-    }
+    const asked = requests.filter((r) => r.list === 'files').map((r) => r.pr);
+    expect(asked.sort()).toEqual([51, 52]);
 
     const lines = result.stdout.split('\n');
     const header = lines.find((l) => l.trim().startsWith('|') && /\bPR\b/.test(l)) ?? '';

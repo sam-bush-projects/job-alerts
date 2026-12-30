@@ -4,9 +4,9 @@ export interface PrCommit {
   oid: string;
   messageHeadline: string;
   messageBody: string;
-  /** Parent count. `gh pr view` doesn't report it, so the CLI passes 1 unless it knows better. */
+  /** Parent count. */
   parents?: number;
-  /** Commit authors from `gh pr view --json commits`. */
+  /** The commit's git author (the REST commit list gives one). */
   authors?: { name?: string; email: string; login?: string }[];
 }
 
@@ -19,7 +19,7 @@ export interface PrData {
   commits: PrCommit[];
   comments: { author: string; body: string }[];
   runs: { workflowName: string; conclusion: string; headSha?: string }[];
-  /** Per-file stats from `gh pr view --json files` (at most 100 files). */
+  /** Per-file stats from the PR's file list. */
   files?: { path: string; additions: number; deletions: number }[];
 }
 

@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { renderSummary, summarizePr, type PrCommit, type PrData } from './collect.ts';
+import { renderSummary, summarizePr } from './collect.ts';
+import { readMergedPrs } from './github.ts';
 
 export type Gh = (args: string[]) => Promise<string>;
 export interface CliResult {
@@ -17,22 +18,7 @@ function isDate(value: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
-const LIMIT = 100;
-
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
-
-interface ListedPr {
-  number: number;
-  title: string;
-  url: string;
-  mergedAt: string;
-  headRefName: string;
-}
-interface ViewedPr {
-  commits: PrCommit[];
-  comments: { author: { login: string }; body: string }[];
-  files?: { path: string; additions: number; deletions: number }[];
-}
 
 /** Reads merged PRs, their commits, comments and CI runs through `gh`. Read-only. */
 export async function run(argv: string[], gh: Gh): Promise<CliResult> {
@@ -66,68 +52,12 @@ export async function run(argv: string[], gh: Gh): Promise<CliResult> {
   }
 
   try {
-    const listed = JSON.parse(
-      await gh([
-        'pr',
-        'list',
-        '--state',
-        'merged',
-        '--search',
-        `merged:${since}..${until}`,
-        '--limit',
-        String(LIMIT),
-        '--json',
-        'number,title,url,mergedAt,headRefName',
-      ]),
-    ) as ListedPr[];
-
-    const warnings: string[] = [];
-    const limitWarning = (command: string, count: number): void => {
-      if (count === LIMIT) {
-        warnings.push(
-          `warning: ${command} returned ${count} items, the limit; results may be cut off\n`,
-        );
-      }
-    };
-    limitWarning('pr list', listed.length);
-    let skipped = 0;
-
-    const prs: PrData[] = [];
-    for (const item of listed) {
-      const view = JSON.parse(
-        await gh(['pr', 'view', String(item.number), '--json', 'commits,comments,files']),
-      ) as ViewedPr;
-      const runs = JSON.parse(
-        await gh([
-          'run',
-          'list',
-          '--branch',
-          item.headRefName,
-          '--limit',
-          String(LIMIT),
-          '--json',
-          'workflowName,conclusion,headSha',
-        ]),
-      ) as { workflowName: string; conclusion: string; headSha?: string }[];
-      limitWarning('run list', runs.length);
-      skipped += runs.filter((r) => !r.headSha).length;
-      prs.push({
-        number: item.number,
-        title: item.title,
-        url: item.url,
-        mergedAt: item.mergedAt,
-        headRefName: item.headRefName,
-        commits: view.commits.map((c) => ({ ...c, parents: c.parents ?? 1 })),
-        comments: view.comments.map((c) => ({ author: c.author.login, body: c.body })),
-        runs,
-        ...(view.files ? { files: view.files } : {}),
-      });
-    }
-    if (skipped > 0) warnings.push(`warning: skipped ${skipped} runs with no headSha\n`);
+    const prs = await readMergedPrs(gh, since, until);
+    const skipped = prs.flatMap((p) => p.runs).filter((r) => !r.headSha).length;
     return {
       code: 0,
       stdout: renderSummary(prs.map(summarizePr), { since, until }),
-      stderr: warnings.join(''),
+      stderr: skipped > 0 ? `warning: skipped ${skipped} runs with no headSha\n` : '',
     };
   } catch (error) {
     return { code: 1, stdout: '', stderr: `gh failed: ${(error as Error).message}\n` };

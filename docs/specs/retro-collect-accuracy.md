@@ -17,20 +17,17 @@ The first retro (`docs/retros/2026-W49.md`) found that `pnpm retro:collect` misc
 - CI runs counted only for the PR's own commits.
 - Merge commits detected by git's own merge headlines only.
 - `fix` follow-ups matched as a conventional-commit type only.
-- A warning when a `gh` list hits its item limit.
 - The Monday issue titled with the week it covers.
 
 **Out (and where it goes instead):**
 
-- Reading the parent count through the REST API, so headlines aren't needed: not planned. It's an extra call per PR for a rare case.
 - Counting runs by the PR's merge commit: not planned. Runs on `main` aren't the PR's own failures.
 
 ## Behaviour
 
-- **CI runs:** `gh run list --branch <head> --json workflowName,conclusion,headSha`. Only runs whose `headSha` is one of the PR's commit `oid`s count.
+- **CI runs:** read with `gh api` from `actions/runs?branch=<head>`. Only runs whose `head_sha` is one of the PR's commit `oid`s count.
 - **Merge commits:** a commit is a merge if `parents >= 2`, or its headline starts with `Merge branch `, `Merge remote-tracking branch `, `Merge pull request ` or `Merge commit `. Any other headline starting `Merge` is a normal commit.
 - **Fix follow-ups:** a title matches `/^fix(\(|!|:)/i`.
-- **List limits:** when `gh pr list` or `gh run list` returns exactly `--limit` items, `retro:collect` writes `warning: <command> returned <n> items, the limit; results may be cut off` to stderr and still exits 0.
 - **Issue title:** `retro.yml` titles the issue `Retro: week of <since>`, where `<since>` is the first day of the range (today minus 7 days, UTC).
 
 ## Acceptance criteria
@@ -42,7 +39,7 @@ Test file: `packages/retro/src/accuracy.test.ts` unless noted. All offline.
   - `Merge branch 'main' into feat/x`, `Merge remote-tracking branch 'origin/main' into feat/x` and `Merge pull request #3 from o/b` are not counted;
   - `Merge duplicate keyword handling`, with no Claude trailer, counts as 1 human commit.
 - **AC-3:** Given titles `fix: a`, `fix(ci): b`, `Fix!: c` and `fixtures: add careers pages`, then the first three are flagged `fix-follow-up` and the fourth is not.
-- **AC-4:** Given a fake `gh` whose `pr list` returns exactly 100 items, then stderr has the warning naming `pr list` and the exit code is 0. With 99 items there is no warning.
+- ~~AC-4~~ (removed: `retro-collect-complete.md` reads every page, so no list is cut off at a limit)
 - **AC-5:** Given `.github/workflows/retro.yml`, then the `gh issue create` title uses a date computed as 7 days ago (`date -u -d '7 days ago' +%F`), not today. Test file: `packages/harness/src/learning-loop.test.ts`.
 - **AC-6:** `pnpm check` passes.
 - **AC-7:** Given a PR whose runs include 2 failed `CI` runs with no `headSha` and 1 on the PR's own commit, then the PR has 1 CI failure, and stderr has `warning: skipped 2 runs with no headSha`. The exit code is 0.

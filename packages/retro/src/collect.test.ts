@@ -25,19 +25,24 @@
  *
  * `src/cli.ts`:
  *   run(argv: string[], gh: (args: string[]) => Promise<string>): Promise<{ code, stdout, stderr }>
- *   argv = `--since YYYY-MM-DD [--until YYYY-MM-DD]`. `gh` receives the args after the `gh` binary,
- *   e.g. ['pr', 'list', '--state', 'merged', '--search', 'merged:2026-12-01..2026-12-07', '--json', ...],
- *   ['pr', 'view', '41', '--json', 'commits,comments'], ['run', 'list', '--branch', '<head>', '--json', ...].
- *   gh JSON shapes: pr list = [{ number, title, url, mergedAt, headRefName }];
- *   pr view = { commits: [{ oid, messageHeadline, messageBody }], comments: [{ author: { login }, body }] }
- *   (a commit without a `parents` field counts as a non-merge commit);
- *   run list = [{ workflowName, conclusion }].
+ *   argv = `--since YYYY-MM-DD [--until YYYY-MM-DD]`. `gh` receives the args after the `gh` binary.
+ *   The CLI tests answer its `gh api` requests with `./fake-gh.ts`
+ *   (docs/specs/retro-collect-complete.md).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { run } from './cli.ts';
 import { renderSummary, summarizePr, type PrData } from './collect.ts';
+import {
+  fakeGh,
+  restPull,
+  type FakeData,
+  type RestComment,
+  type RestCommit,
+  type RestPull,
+  type RestRun,
+} from './fake-gh.ts';
 
 const AGENT = 'Co-Authored-By: Claude Sonnet <noreply@anthropic.com>';
 const bot = 'github-actions[bot]';
@@ -196,35 +201,31 @@ describe('learning-loop', () => {
   });
 
   describe('cli', () => {
-    const fixture = (name: string): string =>
-      readFileSync(join(import.meta.dirname, '../test-fixtures', name), 'utf8');
+    const fixture = <T>(name: string): T =>
+      JSON.parse(readFileSync(join(import.meta.dirname, '../test-fixtures', name), 'utf8')) as T;
 
-    function fakeGh(): { gh: (args: string[]) => Promise<string>; calls: string[][] } {
-      const calls: string[][] = [];
-      const gh = async (args: string[]): Promise<string> => {
-        calls.push(args);
-        const [group, verb, third] = args;
-        if (group === 'pr' && verb === 'list') return fixture('pr-list.json');
-        if (group === 'pr' && verb === 'view') return fixture(`pr-view-${third}.json`);
-        if (group === 'run' && verb === 'list') {
-          const branch = args[args.indexOf('--branch') + 1];
-          return fixture(branch === 'fix/hook' ? 'runs-fix-hook.json' : 'runs-feat-clean.json');
-        }
-        throw new Error(`unexpected gh call: ${args.join(' ')}`);
+    function weekData(): FakeData {
+      type Detail = { commits: RestCommit[]; comments: RestComment[] };
+      const clean = fixture<Detail>('pr-41.json');
+      const hook = fixture<Detail>('pr-42.json');
+      return {
+        pulls: fixture<RestPull[]>('pulls.json'),
+        commits: { 41: clean.commits, 42: hook.commits },
+        comments: { 41: clean.comments, 42: hook.comments },
+        runs: fixture<{ workflow_runs: RestRun[] }>('runs.json').workflow_runs,
       };
-      return { gh, calls };
     }
 
     it('AC-5: lists merged PRs for the date range, reads only, and prints the summary', async () => {
-      const { gh, calls } = fakeGh();
+      const data = weekData();
+      data.pulls.push(restPull(43, { title: 'feat: next week', mergedAt: '2026-12-08T00:00:00Z' }));
+      const { gh, calls, requests } = fakeGh(data);
       const result = await run(['--since', '2026-12-01', '--until', '2026-12-07'], gh);
-      expect(result.code).toBe(0);
-      const list = calls.find((c) => c[0] === 'pr' && c[1] === 'list');
-      expect(list?.join(' ')).toContain('merged:2026-12-01..2026-12-07');
-      const writes = new Set(['comment', 'create', 'edit', 'merge', '-X', '--method']);
-      for (const call of calls) {
-        for (const arg of call) expect(writes.has(arg), call.join(' ')).toBe(false);
-      }
+      expect(result.code, result.stderr).toBe(0);
+      expect(requests.some((r) => r.list === 'pulls')).toBe(true);
+      // The fake refuses any command but `gh api` and any method but GET.
+      expect(calls.every((c) => c[0] === 'api')).toBe(true);
+      expect(result.stdout).not.toContain('feat: next week');
       expect(result.stdout).toContain('feat: clean change');
       expect(result.stdout).toContain('fix: repair hook');
       expect(result.stdout.indexOf('fix: repair hook')).toBeLessThan(
@@ -235,15 +236,16 @@ describe('learning-loop', () => {
     const rowFor = (stdout: string, title: string): string =>
       stdout.split('\n').find((l) => l.startsWith('|') && l.includes(title)) ?? '';
 
-    it('AC-1: through the CLI, a merge commit with no parents field is not a human commit', async () => {
-      const { gh } = fakeGh();
+    it('AC-1: through the CLI, a merge commit known by its headline is not a human commit', async () => {
+      const { gh } = fakeGh(weekData());
       const result = await run(['--since', '2026-12-01', '--until', '2026-12-07'], gh);
+      expect(rowFor(result.stdout, 'feat: clean change')).not.toBe('');
       expect(rowFor(result.stdout, 'feat: clean change')).not.toContain('human-commits');
       expect(rowFor(result.stdout, 'fix: repair hook')).toContain('human-commits');
     });
 
     it('AC-2: through the CLI, a github-actions review comment counts as a blocking round', async () => {
-      const { gh } = fakeGh();
+      const { gh } = fakeGh(weekData());
       const result = await run(['--since', '2026-12-01', '--until', '2026-12-07'], gh);
       expect(rowFor(result.stdout, 'fix: repair hook')).toContain('blocking-review');
       expect(rowFor(result.stdout, 'feat: clean change')).not.toContain('blocking-review');
@@ -255,11 +257,21 @@ describe('learning-loop', () => {
       it('AC-5: with no dates, the range is the 7 days before today, today excluded', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2026-12-07T09:30:00Z'));
-        const { gh, calls } = fakeGh();
+        const { gh } = fakeGh({
+          pulls: [
+            restPull(1, { title: 'feat: day before', mergedAt: '2026-11-29T23:59:59Z' }),
+            restPull(2, { title: 'feat: first day', mergedAt: '2026-11-30T00:00:00Z' }),
+            restPull(3, { title: 'feat: last day', mergedAt: '2026-12-06T23:59:59Z' }),
+            restPull(4, { title: 'feat: today', mergedAt: '2026-12-07T00:00:00Z' }),
+          ],
+        });
         const result = await run([], gh);
-        expect(result.code).toBe(0);
-        const list = calls.find((c) => c[0] === 'pr' && c[1] === 'list');
-        expect(list?.join(' ')).toContain('merged:2026-11-30..2026-12-06');
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain('from 2026-11-30 to 2026-12-06');
+        expect(result.stdout).toContain('feat: first day');
+        expect(result.stdout).toContain('feat: last day');
+        expect(result.stdout).not.toContain('feat: day before');
+        expect(result.stdout).not.toContain('feat: today');
       });
     });
 
@@ -268,7 +280,7 @@ describe('learning-loop', () => {
       ['impossible date', ['--since', '2026-13-45']],
       ['bad until', ['--since', '2026-12-01', '--until', '12/07/2026']],
     ])('AC-5: invalid input (%s) exits 2 with a message and calls no gh', async (_name, argv) => {
-      const { gh, calls } = fakeGh();
+      const { gh, calls } = fakeGh(weekData());
       const result = await run(argv, gh);
       expect(result.code).toBe(2);
       expect(result.stderr.trim().length).toBeGreaterThan(0);

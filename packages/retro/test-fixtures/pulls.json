@@ -1,0 +1,16 @@
+[
+  {
+    "number": 42,
+    "title": "fix: repair hook",
+    "html_url": "https://github.com/o/r/pull/42",
+    "merged_at": "2026-12-04T10:00:00Z",
+    "head": { "ref": "fix/hook", "sha": "b2" }
+  },
+  {
+    "number": 41,
+    "title": "feat: clean change",
+    "html_url": "https://github.com/o/r/pull/41",
+    "merged_at": "2026-12-03T10:00:00Z",
+    "head": { "ref": "feat/clean", "sha": "a2" }
+  }
+]
