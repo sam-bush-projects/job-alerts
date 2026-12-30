@@ -25,7 +25,7 @@ The first retro (`docs/retros/2026-W49.md`) found that `pnpm retro:collect` misc
 
 ## Behaviour
 
-- **CI runs:** read with `gh api` from `actions/runs?branch=<head>`. Only runs whose `head_sha` is one of the PR's commit `oid`s count.
+- **CI runs:** read with `gh api` from `actions/runs?branch=<head>`. Only runs whose `head_sha` is one of the PR's commit `oid`s count. Each failed attempt of such a run counts (`retro-collect-complete.md`).
 - **Merge commits:** a commit is a merge if `parents >= 2`, or its headline starts with `Merge branch `, `Merge remote-tracking branch `, `Merge pull request ` or `Merge commit `. Any other headline starting `Merge` is a normal commit.
 - **Fix follow-ups:** a title matches `/^fix(\(|!|:)/i`.
 - **Week:** `retro.yml` passes `--since` and `--until`: the last full Monday to Sunday (UTC), worked out from the calendar and not from 7 days back. GitHub can start the job late: the run of Monday 2026-12-14 started on Tuesday at 04:07 UTC, so its issue (#46) covered Tuesday to Monday. `retro` skill step 1 passes both dates too. The command's own default stays the 7 days before today.

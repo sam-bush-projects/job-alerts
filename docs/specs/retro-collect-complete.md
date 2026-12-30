@@ -69,3 +69,5 @@ None open.
 - Texts that go stale: the Behaviour sections of `learning-loop` (the `gh` calls, "Failed runs") and `retro-collect-accuracy` ("CI runs", "List limits"). Also, `packages/retro/AGENTS.md` names the old `gh` calls and the 100-item warning (slice 1), and `retro` skill step 4 says that no totals are printed (slice 2). Each slice corrects its own.
 - `agent-commits`: how agent commits are recognised stays. Its AC-3 names the `gh pr view` call, so slice 1 updates that criterion and its test.
 - `vertical-slices`: AC-11 stays. Its test in `packages/retro/src/core-lines.test.ts` fakes `gh pr view`, so slice 1 moves it to `gh api`.
+
+## Live procedure results
