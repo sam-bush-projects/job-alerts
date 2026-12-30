@@ -26,7 +26,7 @@ pnpm test:e2e                                                  # Playwright
 
 Playwright builds the web app and serves it on port 3100, so a running `pnpm dev` isn't used. The build has no API rewrites: a test mocks each request with `page.route`.
 
-In a cloud session, the preinstalled Chromium is another build than the repo's Playwright expects. Use a temporary config outside the repository that spreads `playwright.config.ts` and sets `launchOptions.executablePath` to `/opt/pw-browsers/chromium`.
+In a cloud session, the preinstalled Chromium is another build than the repo's Playwright expects. Use a temporary config outside the repository that spreads `playwright.config.ts` and sets `use.launchOptions.executablePath` to `/opt/pw-browsers/chromium`, `testDir` to the absolute path of `e2e/`, and `webServer.cwd` to the repository root. Run it with `pnpm exec playwright test -c <config>`.
 
 ## Integration tests
 
