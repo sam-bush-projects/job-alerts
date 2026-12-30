@@ -90,7 +90,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`connected-tools`](connected-tools.md) | Foundations | harness, db | implemented |
 | [`context-budget`](context-budget.md) | Foundations | harness | implemented |
 | [`cross-pr-conflicts`](cross-pr-conflicts.md) | Foundations | harness | implemented |
-| [`database-backups`](database-backups.md) | MVP | web, harness | approved |
+| [`database-backups`](database-backups.md) | MVP | web, harness | approved (AC-5, AC-7, AC-8 pending after merge) |
 | [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | implemented |
 | [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
 | [`grill-me`](grill-me.md) | Foundations | harness | approved |

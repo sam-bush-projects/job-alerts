@@ -300,7 +300,7 @@ Apply [Worker egress](#worker-egress) first and check it, or the default deny cu
 
    Both rollouts finish, `healthz` prints `200`, the sign-in email arrives within 5 minutes and the Job logs `Migrations applied.`
 
-5. To undo, take two steps, which leave the worker's policy in place. First delete the policies on the cluster, which works at once (new connections can fail for a moment while it runs). The backup's Postgres policy goes first: it also selects Postgres, so left alone it would let only the backup pod reach the database. Don't run `kubectl apply -k deploy/k8s/backup` until `network-policies.yaml` is on the cluster again, because it brings that policy back.
+5. To undo, take two steps, which leave the worker's policy in place. First delete the policies on the cluster, which works at once (new connections can fail for a moment while it runs). The backup's Postgres policy goes first: it also selects Postgres, so left alone it would let only the backup pod reach the database. Once `network-policies.yaml` is on the cluster again, and not before, run `kubectl apply -k deploy/k8s/backup`: it brings that policy back, and backups fail without it.
 
    ```bash
    kubectl -n job-alerts delete networkpolicy job-alerts-postgres-backup --ignore-not-found
