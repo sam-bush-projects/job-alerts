@@ -103,14 +103,18 @@ Since: 2026-12-13
 | #119        | adapted | #243 | Docs only: finished handoffs deleted, here in #243 and #244.                      |
 | #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
 | #121        | adapted | #245 | `usage-handoff` slice 4.                                                          |
+| #123        | skipped |      | Template-only record: the `commit-conventions` AC-7 result.                       |
 | #124        | pending |      | `usage-handoff` slice 4 ports part; slice 5 ports the rest.                       |
 | #125        | skipped |      | Template-only record: the usage-handoff AC-6 result.                              |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
 | #128        | adapted | #221 | Slice 1 fix of `evidence-based-recommendations`. Here any `?` fails.              |
+| #129        | skipped |      | Not needed: this repo is already on Node 26.                                      |
 | #130        | adapted | #222 | Follow-up to #120. TypeScript; `--!>` also ends a comment in HTML (CodeQL).       |
 | #131        | skipped |      | Template-only: `harness-eval` measures the template, and its spec says so.        |
 | #132        | skipped |      | Template-only: `harness-eval` slice 1, and its spec says it isn't ported.         |
 | #133        | adapted | #223 | Fix to `review-verdicts` slice 2. TypeScript; #222 already had part of it.        |
 | #134        | skipped |      | Template-only: `harness-eval` slice 2, and its spec says it isn't ported.         |
 | #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
+| #136        | skipped |      | Template-only: `harness-eval` slice 2, part 2, and its spec says it isn't ported. |
+| #138        | pending |      | Retro 2026-W52 lessons. No `add-package`, stacked draft or `README` parts here.   |

@@ -42,6 +42,12 @@ Each package is its own Vitest project, found automatically under `apps/*` and `
 
 Code that refuses or filters (an address guard, a hook, a keyword exclusion, an input schema) needs both kinds of test: what it must refuse, and what it must let through. A guard that refuses everything passes every refusal test. The first address guard refused all public IPv4 addresses, and only a live run showed it (#44). Name an ordinary, real-world value in the "lets through" test, such as a public IP address.
 
+Decide how far a check goes before you write it. For one that prevents accidents and is not a security boundary, cover the forms that this repo, an agent or a real PR produces. Refuse input it can't read for certain, or list it as a known gap; don't add a rule for each rare form. If it must read a real format such as Markdown, compare it with a real parser on random input before it merges, or use that parser. The parser of the PR review lines came from the template, and most of its later gaps were found that way (#179 to #224).
+
+## Tests that need git
+
+A test that needs git makes its own temporary repository (`git init`), with an environment that has no `GIT_*` variables: git sets `GIT_DIR` and `GIT_INDEX_FILE` for hooks, so without that the test acts on the real repository, and only under `git commit`. It never depends on this checkout's history or branches, which differ in CI, a worktree and a cloud clone.
+
 ## Career-page fixtures
 
 Saved pages live in `test-fixtures/careers-pages/<slug>/`:
