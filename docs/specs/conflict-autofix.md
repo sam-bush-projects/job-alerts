@@ -48,7 +48,7 @@ When one PR merges, other open PRs that touched the same lines start to conflict
 2. If a conflicted file is under `packages/db/migrations`, it skips Claude and goes to step 6.
 3. Copies `push-merge.sh` from `origin/main` to the runner's temp folder, so a PR can't change it.
 4. Runs the Claude action, pinned to the same commit as `pr-review.yml`, as the Claude GitHub App (no `github_token`, so its push starts the PR's CI). Claude edits the conflicted files, stages them and runs the copied script. It can run nothing else that writes: no `git commit`, `git push`, `pnpm`, `npm`, `npx` or `node`. The PR's own `.claude/` and `.mcp.json` don't load. Limit: 20 turns.
-5. Claude keeps both sides' intent. If a conflict needs a product decision, it changes nothing and stops.
+5. Claude keeps both sides' intent. It keeps each file's final newline. If a conflict needs a product decision, it changes nothing and stops.
 6. The last step checks that the PR branch now contains the merged `main` commit. If not, it adds the `conflict-autofix-failed` label and one `<!-- conflict-autofix -->` comment that names the files. If the Claude step broke for a reason that isn't the PR's (token, quota, outage), or GitHub refused to create or sign the commit, the job fails without a label, so the next merge tries again.
 
 **`push-merge.sh`** refuses, with one `push-merge:` line and exit 1, if:
@@ -110,6 +110,7 @@ Approved by the maintainer on 2026-12-25, with the slice 1 plan and these answer
 - 2026-12-25 (slice 3): job `fix`'s job token gets `pull-requests: write`, for the label and the comment.
 - 2026-12-25 (slice 3): a migration conflict is labelled and commented, though Claude never ran.
 - 2026-12-25 (slice 3): the last step prints what Claude was denied and said.
+- 2026-12-30 (port of sam-bush-projects/ai-bootstrap#147): the prompt also tells Claude to keep each file's final newline, and how to check it before it runs `push-merge.sh`. A merge dropped one on #166, and Claude can't run Prettier there. No criterion changes. Sam agreed to the rule for the template on 2026-12-30.
 
 ## Dependencies
 

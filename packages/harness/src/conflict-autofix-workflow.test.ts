@@ -340,6 +340,15 @@ describe('conflict-autofix', () => {
     );
   });
 
+  it("AC-6: the prompt tells Claude to keep each file's final newline, and to check it before the push", () => {
+    const action = actionStep(load().jobs.fix?.steps ?? []) as Step & Record<string, unknown>;
+    const { prompt = '' } = action.with as Record<string, string>;
+    const newline = prompt.indexOf('Keep the newline at the end of each file.');
+    expect(newline).toBeGreaterThan(-1);
+    expect(prompt).toContain('`\\ No newline at end of file` under a `+` or unchanged line');
+    expect(prompt.indexOf('then run exactly `bash')).toBeGreaterThan(newline);
+  });
+
   it('AC-6: docs/models.md has the row of the workflow', () => {
     expect(readFileSync(join(REPO_ROOT, 'docs/models.md'), 'utf8')).toMatch(
       /^\| `\.github\/workflows\/conflict-autofix\.yml` +\| sonnet +\| medium +\|/m,

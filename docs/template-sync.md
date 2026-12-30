@@ -121,3 +121,5 @@ Since: 2026-12-13
 | #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
 | #141        | skipped |      | Not needed: rounds here are CI review comments, not read from a description.      |
 | #145        | skipped |      | Template-only record: the retro-collect-week AC-5 result.                         |
+| #146        | skipped |      | Not needed, as #141: the collector here never reads the in-session rounds.        |
+| #147        | pending |      | The newline rule only: the Node 26 setup command here already has `--no-use`.     |
