@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: MVP # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [web, api, shared]
 evidence-date: 2026-12-29
@@ -107,3 +107,12 @@ Sam approved the spec on 2026-12-29 with both defaults. The launch is for a few 
 - `watch-dashboard` (implemented): both slices add to its pages. Its sign-in and sign-out rules don't change.
 - `platform-feeds` and `unsupported-sites`: the introduction names the sites they support. A new platform updates that sentence.
 - The project plan: slice 1's pull request notes in the Mobile and polish row that a first privacy page and introduction shipped with the MVP.
+
+## Results
+
+- **AC-9 (live check), 2026-12-30 UTC:** passed, with one step skipped by Sam's choice, between 03:11 and 03:13 UTC, on the deploy of `caef2ea`, which contains slice 2 (#242) and went live at 01:41 UTC. Sam ran it at `https://jobs.samuelbush.me/` with a `+test` form of their own address, which the app treats as a separate account, and confirmed:
+  1. Signed in with that address and added a watch.
+  2. Chose "Delete account" and confirmed: it worked and led to the sign-in page.
+  3. Signed in again with the same address: the dashboard showed "You have no watches yet".
+
+  Not seen: opening `/` in the same browser after the delete. Asked on 2026-12-30 (UTC) "Close the check without opening the home page after the delete?", Sam chose "Yes, close it without that step". Without a session, an agent saw `/` on the live site go to `/sign-in` at 03:33 UTC. At 01:49 UTC, also without a session, `curl https://jobs.samuelbush.me/privacy` answered 200 and `curl -X DELETE https://jobs.samuelbush.me/auth/account` answered 401.
