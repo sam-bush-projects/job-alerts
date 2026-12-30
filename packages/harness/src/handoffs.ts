@@ -2,7 +2,8 @@
 // `docs/specs/<slug>.md`, has its three sections, and has a slice table that fits the spec's. A
 // handoff for work without a spec (`spec: none`) needs only a `Now:` line in Next session, and a
 // handoff whose spec is finished has to be deleted (docs/specs/usage-handoff.md).
-// `session-per-slice.test.ts` runs the check in `pnpm check`. `handoffs-cli.ts` lists the open ones.
+// `session-per-slice.test.ts` runs the check in `pnpm check`. `handoffs-cli.ts` lists the open ones
+// and the cleanup due.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parseFrontmatter } from './frontmatter.ts';

@@ -1,5 +1,6 @@
 // Simulates merges in memory with `git merge-tree --write-tree` (git 2.38 or later): no working
-// tree, index or ref changes. Used by pr-conflicts.ts, and its git helpers by handoffs-cli.ts. Node built-ins only.
+// tree, index or ref changes. Used by pr-conflicts.ts (would these two conflict?) and
+// handoffs-cli.ts (would this branch add anything?). Node built-ins only.
 import { spawnSync } from 'node:child_process';
 
 export class MergeTreeError extends Error {}
@@ -42,4 +43,17 @@ export function conflictPaths(cwd: string, base: string, ref: string): string[] 
   // The first line is the merged tree's ID.
   const paths = res.stdout.split('\n').slice(1);
   return [...new Set(paths.filter((path) => path !== ''))];
+}
+
+/**
+ * Whether merging `ref` into `base`, whose tree is `baseTree`, would change nothing, as after a
+ * squash merge. A conflict is a change. Unrelated histories are allowed: an orphan branch must not
+ * fail the caller.
+ */
+export function addsNothing(cwd: string, base: string, baseTree: string, ref: string): boolean {
+  const merge = ['merge-tree', '--write-tree', '--allow-unrelated-histories', base, ref];
+  const res = git(cwd, merge);
+  if (res.status === 1) return false;
+  if (res.status !== 0) throw failure('merge-tree', res);
+  return res.stdout.split('\n')[0] === baseTree;
 }
