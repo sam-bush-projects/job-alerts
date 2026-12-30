@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Interviews the person about an idea and writes a one-page brief both sides agree on. Use when a human runs /grill-me, or wants to plan or think through something before building it.
+description: Interviews the person about an idea and writes a one-page brief both sides agree on. Use when a human brings a new idea, runs /grill-me, or wants to plan or think through something before building it.
 ---
 
 # grill-me
@@ -18,7 +18,7 @@ Draw the plan out of the person, one decision at a time, until you both mean the
 ## Steps
 
 1. Look up facts yourself, in the files above, and ask the person only for decisions.
-2. Restate the idea in two or three sentences, so that a wrong reading shows up at once.
+2. Restate the idea in two or three sentences, so that a wrong reading shows up at once. Even when the idea is clear, restate it, ask one short round and still ask the final question in step 10.
 3. If the idea is outside the plan or its MVP tier, say so and ask whether to go on. Record a yes under Decisions in the brief, with the reason.
 4. Ask in rounds: each round holds every question that can be answered now. A question that depends on an unanswered one waits for a later round.
 5. Number the questions. Give each one a recommended answer and the reason for it, so the person can reply briefly. For example:
@@ -39,11 +39,11 @@ Draw the plan out of the person, one decision at a time, until you both mean the
    - limits: data, cost, security, deadlines;
    - the smallest useful first version.
 7. Follow up on a vague answer. When an answer contradicts an earlier one or the repo, name the conflict and ask; never pick a side silently.
-8. End when no question is left open, or when the person says to stop. Every question still open then becomes an assumption, with the recommended answer.
+8. End when no question is left open, or when the person says to stop. Every question still open then becomes an assumption, with the recommended answer. When the person says to skip the interview instead, write no brief and go to `write-spec`, which works from the request.
 9. Write `docs/briefs/<slug>.md` (kebab-case slug) from `docs/briefs/_template.md`, on about one page, with `status: draft`. If that file exists, continue a draft, and ask before you change an agreed one.
 10. Show the brief and ask: "Is this what you want to build?" Only after a yes, set `status: agreed` and put today's date (YYYY-MM-DD) in `agreed-date`. Otherwise change the brief, keep it a draft and ask again.
 11. Say that the brief is an uncommitted file, which only this worktree has until it is committed with the first spec's PR.
-12. Offer `write-spec` as the next step, and name the spec to write first.
+12. When `write-spec` started the interview, or the person described a new idea without naming a skill, go back to `write-spec` with the agreed brief, without asking whether to go on. Otherwise offer `write-spec` as the next step. When the brief lists more than one spec, name the one to write first.
 
 ## Never
 

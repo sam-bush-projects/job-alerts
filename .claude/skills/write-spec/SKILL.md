@@ -18,7 +18,15 @@ Purpose: produce `docs/specs/<feature-slug>.md` with `status: draft`. A human ap
 
 ## Checklist
 
-1. Look for an existing spec: list `docs/specs` and read the index in `docs/specs/README.md`. Check: no spec covers this feature. If one does, edit that spec instead of creating a second (keep its status unless a human says otherwise; a change to an approved spec needs a human). Then look for a brief on the topic in `docs/briefs/`: use it only when it says `status: agreed`, and don't ask again what it settles. With no agreed brief, work from the request; if it is too vague to write a Problem section, suggest `grill-me` once.
+1. Look for an existing spec: list `docs/specs` and read the index in `docs/specs/README.md`. Check: no spec covers this feature. If one does, edit that spec instead of creating a second (keep its status unless a human says otherwise; a change to an approved spec needs a human). Then look for a brief on the topic in `docs/briefs/`: use it only when it says `status: agreed`, and don't ask again what it settles. With no agreed brief, work from the request unless it is a new idea.
+   - A new idea is something that doesn't exist yet, such as a new app, feature or harness layer, that no agreed brief, spec or dated decision describes.
+   - A plan row alone doesn't settle an idea.
+   - These are not new ideas: a fix, a change to something an existing spec covers, a template port, or a lesson from a retro.
+   - When you can't tell, treat the request as a new idea.
+   - For a new idea with no agreed brief, say in one line that you start with a few questions, then run `grill-me` before you create the spec file.
+   - When the brief is agreed, carry on from it here; the spec's PR holds the brief too.
+   - Only the person can skip the interview, by saying so.
+   - After a skip, work from the request, and each guess you make becomes an open question.
 2. Read the plan row for the feature and every spec it depends on. Check: you can name the dependencies and quote the plan row. If the plan does not support the feature, stop and ask, unless the Decisions in an agreed brief already say yes to going outside the plan; then quote that decision instead of a plan row.
 3. Copy `docs/specs/_template.md` to `docs/specs/<feature-slug>.md` (kebab-case slug). Check: the file exists and the frontmatter says `status: draft`. Set `evidence-date` to the day you read the sources.
 4. If the feature uses an outside service or site, read its terms and limits first, and design within them: in another project, an approved criterion saved results that the service's terms ban saving. Fill in the problem and the scope. Every **Out** item says where it goes instead (another spec, a later tier, or "not planned"). Check: no Out item is bare.

@@ -93,7 +93,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`database-backups`](database-backups.md) | MVP | web, harness | approved |
 | [`evidence-based-recommendations`](evidence-based-recommendations.md) | Foundations | harness | implemented |
 | [`fast-feedback`](fast-feedback.md) | Foundations | all | implemented |
-| [`grill-me`](grill-me.md) | Foundations | harness | approved |
+| [`grill-me`](grill-me.md) | Foundations | harness | approved (AC-5, AC-9 pending after merge) |
 | [`guardrails`](guardrails.md) | Foundations | harness, db | implemented |
 | [`hooks`](hooks.md) | Foundations | harness | implemented |
 | [`keyword-matching`](keyword-matching.md) | MVP | shared | implemented |
