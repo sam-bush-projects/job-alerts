@@ -122,4 +122,5 @@ Since: 2026-12-13
 | #141        | skipped |      | Not needed: rounds here are CI review comments, not read from a description.      |
 | #145        | skipped |      | Template-only record: the retro-collect-week AC-5 result.                         |
 | #146        | skipped |      | Not needed, as #141: the collector here never reads the in-session rounds.        |
-| #147        | pending |      | The newline rule only: the Node 26 setup command here already has `--no-use`.     |
+| #147        | adapted | #254 | The newline rule only: the Node 26 setup command here already has `--no-use`.     |
+| #148        | pending |      | `cross-pr-conflicts` slice 3: only the fetch; runs queued already.                |
