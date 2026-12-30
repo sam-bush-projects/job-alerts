@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: Foundations
 packages: [retro]
 evidence-date: 2026-12-28
@@ -71,3 +71,5 @@ None open.
 - `vertical-slices`: AC-11 stays. Its test in `packages/retro/src/core-lines.test.ts` fakes `gh pr view`, so slice 1 moves it to `gh api`.
 
 ## Live procedure results
+
+- **AC-7, 2026-12-30 UTC: passed.** After slice 2 merged (#251), an agent in a cloud thread ran `pnpm retro:collect --since 2026-12-21 --until 2026-12-27` from `main` at `db43388`. It exited 0 after 3 min 23 s, with no warning. The first line was `127 merged PRs from 2026-12-21 to 2026-12-27, 22 flagged.`, and #212 showed 4 CI failures with the flags `ci-failures` and `limit-hit`. The totals line was `Totals: 250 agent commits, 0 human commits, 167 review rounds (3 blocking), 15 CI failures, 32172 core lines.`
