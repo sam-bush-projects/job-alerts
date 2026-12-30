@@ -110,7 +110,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`pre-push-review`](pre-push-review.md) | Foundations | harness | approved (AC-10 pending after merge) |
 | [`refactor-step`](refactor-step.md) | Foundations | harness | implemented |
 | [`retro-collect-accuracy`](retro-collect-accuracy.md) | Foundations | retro, harness | implemented |
-| [`retro-collect-complete`](retro-collect-complete.md) | Foundations | retro | approved |
+| [`retro-collect-complete`](retro-collect-complete.md) | Foundations | retro | approved (slice 1 of 2 built) |
 | [`review-assignment`](review-assignment.md) | Foundations | harness | approved (AC-5 pending after merge) |
 | [`review-verdicts`](review-verdicts.md) | Foundations | harness | implemented |
 | [`session-per-slice`](session-per-slice.md) | Foundations | harness | approved (AC-6 pending after merge) |
@@ -121,7 +121,7 @@ MVP specs, in slug order. Write a spec just before you build the feature, not al
 | [`template-sync`](template-sync.md) | Foundations | harness | implemented |
 | [`test-pyramid`](test-pyramid.md) | Foundations | all | implemented |
 | [`unsupported-sites`](unsupported-sites.md) | MVP | db, worker, shared, api, web | implemented |
-| [`usage-handoff`](usage-handoff.md) | Foundations | harness | approved (slices 1 to 4 of 5 done) |
+| [`usage-handoff`](usage-handoff.md) | Foundations | harness | approved (slices 1 to 5 of 5 done; AC-6 open) |
 | [`vertical-slices`](vertical-slices.md) | Foundations | harness, retro | approved |
 | [`watch-check`](watch-check.md) | MVP | worker, db | implemented |
 | [`watch-dashboard`](watch-dashboard.md) | MVP | web, api, shared, harness | implemented |

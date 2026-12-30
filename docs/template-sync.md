@@ -103,7 +103,7 @@ Since: 2026-12-13
 | #119        | adapted | #243 | Docs only: finished handoffs deleted, here in #243 and #244.                      |
 | #120        | adapted | #222 | Ported with #130, which replaces the whole parser.                                |
 | #121        | adapted | #245 | `usage-handoff` slice 4.                                                          |
-| #124        | pending |      | `usage-handoff` slice 4 ports part; slice 5 ports the rest.                       |
+| #124        | adapted | #246 | `usage-handoff` slice 5; slice 4 (#245) ported the check on finished handoffs.    |
 | #125        | skipped |      | Template-only record: the usage-handoff AC-6 result.                              |
 | #126        | adapted | #214 | Step 6 here, noted in `agent-queue`, which holds the queueing rules.              |
 | #127        | adapted | #219 | Set once in the root config, so new packages get it too; integration tests don't. |
@@ -117,3 +117,4 @@ Since: 2026-12-13
 | #135        | adapted | #224 | Fix to `review-verdicts` slice 2. TypeScript, same logic as the template's.       |
 | #136        | skipped |      | Template-only: `harness-eval` slice 2, part 2, and its spec says it isn't ported. |
 | #138        | pending |      | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
+| #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |

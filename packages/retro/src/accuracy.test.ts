@@ -1,20 +1,18 @@
 /**
- * Spec: docs/specs/retro-collect-accuracy.md (AC-1 to AC-5, AC-7).
+ * Spec: docs/specs/retro-collect-accuracy.md (AC-1 to AC-3, AC-5, AC-7; AC-4 is removed).
  *
  * Interfaces the implementer must provide:
  * - `PrData.runs` entries gain an optional `headSha?: string`.
  * - `summarizePr` counts a run only if its `headSha` is one of the PR's commit oids. A run
  *   with no `headSha` is not counted.
- * - `run()` requests `headSha` in the `--json` fields of `gh run list`, and writes the
- *   warnings to `stderr` (exit code stays 0):
- *     `warning: <command> returned <n> items, the limit; results may be cut off`
- *       (<command> is `pr list` or `run list`)
+ * - `run()` writes to `stderr` (exit code stays 0):
  *     `warning: skipped <n> runs with no headSha`
  * - Merge detection and the fix-follow-up pattern follow the spec's Behaviour section.
  */
 import { describe, expect, it } from 'vitest';
 import { run } from './cli.ts';
 import { summarizePr, type PrData } from './collect.ts';
+import { fakeGh, restCommit, restPull, type RestRun } from './fake-gh.ts';
 
 function pr(overrides: Partial<PrData> = {}): PrData {
   return {
@@ -93,91 +91,45 @@ describe('retro-collect-accuracy', () => {
   describe('through the CLI', () => {
     const ARGV = ['--since', '2026-12-01', '--until', '2026-12-07'];
 
-    function fakeGh(options: { prCount?: number; runs?: unknown[] }) {
-      const calls: string[][] = [];
-      const gh = async (args: string[]): Promise<string> => {
-        calls.push(args);
-        const [group, verb, third] = args;
-        if (group === 'pr' && verb === 'list') {
-          const list = Array.from({ length: options.prCount ?? 1 }, (_, i) => ({
-            number: i + 1,
-            title: `feat: change ${i + 1}`,
-            url: `https://github.com/o/r/pull/${i + 1}`,
-            mergedAt: '2026-12-03T10:00:00Z',
-            headRefName: `feat/n${i + 1}`,
-          }));
-          return JSON.stringify(list);
-        }
-        if (group === 'pr' && verb === 'view') {
-          return JSON.stringify({
-            commits: [{ oid: `c${third}`, messageHeadline: 'feat: x', messageBody: '' }],
-            comments: [],
-          });
-        }
-        if (group === 'run' && verb === 'list') return JSON.stringify(options.runs ?? []);
-        throw new Error(`unexpected gh call: ${args.join(' ')}`);
-      };
-      return { gh, calls };
-    }
+    const onePr = (runs: RestRun[]) =>
+      fakeGh({
+        pulls: [restPull(1, { mergedAt: '2026-12-03T10:00:00Z' })],
+        commits: { 1: [restCommit('c1')] },
+        runs,
+      });
 
-    it('AC-1: gh run list asks for headSha', async () => {
-      const { gh, calls } = fakeGh({});
-      await run(ARGV, gh);
-      const list = calls.find((a) => a[0] === 'run' && a[1] === 'list');
-      const fields = list?.[list.indexOf('--json') + 1] ?? '';
-      expect(fields.split(',')).toContain('headSha');
+    const restRun = (head_sha?: string): RestRun => ({
+      name: 'CI',
+      conclusion: 'failure',
+      head_branch: 'feat/pr-1',
+      ...(head_sha === undefined ? {} : { head_sha }),
     });
 
-    it('AC-4: exactly 100 PRs from pr list warns on stderr and exits 0', async () => {
-      const { gh } = fakeGh({ prCount: 100 });
-      const result = await run(ARGV, gh);
-      expect(result.code).toBe(0);
-      expect(result.stderr).toContain(
-        'warning: pr list returned 100 items, the limit; results may be cut off',
-      );
-    });
+    const ciFailures = (stdout: string): string | undefined => {
+      const row = stdout.split('\n').find((l) => l.includes('[#1]')) ?? '';
+      // ['', PR, Title, Agent, Human, Rounds, CI failures, Core lines, Flags, '']
+      return row.split('|').map((x) => x.trim())[6];
+    };
 
-    it('AC-4: 99 PRs from pr list gives no warning', async () => {
-      const { gh } = fakeGh({ prCount: 99 });
+    it('AC-1: a run counts only when its head_sha is one of the PR commits', async () => {
+      const { gh } = onePr([restRun('c1'), restRun('zzz')]);
       const result = await run(ARGV, gh);
-      expect(result.code).toBe(0);
-      expect(result.stderr).not.toContain('returned');
-    });
-
-    it('AC-4: exactly 100 runs from run list warns naming run list and exits 0', async () => {
-      const runs = Array.from({ length: 100 }, () => ({
-        workflowName: 'CI',
-        conclusion: 'success',
-        headSha: 'c1',
-      }));
-      const { gh } = fakeGh({ runs });
-      const result = await run(ARGV, gh);
-      expect(result.code).toBe(0);
-      expect(result.stderr).toContain(
-        'warning: run list returned 100 items, the limit; results may be cut off',
-      );
+      expect(result.code, result.stderr).toBe(0);
+      expect(ciFailures(result.stdout)).toBe('1');
     });
 
     it('AC-7: runs with no headSha are skipped, counted in a warning, exit 0', async () => {
-      const { gh } = fakeGh({
-        runs: [
-          { workflowName: 'CI', conclusion: 'failure' },
-          { workflowName: 'CI', conclusion: 'failure' },
-          { workflowName: 'CI', conclusion: 'failure', headSha: 'c1' },
-        ],
-      });
+      const { gh } = onePr([restRun(), restRun(), restRun('c1')]);
       const result = await run(ARGV, gh);
-      expect(result.code).toBe(0);
+      expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).toContain('warning: skipped 2 runs with no headSha');
-      const row = result.stdout.split('\n').find((l) => l.includes('[#1]')) ?? '';
-      const cells = row.split('|').map((x) => x.trim());
-      // ['', PR, Title, Agent, Human, Rounds, CI failures, Flags, '']
-      expect(cells[6]).toBe('1');
+      expect(ciFailures(result.stdout)).toBe('1');
     });
 
     it('AC-7: no warning when every run has a headSha', async () => {
-      const { gh } = fakeGh({ runs: [failed('c1')] });
+      const { gh } = onePr([restRun('c1')]);
       const result = await run(ARGV, gh);
+      expect(result.code, result.stderr).toBe(0);
       expect(result.stderr).not.toContain('no headSha');
     });
   });

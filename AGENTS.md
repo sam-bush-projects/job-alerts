@@ -21,7 +21,7 @@ pnpm fixture:capture <url> <name> <strategy>  # save a live career page as a fix
 pnpm watch:add <email> <url> --include a,b  # create a local watch (--exclude too); a running `pnpm dev` checks it
 pnpm retro:collect --since YYYY-MM-DD  # merged PRs for the weekly retro (read-only, needs `gh` login)
 pnpm slice:size [--base <ref>]  # core lines and specs touched vs origin/main; exit 1 over the 600 cap or with two specs
-pnpm handoffs  # open handoffs, each with its next action
+pnpm handoffs  # open handoffs, each with its next action, cleanup due
 pnpm pr:conflicts <ref>...  # would merging with other open PRs conflict; exit 1 yes, 2 is an error
 pnpm pr:queue <n> [--repo owner/name]  # queue a ready PR: your own once its checks pass, any other only when the human asked for it; exit 1 lists why not, 2 is an error
 pnpm refactor:check --start | <tree> | --undo <tree>  # check or undo a refactor (guards tests, specs etc.)

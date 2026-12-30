@@ -1,8 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { REPO_ROOT } from './agents.ts';
+import { env } from './conflict-autofix-fixture.ts';
 import { loadSkills } from './skills.ts';
 
 const read = (rel: string): string => {
@@ -179,15 +182,6 @@ describe('learning-loop', () => {
       expect(text).toMatch(/gh issue create[\s\S]*--body-file/);
     });
 
-    it('AC-5 (retro-collect-accuracy): the issue title uses the date 7 days ago, not today', () => {
-      const text = yml();
-      const start = text.indexOf('gh issue create');
-      expect(start).toBeGreaterThanOrEqual(0);
-      const create = text.slice(start).split(/\n\s*env:/)[0] ?? '';
-      expect(create).toContain("$(date -u -d '7 days ago' +%F)");
-      expect(create).not.toContain('$(date -u +%F)');
-    });
-
     it('AC-11: GH_TOKEN is not set at workflow or job level, only on steps', () => {
       const lines = yml().split('\n');
       lines.forEach((line, i) => {
@@ -212,5 +206,88 @@ describe('learning-loop', () => {
       expect(uses.length).toBeGreaterThan(0);
       for (const u of uses) expect(u, u).toMatch(/@(v\d+[\w.]*|[0-9a-f]{40})$/);
     });
+  });
+});
+
+/** A `date` whose clock reads $FAKE_NOW, for `date` alone and for a relative `-d`. */
+const DATE_STUB = `#!/usr/bin/env bash
+args=() given=
+while [ $# -gt 0 ]; do
+  if [ "$1" = -d ]; then
+    given=1; shift
+    [[ $1 =~ ^[0-9]{4}- ]] && args+=(-d "$1") || args+=(-d "$FAKE_NOW $1")
+  else args+=("$1"); fi
+  shift
+done
+[ -n "$given" ] || args+=(-d "$FAKE_NOW")
+exec /bin/date "\${args[@]}"
+`;
+/** Logs its arguments, one per line, to <name>.log. */
+const logStub = (name: string) => `#!/bin/sh\nprintf '%s\\n' "$@" >> "$RUNNER_TEMP/${name}.log"\n`;
+
+/** Runs retro.yml's own steps at a fixed time, with `pnpm` and `gh` stubbed. Stops at a failure. */
+function runRetro(now: string, pnpm = logStub('pnpm')) {
+  const workflow = parse(read('.github/workflows/retro.yml')) as {
+    jobs: { collect: { steps: { run?: string }[] } };
+  };
+  const scripts = workflow.jobs.collect.steps.flatMap(({ run }) =>
+    run && !run.startsWith('pnpm install') ? [run] : [],
+  );
+  const dir = mkdtempSync(join(tmpdir(), 'retro-'));
+  try {
+    for (const [name, text] of Object.entries({ date: DATE_STUB, pnpm, gh: logStub('gh') })) {
+      writeFileSync(join(dir, name), text, { mode: 0o755 });
+    }
+    let status: number | null = 0;
+    for (const script of scripts) {
+      ({ status } = spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', script], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...env,
+          PATH: [dir, env.PATH].join(delimiter),
+          RUNNER_TEMP: dir,
+          TZ: 'UTC',
+          FAKE_NOW: now,
+        },
+      }));
+      if (status !== 0) break;
+    }
+    const args = (name: string): string[] => {
+      const log = join(dir, `${name}.log`);
+      return existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [];
+    };
+    return { status, pnpm: args('pnpm'), gh: args('gh') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('retro-collect-accuracy', () => {
+  const after = (args: string[], flag: string) =>
+    args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+
+  it.each([
+    ['Monday', '2026-12-28 08:00:00 UTC'],
+    ['Tuesday', '2026-12-29 04:07:00 UTC'],
+    ['Sunday', '2027-01-03 23:59:00 UTC'],
+  ])('AC-5: run on %s (%s), retro.yml collects and names the week of 2026-12-21', (_, now) => {
+    const { status, pnpm, gh } = runRetro(now);
+    expect(status).toBe(0);
+    expect(pnpm[0]).toBe('retro:collect');
+    expect([after(pnpm, '--since'), after(pnpm, '--until')]).toEqual(['2026-12-21', '2026-12-27']);
+    expect(after(gh, '--title')).toBe('Retro: week of 2026-12-21');
+  });
+
+  it('AC-5: when the collector fails, the job fails and opens no issue', () => {
+    const { status, gh } = runRetro('2026-12-28 08:00:00 UTC', '#!/bin/sh\nexit 1\n');
+    expect(status).toBe(1);
+    expect(gh).toEqual([]);
+  });
+
+  it('AC-5: step 1 of the retro skill runs the collector with both dates', () => {
+    const body = loadSkills().find((s) => s.dir === 'retro')?.body ?? '';
+    const step = /^1\. [\s\S]*?(?=^2\. )/m.exec(body)?.[0] ?? '';
+    expect(step).toMatch(/`pnpm retro:collect --since [^`]*--until [^`]*`/);
   });
 });
