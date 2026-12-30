@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 phase: MVP
 packages: [web, harness]
 evidence-date: 2026-12-30
@@ -46,6 +46,8 @@ Only `dump` gets the database password (Secret `data-auth`), and only `upload` g
 - A lifecycle rule that deletes files after 28 days. R2 typically removes them within a further 24 hours, which keeps the 30 days that `/privacy` promises.
 - A lock rule that blocks deleting or overwriting a file for its first 14 days, so a stolen key can't erase the recent copies.
 
+**Never over the free amount.** R2 is free up to 10 GB, and Cloudflare offers no spending limit for it, so the job keeps its own. Before each upload, `upload` adds the new file's size to what the bucket already holds. Over 5 GB (5,000,000,000 bytes), it uploads nothing and fails, so new backups stop and the missing-backup email says so, instead of a bill. That leaves room for 28 files of about 178 MB each; today's is 20 KB. The daily run makes a handful of requests, against 1 million free ones a month. As a second warning, Sam sets a Cloudflare budget alert at $1, which emails but doesn't stop anything. The limit covers this job's bucket only: other use of R2 on the account counts towards the same free amount.
+
 **Noticing a failure.** After a good upload, the job calls a private Healthchecks.io address. If no call comes for 1 day plus 3 hours, Healthchecks.io emails Sam. The call carries no data. A missing call covers every kind of failure: a failed job, a stopped cluster, a CronJob that was never applied.
 
 **Restoring** brings back accounts that people deleted after the backup was made. The runbook says to restore the newest good file.
@@ -56,14 +58,14 @@ Test file: `packages/harness/src/database-backups.test.ts` (override per criteri
 
 - **AC-1:** Given `deploy/k8s/backup/`, when its files are parsed, then the CronJob runs once a day in time zone `Etc/UTC`, with `concurrencyPolicy: Forbid`, a `startingDeadlineSeconds` of 3600, at most 2 retries, a 15-minute time limit, and memory limits on both containers; only `dump` reads `data-auth`, only `upload` reads `job-alerts-backup`; no image uses `latest`; and the main Kustomization doesn't include the folder.
 - **AC-2:** Given the two NetworkPolicies, when they are parsed, then the backup pod may connect only to Postgres on TCP 5432, cluster DNS on 53 and public IPv4 on TCP 443, with the same blocked ranges as `worker-egress.yaml`; Postgres additionally admits only the backup pod, on TCP 5432; and nothing may connect to the backup pod.
-- **AC-3:** Given stand-ins for `pg_dump`, `pg_restore` and `rclone`, when the scripts run, then a good dump is uploaded once under a name with its UTC time and both scripts exit 0. When `pg_dump` fails, the file is empty or unreadable, or the list has no `user` or `watch` data, then `dump` exits non-zero. When the upload fails or the stored size differs, then `upload` exits non-zero.
+- **AC-3:** Given stand-ins for `pg_dump`, `pg_restore` and `rclone`, when the scripts run, then a good dump is uploaded once under a name with its UTC time and both scripts exit 0. When `pg_dump` fails, the file is empty or unreadable, or the list has no `user` or `watch` data, then `dump` exits non-zero. When the upload fails or the stored size differs, then `upload` exits non-zero. When the bucket's total plus the new file is over 5,000,000,000 bytes, or the total can't be read, then `upload` exits non-zero and uploads nothing; at exactly 5,000,000,000 it uploads.
 - **AC-4:** Given `/privacy`, when it is opened, then "Shared" says that Cloudflare also stores the backup copies, "Kept" still says up to 30 days, and the last-changed date is the day of the change. Test: `apps/web/src/app/launch-pages.test.tsx`.
 - **AC-5:** Given the new privacy text is live and the bucket, its key and its two rules exist, when Sam applies the folder and starts one run by hand, then the job completes, the bucket holds one new `.dump` file of more than 0 bytes, and `https://jobs.samuelbush.me/healthz` returns 200. Manual, by Sam, with the commands below.
 - **AC-6:** Given a stand-in for the web call, when the upload and its size check succeed, then the job calls the address once; when either fails, it makes no call; and when only the call fails, the job still exits 0, so a good backup isn't repeated. The address comes from the Secret and is never printed.
 - **AC-7:** Given the check has had one good call, when Sam sets its period to 1 minute and its grace time to 1 minute, then an email says that it is down within 10 minutes. Sam then sets them back to 1 day and 3 hours. Manual, by Sam.
 - **AC-8:** Given the newest file from the bucket, when Sam restores it into an empty throwaway database on their own computer, then `pg_restore` exits 0 and the numbers of users and watches match the live ones, apart from changes made since. Manual, by Sam, with the commands below.
 
-For AC-5 (slice 1 adds the setup steps for the bucket and the Secret to `deploy/k8s/README.md`):
+For AC-5 (slice 2 adds the setup steps for the bucket and the Secret to `deploy/k8s/README.md`):
 
 ```bash
 kubectl apply -k deploy/k8s/backup
@@ -88,14 +90,16 @@ docker rm -fv restore-drill && rm backup.dump
 
 ## Slices
 
-| #   | ACs                          | What ships                                                                                                     | Est. core lines |
-| --- | ---------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------- |
-| 1   | AC-1, AC-2, AC-3, AC-4, AC-5 | Walking skeleton: a daily backup in the bucket, with its network rules, setup steps, privacy text and live run | 380             |
-| 2   | AC-6, AC-7, AC-8             | The missing-backup email, and the restore procedure, run once                                                  | 150             |
+| #   | ACs                          | What ships                                                                                                                | Est. core lines |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-2, AC-3             | Walking skeleton: the whole job from database to bucket, with its network rules and the 5 GB limit, tested with stand-ins | 380             |
+| 2   | AC-4, AC-5, AC-6, AC-7, AC-8 | The privacy text, the missing-backup email and the runbook, then the live runs                                            | 280             |
 
-Slice 1 changes `deploy/` and one page in `apps/web`, because the privacy text must be live before the first file is stored. Until slice 2 is live, nobody is told when a backup fails.
+Nothing runs on the cluster until slice 2 is live, because a human applies the folder. So the privacy text is live before the first file is stored, Sam does the setup once, and there is no time when a failed backup goes unnoticed. Slice 2 has more than one intent, because each part is too thin for its own PR and the live runs need them together.
 
 ## Open questions
+
+Sam approved the spec on 2026-12-30 with the defaults, and asked that it never goes over R2's free amount. The 5 GB limit and the budget alert were added for that, and with the plan the live run moved to slice 2 to keep slice 1 within its size.
 
 - **Where are the backups stored?** Default: A.
 
@@ -120,7 +124,7 @@ Slice 1 changes `deploy/` and one page in `apps/web`, because the privacy text m
   | **A. 28 days (recommended)** | data, judgment | The longest that keeps the 30 days `/privacy` promises, with a day for R2 to delete and one to spare.                           | `apps/web/src/app/privacy/page.tsx:46` |
   | B. 7 days                    | judgment       | Deleted accounts leave the backups sooner, but damage that nobody notices for a week can't be undone. The lock would be 5 days. |                                        |
 
-Sources for Behaviour, read on 2026-12-30: [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html), [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/), [R2 lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/), [R2 bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/), [R2 keys](https://developers.cloudflare.com/r2/api/tokens/), [R2 encryption](https://developers.cloudflare.com/r2/reference/data-security/).
+Sources for Behaviour, read on 2026-12-30: [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html), [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/), [R2 lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/), [R2 bucket locks](https://developers.cloudflare.com/r2/buckets/bucket-locks/), [R2 keys](https://developers.cloudflare.com/r2/api/tokens/), [R2 encryption](https://developers.cloudflare.com/r2/reference/data-security/), [Cloudflare budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/), [Cloudflare spending limits](https://developers.cloudflare.com/billing/understand/usage-based-billing/) (Workers and Durable Objects only).
 
 ## Dependencies
 
