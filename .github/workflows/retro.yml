@@ -23,11 +23,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm retro:collect > "$RUNNER_TEMP/retro.md"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: >-
-          gh issue create --title "Retro: week of $(date -u -d '7 days ago' +%F)"
-          --body-file "$RUNNER_TEMP/retro.md"
+      # The last full Monday to Sunday (UTC), from the calendar: GitHub can start this job a day late.
+      - run: |
+          set -euo pipefail
+          TODAY=$(date -u +%F)
+          DAY=$(date -u -d "$TODAY" +%u) # Monday is 1
+          SINCE=$(date -u -d "$TODAY $((DAY + 6)) days ago" +%F)
+          UNTIL=$(date -u -d "$TODAY $DAY days ago" +%F)
+          pnpm retro:collect --since "$SINCE" --until "$UNTIL" > "$RUNNER_TEMP/retro.md"
+          gh issue create --title "Retro: week of $SINCE" --body-file "$RUNNER_TEMP/retro.md"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
