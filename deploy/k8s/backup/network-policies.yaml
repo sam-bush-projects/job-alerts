@@ -1,0 +1,65 @@
+# Added to ../network-policies.yaml, whose default-deny blocks everything else, including all
+# connections to the backup pod. Policies add up. Spec: docs/specs/database-backups.md
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: job-alerts-backup
+  namespace: job-alerts
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: job-alerts
+      app.kubernetes.io/component: backup
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # R2. `except` must equal the one in ../worker-egress.yaml.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+# This selects Postgres too: with ../network-policies.yaml deleted, delete this first, or only
+# the backup pod can reach the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: job-alerts-postgres-backup
+  namespace: job-alerts
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: job-alerts
+              app.kubernetes.io/component: backup
+      ports:
+        - { protocol: TCP, port: 5432 }

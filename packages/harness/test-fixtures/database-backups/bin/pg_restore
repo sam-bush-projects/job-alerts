@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stand-in for `pg_restore --list`: prints the listing in LISTING, to -f/--file when given.
+echo "pg_restore $*" >> "$STATE/calls"
+[ -z "$RESTORE_FAIL" ] || { echo 'pg_restore: error: unreadable archive' >&2; exit 1; }
+out=/dev/stdout
+next=
+for arg in "$@"; do
+  if [ -n "$next" ]; then out=$arg; next=; continue; fi
+  case $arg in
+    -f | --file) next=1 ;;
+    --file=*) out=${arg#--file=} ;;
+  esac
+done
+cat "$LISTING" > "$out"

@@ -1,0 +1,76 @@
+# The daily database backup: `dump` writes the file, then `upload` copies it to Cloudflare R2.
+# A human applies this folder; the deploy never does. Spec: docs/specs/database-backups.md
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: job-alerts-backup
+  namespace: job-alerts
+  labels:
+    app.kubernetes.io/name: job-alerts
+    app.kubernetes.io/component: backup
+spec:
+  schedule: '17 9 * * *'
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      # For all tries together.
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          # network-policies.yaml here selects the pod by these.
+          labels:
+            app.kubernetes.io/name: job-alerts
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          initContainers:
+            - name: dump
+              # The server's version: an older pg_dump refuses to dump a newer server.
+              image: postgres:18-alpine
+              workingDir: /work
+              command: ['sh', '/scripts/dump.sh']
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: data-auth
+                      key: postgres-password
+              volumeMounts:
+                - { name: work, mountPath: /work }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.1
+              workingDir: /work
+              # Replaces the image's `rclone` entrypoint.
+              command: ['sh', '/scripts/upload.sh']
+              # The remote `r2:` is set up by these and by the Secret, which holds BUCKET and
+              # RCLONE_CONFIG_R2_ENDPOINT, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY.
+              env:
+                - { name: RCLONE_CONFIG_R2_TYPE, value: s3 }
+                - { name: RCLONE_CONFIG_R2_PROVIDER, value: Cloudflare }
+                - { name: RCLONE_CONFIG_R2_REGION, value: auto }
+                # The key is for one bucket's objects, so it may not check or create the bucket.
+                - { name: RCLONE_CONFIG_R2_NO_CHECK_BUCKET, value: 'true' }
+              envFrom:
+                - secretRef:
+                    name: job-alerts-backup
+              volumeMounts:
+                - { name: work, mountPath: /work }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: scripts
+              configMap:
+                name: job-alerts-backup-scripts

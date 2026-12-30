@@ -1,0 +1,16 @@
+;
+; Archive created at 2026-12-30 09:17:02 UTC
+;     dbname: job_alerts
+;     TOC Entries: 8
+;     Compression: gzip
+;     Format: CUSTOM
+;     Dumped from database version: 18.1
+;     Dumped by pg_dump version: 18.1
+;
+; Selected TOC Entries:
+;
+217; 1259 16402 TABLE public user job_alerts
+221; 1259 16440 TABLE public watch job_alerts
+3450; 0 16402 TABLE DATA public user job_alerts
+3451; 0 16440 TABLE DATA public watch job_alerts
+3298; 2606 16409 CONSTRAINT public user user_pkey job_alerts

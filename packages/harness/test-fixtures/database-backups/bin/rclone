@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stand-in for `rclone size`, `copyto` and `lsf`. Finds the remote and the local file by their
+# form, so other flags are tolerated.
+echo "rclone $*" >> "$STATE/calls"
+command= remote= file=
+for arg in "$@"; do
+  case $arg in
+    size | copyto | lsf) command=${command:-$arg} ;;
+    r2:*) remote=$arg ;;
+    *) if [ -f "$arg" ]; then file=$arg; fi ;;
+  esac
+done
+case $command in
+  size)
+    [ -z "$SIZE_FAIL" ] || exit 1
+    printf '%s\n' "$SIZE_JSON"
+    ;;
+  copyto)
+    [ -z "$COPY_FAIL" ] || exit 1
+    cp "$file" "$STATE/stored" && echo "$remote" > "$STATE/dest"
+    ;;
+  lsf)
+    [ -z "$LSF_FAIL" ] || exit 1
+    [ "$remote" = "$(cat "$STATE/dest")" ] || exit 3
+    echo $(($(wc -c < "$STATE/stored") + ${STORED_OFFSET:-0}))
+    ;;
+  *) exit 2 ;;
+esac

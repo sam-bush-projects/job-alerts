@@ -58,21 +58,25 @@ Size signs: slice 2 has more than one intent (privacy text, alert, runbook). It 
 
 ## Slices
 
-| #   | State       | Branch | PR  |
-| --- | ----------- | ------ | --- |
-| 1   | not started |        |     |
-| 2   | not started |        |     |
+| #   | State       | Branch                       | PR  |
+| --- | ----------- | ---------------------------- | --- |
+| 1   | in review   | claude/backup-job-1798655381 |     |
+| 2   | not started |                              |     |
 
 States: `not started`, `in progress`, `in review`, `merged`.
 
 ## Next session
 
-Start line: `Build slice 1 of docs/specs/database-backups.md`.
+Start line: `Build slice 2 of docs/specs/database-backups.md`, in a new session, after slice 1's pull request has merged.
 
-Now: branch claude/database-backups-1798653690, uncommitted none, next action: merge the docs PR, then write slice 1's tests.
+Now: branch claude/backup-job-1798655381, uncommitted none, last `pnpm check` passed, next action: merge slice 1's pull request.
 
-Read: the spec, this file, `docs/testing.md`, `deploy/k8s/README.md`.
+Read: the spec, this file, `deploy/k8s/backup/`, `packages/harness/src/database-backups.test.ts`, `deploy/k8s/README.md`, `docs/setup.md`.
 
 Lessons:
 
 - In the cloud, `node` is version 22. Install Node 26 from nodejs.org and put it first on `PATH`.
+- The Secret `job-alerts-backup` holds `BUCKET`, `RCLONE_CONFIG_R2_ENDPOINT`, `RCLONE_CONFIG_R2_ACCESS_KEY_ID` and `RCLONE_CONFIG_R2_SECRET_ACCESS_KEY`. The bucket and the Secret must exist before the first run.
+- Checked by hand on 2026-12-30: `kustomize build deploy/k8s/backup` (5.8.0) renders, and `upload.sh` works with the real rclone 1.76.1 against a local folder (a good upload, over the limit, a missing bucket). To repeat it, set `RCLONE_CONFIG_R2_TYPE=alias` and `RCLONE_CONFIG_R2_REMOTE` to a folder.
+- rclone prints a notice that it has no config file. It is harmless; the runbook should say so.
+- Not proved until AC-5: `rclone size` on an empty R2 bucket, and busybox `sh` in the real images.
