@@ -72,6 +72,7 @@ These are verified by the procedure below rather than by Vitest, because they te
 - **Non-type-aware ESLint rules** for speed. `tsc` already catches type errors.
 - **husky** for the pre-commit hook.
 - **Node 26 LTS**, pinned in `.nvmrc` and `engines`. pnpm pinned through `packageManager`.
+- **2027-01-01, tool update** (template #157): pnpm 12.31.0, ESLint 10.17, typescript-eslint 8.79, Prettier 3.10.3, globals 17.15.1, and `actions/setup-node` v7 with `pnpm/action-setup` v6 in every workflow. TypeScript stays at 6.0.3: typescript-eslint 8.79 needs `<6.1.0`. `verifyDepsBeforeRun` keeps pnpm's default, unlike in the template, so a stale checkout still can't pass the check with old tools (AC-7). No criterion changes.
 
 ## Dependencies
 

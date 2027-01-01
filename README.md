@@ -231,7 +231,7 @@ curl -fsSL https://fnm.vercel.app/install | bash
 fnm install 26
 fnm default 26
 node --version                     # v26.x
-npm install --global pnpm@12.26.0  # the version in package.json "packageManager"
+npm install --global pnpm@12.31.0  # the version in package.json "packageManager"
 ```
 
 Node 26 doesn't ship Corepack, so install pnpm through npm as above. Use fnm rather than `apt install nodejs`: Claude Code's hooks find Node through fnm (`.claude/hooks/run.sh`), and if they can't find it, every Claude Code tool is blocked.

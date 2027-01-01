@@ -5,7 +5,7 @@
 # packages/* under node_modules, where Node refuses to strip types.
 
 # Keep in step with `packageManager` in package.json.
-ARG PNPM_VERSION=12.26.0
+ARG PNPM_VERSION=12.31.0
 
 # What `pnpm install` reads, shared by the builds that install.
 FROM scratch AS manifests
