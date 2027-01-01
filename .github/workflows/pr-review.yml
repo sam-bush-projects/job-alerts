@@ -54,7 +54,7 @@ jobs:
             echo "${delimiter}"
           } >> "$GITHUB_OUTPUT"
       # Lets .claude/hooks/run.sh find Node from .nvmrc so the repository's hooks run.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296

@@ -120,7 +120,7 @@ Since: 2026-12-13
 | #138        | adapted | #247 | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
 | #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
 | #141        | skipped |      | Not needed: rounds here are CI review comments, not read from a description.      |
-| #144        | pending |      | Lockfile only. Came from 11.0.10, so it also clears two low alerts.               |
+| #144        | adapted | #266 | Lockfile only. Came from 11.0.10, so it also clears two low alerts.               |
 | #145        | skipped |      | Template-only record: the retro-collect-week AC-5 result.                         |
 | #146        | skipped |      | Not needed, as #141: the collector here never reads the in-session rounds.        |
 | #147        | adapted | #254 | The newline rule only: the Node 26 setup command here already has `--no-use`.     |
@@ -132,3 +132,5 @@ Since: 2026-12-13
 | #153        | skipped |      | Template-only: the `harness-eval-on-request` spec, which says it isn't ported.    |
 | #154        | skipped |      | Template-only: `harness-eval` slice 3, and its spec says it isn't ported.         |
 | #155        | skipped |      | Template-only: `harness-eval` slice 3, part 2, and its spec says it isn't ported. |
+| #156        | skipped |      | Template-only: `harness-eval` AC-9's report; its spec says it isn't ported.       |
+| #157        | pending |      | pnpm 12 was here. Kept: caret ranges, `verifyDepsBeforeRun`, pnpm's own action.   |
