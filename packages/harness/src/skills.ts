@@ -33,7 +33,8 @@ export function loadSkills(dir: string = SKILLS_DIR): SkillDefinition[] {
 export function missingPaths(body: string, root: string = REPO_ROOT): string[] {
   const missing: string[] = [];
   for (const match of body.matchAll(/`([^`\s]+)`/g)) {
-    const token = (match[1] ?? '').replace(/[.,;:]+$/, '');
+    let token = match[1] ?? '';
+    while (/[.,;:]$/.test(token)) token = token.slice(0, -1); // a `+$` regex is slow on many commas
     if (!token.includes('/')) continue; // bare names (robots.txt, _template.md) are not repo paths
     if (/[<>*…{}]/.test(token) || token.includes('://') || token.startsWith('@')) continue;
     if (token.startsWith('~') || token.startsWith('/') || token.startsWith('--')) continue;
