@@ -25,3 +25,20 @@ export function loadSkills(dir: string = SKILLS_DIR): SkillDefinition[] {
       return { dir: name, ...parseFrontmatter(`${name}/SKILL.md`, readFileSync(file, 'utf8')) };
     });
 }
+
+/**
+ * Backticked repo paths in a skill body that don't exist under `root`. Paths inside `.git/`
+ * are git's own: in a linked worktree `.git` is a file, so they never exist there.
+ */
+export function missingPaths(body: string, root: string = REPO_ROOT): string[] {
+  const missing: string[] = [];
+  for (const match of body.matchAll(/`([^`\s]+)`/g)) {
+    const token = (match[1] ?? '').replace(/[.,;:]+$/, '');
+    if (!token.includes('/')) continue; // bare names (robots.txt, _template.md) are not repo paths
+    if (/[<>*…{}]/.test(token) || token.includes('://') || token.startsWith('@')) continue;
+    if (token.startsWith('~') || token.startsWith('/') || token.startsWith('--')) continue;
+    if (token.startsWith('.git/')) continue;
+    if (!existsSync(join(root, token))) missing.push(token);
+  }
+  return missing;
+}

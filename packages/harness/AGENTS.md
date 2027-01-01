@@ -22,7 +22,7 @@ pnpm --filter @job-alerts/harness typecheck
 - `commit-subject.test.ts`: the `commit-conventions` spec's AC-1 to AC-5, the hook run against a temp git repo.
 - `pr-title-workflow.test.ts`: the `commit-conventions` spec's AC-6: the `pr-title` workflow, its title step run with `bash`, and `open-pr`'s fix for a red one (AC-7 is a live procedure).
 - `frontmatter.ts`: `parseFrontmatter`, the flat `key: value` parser shared by agents and skills.
-- `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`.
+- `skills.ts`: `loadSkills` and `SkillDefinition` for `.claude/skills/<dir>/SKILL.md`; `missingPaths`, the repo paths a skill names that don't exist (paths inside `.git/` don't count).
 - `skills.test.ts`: the `skills` spec's AC-1 to AC-6 and Decision 3, the `template-sync` spec's AC-6 (`port-template`), and the expected skill list for the `grill-me` spec's AC-1.
 - `grill-me.test.ts`: the `grill-me` spec's AC-1 to AC-4 and AC-6 to AC-8: the `grill-me` and `write-spec` skills, `docs/briefs/_template.md`, `AGENTS.md` and `README.md` (AC-5 and AC-9 are live procedures).
 - `hooks.test.ts`: the `hooks` spec's AC-1 to AC-7 and AC-10 to AC-19 (AC-8 is a live-session procedure, AC-9 is the `pnpm check` run); runs the hook commands against a throwaway project under the system temp dir and the scripts in `.claude/hooks/` as child processes; and the `auto-deploy` spec's AC-11 (the `guard-merge` deploy rules and the `AGENTS.md` Boundaries).
