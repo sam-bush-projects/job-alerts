@@ -138,7 +138,9 @@ Live checks by Sam on the deploy of `96c9af2` (#260), times in UTC.
 
 - **AC-5, 2026-12-31:** passed. `kubectl apply -k deploy/k8s/backup` created the ConfigMap, the CronJob and both NetworkPolicies. `backup-first` completed, and its log said `uploaded job_alerts-20261231T234406Z.dump (19714 bytes)`. Nothing said that Healthchecks.io was not told, so the call was accepted. An agent saw `/healthz` return 200 and `/privacy` with the new text at 23:44. Another agent saw through the Cloudflare API, with reads only, that the bucket held that one file, 19,714 bytes in Standard storage, with the 28-day delete rule and the 14-day lock rule on and public access off. Sam confirmed the $1 budget alert.
 - **AC-7, 2027-01-01:** passed on the second try. The check went down at 00:15:10, about 2 minutes after its last call, and the email arrived in the same minute. Sam confirmed that the schedule is back at 1 day and 3 hours.
-  On the first try, the schedule was shortened about 17 minutes after the last call: the check went down, but no email came. It worked after "Ping Now!", so the runbook now has that step.
-- **AC-8, 2026-12-31:** passed. `pg_restore` printed no error, and the restored copy and the live database both had 2 users and 4 watches. Sam ran it on the control node with `sudo docker`, not on their own computer. The throwaway database and the downloaded file are deleted.
+  On the first try, the schedule was shortened about 17 minutes after the last call: the check went down, but no email came. It worked after "Ping Now!", so the criterion, the runbook and its test now have that step.
+- **AC-8, 2026-12-31:** passed. `pg_restore` printed no error, and the restored copy and the live database both had 2 users and 4 watches. Sam ran it on the control node with `sudo docker`, not on their own computer. The exit status wasn't noted: with `--exit-on-error`, a failure would have printed an error. The throwaway database and the downloaded file are deleted.
 
-Not tried: the runbook's live restore. The drill proves the file, not that procedure.
+Asked on 2027-01-01 "Accept the practice restore as done on the control node, and close the backups spec?", Sam chose "Accept, close and merge". The card said that this also adds the "Ping Now!" step to AC-7.
+
+Not tried: a restore away from the cluster's machines, and the runbook's live restore. The drill proves the file, not that procedure.
