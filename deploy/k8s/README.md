@@ -400,8 +400,9 @@ The deploy job never applies `backup/`. After a later change to this folder, run
 ### Test the missing-backup email (AC-7)
 
 1. After the check has had one good call, set its **Period** to 1 minute and its **Grace Time** to 1 minute.
-2. Within 10 minutes an email says that the check is down.
-3. Set **Period** back to 1 day and **Grace Time** to 3 hours. If the check still shows as down, the next good backup brings it up.
+2. Choose **Ping Now!** on the check's page, and wait. Without this new call, the check can go down with no email, as it did in the first live test.
+3. Within 10 minutes an email says that the check is down.
+4. Set **Period** back to 1 day and **Grace Time** to 3 hours. If the check still shows as down, the next good backup brings it up.
 
 ### When the limit is hit
 
@@ -409,7 +410,7 @@ The job never lets the bucket grow over 5 GB (5,000,000,000 bytes). Over that, n
 
 ### Restore
 
-A restore brings back accounts that people deleted after the backup was made. People can also get some alerts a second time.
+A restore loses everything that changed after the backup was made, such as new accounts and watches, and brings back accounts that people deleted since. People can also get some alerts a second time.
 
 #### Drill (AC-8)
 
@@ -419,7 +420,7 @@ Run this on your own computer, with Docker, in an empty folder outside the repos
 mkdir -p -m 700 ~/restore && cd ~/restore
 ```
 
-Download the newest good file from the R2 dashboard into this folder as `backup.dump`. If it doesn't restore, take the one before.
+Download the newest good file from the R2 dashboard into this folder, and rename it to `backup.dump`. If it doesn't restore, take the one before.
 
 ```bash
 docker run -d --name restore-drill --network none -e POSTGRES_USER=job_alerts \
@@ -432,7 +433,7 @@ kubectl -n job-alerts exec deploy/postgres -- psql -U job_alerts -d job_alerts -
 docker rm -fv restore-drill && rm backup.dump
 ```
 
-`pg_isready` ends with `accepting connections`, and `pg_restore` prints nothing. The two tables of `users` and `watches` match, apart from changes made since the backup. The last line deletes the throwaway database and the file. If a command fails, run `docker rm -fv restore-drill` before you try again.
+`pg_isready` ends with `accepting connections`, and `pg_restore` prints nothing. The two tables of `users` and `watches` match, apart from changes made since the backup. The last line deletes the throwaway database and the file. If a command fails, run `docker rm -fv restore-drill` before you try again. If Docker says `permission denied`, the `until` line never ends: stop it with Ctrl+C, and put `sudo` before every `docker`.
 
 #### Live restore (not tried yet)
 

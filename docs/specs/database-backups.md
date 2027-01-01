@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: MVP
 packages: [web, harness]
 evidence-date: 2026-12-30
@@ -131,3 +131,14 @@ Sources for Behaviour, read on 2026-12-30: [`pg_dump`](https://www.postgresql.or
 - [`auto-deploy`](auto-deploy.md): its Out item on backups points here. The deploy job doesn't apply this folder, but a merge that changes it still asks for one deploy, which changes nothing on the cluster.
 - [`network-policies`](network-policies.md) and [`worker-egress`](worker-egress.md): the default deny this adds to, and the blocked ranges it copies. Neither changes.
 - [`launch-pages`](launch-pages.md): the privacy page and its 30-day promise.
+
+## Results
+
+Live checks by Sam on the deploy of `96c9af2` (#260), times in UTC.
+
+- **AC-5, 2026-12-31:** passed. `kubectl apply -k deploy/k8s/backup` created the ConfigMap, the CronJob and both NetworkPolicies. `backup-first` completed, and its log said `uploaded job_alerts-20261231T234406Z.dump (19714 bytes)`. Nothing said that Healthchecks.io was not told, so the call was accepted. An agent saw `/healthz` return 200 and `/privacy` with the new text at 23:44. Another agent read through the Cloudflare API that the bucket held that one file, 19,714 bytes in Standard storage, with the 28-day delete rule and the 14-day lock rule on and public access off. Sam confirmed the $1 budget alert.
+- **AC-7, 2027-01-01:** passed on the second try. The check went down at 00:15:10, about 2 minutes after its last call, and the email arrived in the same minute. Sam confirmed that the schedule is back at 1 day and 3 hours.
+  On the first try, the schedule was shortened about 17 minutes after the last call: the check went down, but no email came. It worked after "Ping Now!", so the runbook now has that step.
+- **AC-8, 2026-12-31:** passed. `pg_restore` printed no error, and the restored copy and the live database both had 2 users and 4 watches. Sam ran it on the control node with `sudo docker`, not on their own computer. The throwaway database and the downloaded file are deleted.
+
+Not tried: the runbook's live restore. The drill proves the file, not that procedure.
