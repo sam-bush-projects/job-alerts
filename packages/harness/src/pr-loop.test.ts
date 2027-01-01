@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './agents.ts';
-import { loadSkills } from './skills.ts';
+import { loadSkills, missingPaths } from './skills.ts';
 
 const read = (rel: string): string => readFileSync(join(REPO_ROOT, rel), 'utf8');
 
@@ -69,18 +69,6 @@ function badPnpmCommands(body: string): string[] {
     if (!scripts?.[name]) problems.push(`${command} (no "${name}" script)`);
   }
   return problems;
-}
-
-function missingPaths(body: string): string[] {
-  const missing: string[] = [];
-  for (const match of body.matchAll(/`([^`\s]+)`/g)) {
-    const token = (match[1] ?? '').replace(/[.,;:]+$/, '');
-    if (!token.includes('/')) continue;
-    if (/[<>*…{}]/.test(token) || token.includes('://') || token.startsWith('@')) continue;
-    if (token.startsWith('~') || token.startsWith('/') || token.startsWith('--')) continue;
-    if (!existsSync(join(REPO_ROOT, token))) missing.push(token);
-  }
-  return missing;
 }
 
 /** Splits a workflow into its job blocks (two-space-indented keys under `jobs:`). */

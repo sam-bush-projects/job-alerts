@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT, loadAgents } from './agents.ts';
-import { loadSkills, type SkillDefinition } from './skills.ts';
+import { loadSkills, missingPaths, type SkillDefinition } from './skills.ts';
 
 const EXPECTED = [
   'add-extractor',
@@ -81,19 +82,6 @@ function badPnpmCommands(body: string): string[] {
   return problems;
 }
 
-/** Backticked repo paths in a skill body that don't exist. */
-function missingPaths(body: string): string[] {
-  const missing: string[] = [];
-  for (const match of body.matchAll(/`([^`\s]+)`/g)) {
-    const token = (match[1] ?? '').replace(/[.,;:]+$/, '');
-    if (!token.includes('/')) continue; // bare names (robots.txt, _template.md) are not repo paths
-    if (/[<>*…{}]/.test(token) || token.includes('://') || token.startsWith('@')) continue;
-    if (token.startsWith('~') || token.startsWith('/') || token.startsWith('--')) continue;
-    if (!existsSync(join(REPO_ROOT, token))) missing.push(token);
-  }
-  return missing;
-}
-
 describe('skills', () => {
   const skills = (): SkillDefinition[] => loadSkills();
   const skill = (name: string): SkillDefinition => {
@@ -125,6 +113,17 @@ describe('skills', () => {
 
   it.each(EXPECTED)('AC-3: %s names only repo paths that exist', (name) => {
     expect(missingPaths(skill(name).body), `skill ${name}: missing path`).toEqual([]);
+  });
+
+  it('AC-3: a path inside .git is not a repo path, so a linked worktree passes', () => {
+    const root = mkdtempSync(join(tmpdir(), 'skills-worktree-'));
+    try {
+      writeFileSync(join(root, '.git'), 'gitdir: /elsewhere/.git/worktrees/x\n');
+      const body = 'Git writes `.git/config`. Read `docs/gone.md` and `.github/gone.yml`.';
+      expect(missingPaths(body, root)).toEqual(['docs/gone.md', '.github/gone.yml']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('AC-4: add-migration generates, never pushes or edits, tests and flags for review', () => {
