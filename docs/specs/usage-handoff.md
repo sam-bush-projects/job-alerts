@@ -1,5 +1,5 @@
 ---
-status: approved # draft | approved | implemented | superseded
+status: implemented # draft | approved | implemented | superseded
 phase: Foundations # Foundations | MVP | v1 | Mobile and polish | Later
 packages: [harness]
 evidence-date: 2026-12-27
@@ -123,4 +123,11 @@ None open.
 
 ## Live procedure results
 
-AC-6: not run yet. The template's own run passed on Sam's machine on 2026-12-26 (sam-bush-projects/ai-bootstrap #125).
+AC-6: passed on 2027-01-01, in a cloud thread's session on Sam's machine (Claude Code 2.1.358, Node 26.15.0, a temporary worktree at 358276f, the Limits row set to `1`). It ran twice.
+
+- The status line showed `Opus 5.6 · 5h 27% · 7d 72%`, and `.claude/usage.json` held both windows with the same reset times in both runs.
+- Claude reported the `usage-watch` reminder on the first prompt of each run. Run 1: "The usage hook also fired: you're at 25% of the 5-hour limit … It says to end the session here." Run 2: "The usage-watch hook says to end the session here: the 5-hour limit is at 25% and the 7-day limit at 71%."
+- Claude then moved to end its turn each time. The uncommitted edit makes `stop-check` run `pnpm check`, which fails on a threshold of `1` (AC-3), so in run 2 it blocked the stop once, as it should.
+- Run 1's session was killed when the machine (3.8 GB, other sessions busy) ran out of memory during that check, so its words come from the transcript. Before running this again, close other work on a small machine.
+
+The template's own run passed on Sam's machine on 2026-12-26 (sam-bush-projects/ai-bootstrap #125).
