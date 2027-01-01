@@ -66,6 +66,15 @@ These are verified by the procedure below rather than by Vitest, because they te
 | AC-8 | A commit with the type error staged: exit 1 from the pre-commit hook; `HEAD` unchanged.                                                                                                                                                                                                                            |
 | AC-9 | `ci.yml` runs on `pull_request` and on `push` to `main`, installs with `pnpm install --frozen-lockfile` on Node from `.nvmrc`, and runs `pnpm check`. The last 5 push runs on `main` passed (up to `1527850`).                                                                                                     |
 
+## Slices
+
+Added 2027-01-01, when the spec left `LEGACY_UNSLICED`. Everything was built at once, before slices existed, so this is how it would be split today.
+
+| #   | ACs                          | What ships                                                                                      | Est. core lines |
+| --- | ---------------------------- | ----------------------------------------------------------------------------------------------- | --------------- |
+| 1   | AC-1, AC-6, AC-7, AC-8, AC-9 | Walking skeleton: `pnpm check` over every workspace package, run by the pre-commit hook and CI. | 300             |
+| 2   | AC-2, AC-3, AC-4, AC-5       | The check stops at the first failing step and names the cause, proved once per step.            | 100             |
+
 ## Decisions
 
 - **Prettier + ESLint**, not Biome: the most common setup, best supported by Next.js and by AI assistants.
