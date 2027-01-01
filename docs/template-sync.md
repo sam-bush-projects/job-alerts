@@ -120,11 +120,15 @@ Since: 2026-12-13
 | #138        | adapted | #247 | Retro 2026-W52. Not its spec, prompt, `README`, `add-package` or stacked draft.   |
 | #140        | adapted | #249 | `retro-collect-accuracy` AC-5. Only the dates: `--until` was already here.        |
 | #141        | skipped |      | Not needed: rounds here are CI review comments, not read from a description.      |
+| #144        | pending |      | Lockfile only. Came from 11.0.10, so it also clears two low alerts.               |
 | #145        | skipped |      | Template-only record: the retro-collect-week AC-5 result.                         |
 | #146        | skipped |      | Not needed, as #141: the collector here never reads the in-session rounds.        |
 | #147        | adapted | #254 | The newline rule only: the Node 26 setup command here already has `--no-use`.     |
 | #148        | adapted | #255 | `cross-pr-conflicts` slice 3: only the fetch; runs queued already.                |
 | #149        | skipped |      | Not needed: `open-pr` already updates the handoff first; fixes write no note.     |
 | #150        | skipped |      | Not needed, as #146: rounds here are counted from comments, not read from a line. |
-| #151        | pending |      | `usage-handoff` AC-4 test. No outdated `jq` comment here: tests use the real one. |
+| #151        | adapted | #264 | `usage-handoff` AC-4 test. No outdated `jq` comment here: tests use the real one. |
 | #152        | adapted | #263 | `grill-me` slice 2. A plan row alone still gets the interview.                    |
+| #153        | skipped |      | Template-only: the `harness-eval-on-request` spec, which says it isn't ported.    |
+| #154        | skipped |      | Template-only: `harness-eval` slice 3, and its spec says it isn't ported.         |
+| #155        | skipped |      | Template-only: `harness-eval` slice 3, part 2, and its spec says it isn't ported. |
