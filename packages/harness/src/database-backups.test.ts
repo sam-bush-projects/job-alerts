@@ -439,6 +439,7 @@ describe('database-backups', () => {
     for (const value of ['Period', 'Grace', '1 minute', '10 minutes', '1 day']) {
       expect(steps).toContain(value);
     }
+    expect(steps, 'without a new call, no email comes').toMatch(/1 minute.*Ping Now!.*3 hours/);
     expect(steps.lastIndexOf('3 hours')).toBeGreaterThan(steps.indexOf('1 minute'));
     expect(steps.lastIndexOf('1 day')).toBeGreaterThan(steps.indexOf('1 minute'));
   });

@@ -51,6 +51,8 @@ Decide how far a check goes before you write it. For one that prevents accidents
 
 A test that needs git makes its own temporary repository (`git init`), with an environment that has no `GIT_*` variables: git sets `GIT_DIR` and `GIT_INDEX_FILE` for hooks, so without that the test acts on the real repository, and only under `git commit`. It never depends on this checkout's history or branches, which differ in CI, a worktree and a cloud clone. The exception is a check of this repo's own tracked files, such as the credential scan.
 
+To try `deploy/k8s/backup/upload.sh` with the real rclone and no bucket, set `RCLONE_CONFIG_R2_TYPE=alias`, `RCLONE_CONFIG_R2_REMOTE` to a local folder and `BUCKET` to a folder in it, and run it where a `backup.dump` is.
+
 ## Career-page fixtures
 
 Saved pages live in `test-fixtures/careers-pages/<slug>/`:

@@ -1,5 +1,5 @@
 ---
-status: approved
+status: implemented
 phase: MVP
 packages: [web, harness]
 evidence-date: 2026-12-30
@@ -62,7 +62,7 @@ Test file: `packages/harness/src/database-backups.test.ts` (override per criteri
 - **AC-4:** Given `/privacy`, when it is opened, then "Shared" says that Cloudflare also stores the backup copies, "Kept" still says up to 30 days, and the last-changed date is the day of the change. Test: `apps/web/src/app/launch-pages.test.tsx`.
 - **AC-5:** Given the new privacy text is live and the bucket, its key and its two rules exist, when Sam applies the folder and starts one run by hand, then the job completes, the bucket holds one new `.dump` file of more than 0 bytes, and `https://jobs.samuelbush.me/healthz` returns 200. Manual, by Sam, with the commands below.
 - **AC-6:** Given a stand-in for the web call, when the upload and its size check succeed, then the job calls the address once; when either fails, it makes no call; and when only the call fails, the job still exits 0, so a good backup isn't repeated. The address comes from the Secret and is never printed.
-- **AC-7:** Given the check has had one good call, when Sam sets its period to 1 minute and its grace time to 1 minute, then an email says that it is down within 10 minutes. Sam then sets them back to 1 day and 3 hours. Manual, by Sam.
+- **AC-7:** Given the check has had one good call, when Sam sets its period to 1 minute and its grace time to 1 minute and chooses "Ping Now!", then an email says that it is down within 10 minutes. Sam then sets them back to 1 day and 3 hours. Manual, by Sam.
 - **AC-8:** Given the newest file from the bucket, when Sam restores it into an empty throwaway database on their own computer, then `pg_restore` exits 0 and the numbers of users and watches match the live ones, apart from changes made since. Manual, by Sam, with the commands below.
 
 For AC-5 (slice 2 adds the setup steps for the bucket and the Secret to `deploy/k8s/README.md`):
@@ -131,3 +131,16 @@ Sources for Behaviour, read on 2026-12-30: [`pg_dump`](https://www.postgresql.or
 - [`auto-deploy`](auto-deploy.md): its Out item on backups points here. The deploy job doesn't apply this folder, but a merge that changes it still asks for one deploy, which changes nothing on the cluster.
 - [`network-policies`](network-policies.md) and [`worker-egress`](worker-egress.md): the default deny this adds to, and the blocked ranges it copies. Neither changes.
 - [`launch-pages`](launch-pages.md): the privacy page and its 30-day promise.
+
+## Results
+
+Live checks by Sam on the deploy of `96c9af2` (#260), times in UTC.
+
+- **AC-5, 2026-12-31:** passed. `kubectl apply -k deploy/k8s/backup` created the ConfigMap, the CronJob and both NetworkPolicies. `backup-first` completed, and its log said `uploaded job_alerts-20261231T234406Z.dump (19714 bytes)`. Nothing said that Healthchecks.io was not told, so the call was accepted. An agent saw `/healthz` return 200 and `/privacy` with the new text at 23:44. Another agent saw through the Cloudflare API, with reads only, that the bucket held that one file, 19,714 bytes in Standard storage, with the 28-day delete rule and the 14-day lock rule on and public access off. Sam confirmed the $1 budget alert.
+- **AC-7, 2027-01-01:** passed on the second try. The check went down at 00:15:10, about 2 minutes after its last call, and the email arrived in the same minute. Sam confirmed that the schedule is back at 1 day and 3 hours.
+  On the first try, the schedule was shortened about 17 minutes after the last call: the check went down, but no email came. It worked after "Ping Now!", so the criterion, the runbook and its test now have that step.
+- **AC-8, 2026-12-31:** passed. `pg_restore` printed no error, and the restored copy and the live database both had 2 users and 4 watches. Sam ran it on the control node with `sudo docker`, not on their own computer. The exit status wasn't noted: with `--exit-on-error`, a failure would have printed an error. The throwaway database and the downloaded file are deleted.
+
+Asked on 2027-01-01 "Accept the practice restore as done on the control node, and close the backups spec?", Sam chose "Accept, close and merge". The card said that this also adds the "Ping Now!" step to AC-7.
+
+Not tried: a restore away from the cluster's machines, and the runbook's live restore. The drill proves the file, not that procedure.
