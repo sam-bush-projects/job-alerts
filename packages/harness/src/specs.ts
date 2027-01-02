@@ -12,7 +12,6 @@ export const LEGACY_UNSLICED = [
   'agent-commits',
   'alert-email',
   'connected-tools',
-  'fast-feedback',
   'guardrails',
   'hooks',
   'learning-loop',

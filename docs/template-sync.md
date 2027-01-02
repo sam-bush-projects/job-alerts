@@ -133,4 +133,7 @@ Since: 2026-12-13
 | #154        | skipped |      | Template-only: `harness-eval` slice 3, and its spec says it isn't ported.         |
 | #155        | skipped |      | Template-only: `harness-eval` slice 3, part 2, and its spec says it isn't ported. |
 | #156        | skipped |      | Template-only: `harness-eval` AC-9's report; its spec says it isn't ported.       |
-| #157        | pending |      | pnpm 12 was here. Kept: caret ranges, `verifyDepsBeforeRun`, pnpm's own action.   |
+| #157        | adapted | #270 | pnpm 12 was here. Kept: caret ranges, `verifyDepsBeforeRun`, pnpm's own action.   |
+| #158        | skipped |      | Template-only: `harness-eval-on-request`, and its spec says it isn't ported.      |
+| #159        | skipped |      | Template-only: `harness-eval-on-request`, and its spec says it isn't ported.      |
+| #160        | pending |      | Only the `fast-feedback` Slices table: no pnpm or Corepack leftovers were here.   |
